@@ -8,9 +8,8 @@ import { zoomStart, type ZoomStart } from "../../views/hardware-zoom";
 import { viewedStart, type View } from "../../views/pan-zoom";
 import { isCeramicDisc } from "../../views/traced-board";
 import {
-  BOARD_HEIGHT,
-  BOARD_TOP,
   BOARD_WIDTH,
+  boardFrame,
   CELLS_X,
   CELLS_Y,
   CELL_HEIGHT,
@@ -34,6 +33,7 @@ import {
   PAD_WIDTH,
   PAD_Y,
   PLAYER_Y,
+  PLUGS,
   PORT_X,
   RF,
   VIDEO_CABLE,
@@ -233,6 +233,14 @@ function SupportParts({ partProps }: { readonly partProps: PartProps }) {
       <g {...part("panel", "panel")}>
         <rect {...FRONT_PANEL} rx="2" className="mobo__hit" />
       </g>
+      {PLUGS.map((plug, index) => {
+        const port = index === 0 ? "port1" : "port2";
+        return (
+          <g key={port} {...part(port, port)}>
+            <rect {...plug} rx="2" className="mobo__hit" />
+          </g>
+        );
+      })}
       {CERAMIC_DISCS.map((passive) => {
         const key = `ceramic:${String(passive.x)},${String(passive.y)}`;
         return (
@@ -375,6 +383,8 @@ interface BoardViewProps {
   /** How far in the board is zoomed, and where (the panel's, so it outlasts the board while a part is open). */
   readonly view: View;
   readonly onView: (view: View) => void;
+  /** Whether the controllers are drawn, over the board, with their cords and reads. */
+  readonly controllers: boolean;
 }
 
 /**
@@ -400,6 +410,7 @@ export function BoardView({
   onOpenLibrary,
   view,
   onView,
+  controllers,
 }: BoardViewProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const panZoom = usePanZoom(svgRef, view, onView);
@@ -421,6 +432,7 @@ export function BoardView({
   }, [focusChip]);
 
   const reads = padsView(pads.frame);
+  const frame = boardFrame(controllers);
   const layout = useMemo(() => cartridgeLayout(cartridge), [cartridge]);
 
   /**
@@ -438,7 +450,7 @@ export function BoardView({
     return {
       ...partProps(chip, info),
       ...activation(() => {
-        const start = zoomStart({ ...box, y: box.y - BOARD_TOP }, BOARD_WIDTH, BOARD_HEIGHT);
+        const start = zoomStart({ ...box, y: box.y - frame.top }, BOARD_WIDTH, frame.height);
         onOpen(chip, viewedStart(start, view));
       }),
       className: [
@@ -464,7 +476,7 @@ export function BoardView({
   return (
     <svg
       ref={svgRef}
-      viewBox={`0 ${String(BOARD_TOP)} ${String(BOARD_WIDTH)} ${String(BOARD_HEIGHT)}`}
+      viewBox={`0 ${String(frame.top)} ${String(BOARD_WIDTH)} ${String(frame.height)}`}
       role="group"
       aria-label={`Bytes on each wire this frame. ${summary}.`}
       className={`xray__svg xray__svg--board ${panZoom.className}`}
@@ -489,7 +501,8 @@ export function BoardView({
 
       {WIRES.map((wire) => {
         const shape = WIRE_SHAPES[wire];
-        const d = empty ? (shape.empty ?? shape.d) : shape.d;
+        const plugged = controllers ? shape.d : (shape.unplugged ?? shape.d);
+        const d = empty ? (shape.empty ?? plugged) : plugged;
         const { level } = loads[wire];
         const style = {
           "--level": level,
@@ -515,33 +528,34 @@ export function BoardView({
         );
       })}
 
-      {PADS.map(({ pad, port }) => {
-        const part = partInfo(pad, cartridge);
-        const held = heldNames(pads.held[port]);
-        const label = `${part.name}: ${part.part}${held.length > 0 ? `, holding ${held.join(", ")}` : ""}`;
-        const x = PORT_X[port] + PAD_INSET;
-        const box = { x, y: PAD_Y, width: PAD_WIDTH, height: PAD_HEIGHT };
-        return (
-          <Fragment key={pad}>
-            <g {...chipProps(pad, "pads", label, box, "pad")}>
-              <Controller x={x} y={PAD_Y} held={pads.held[port]} />
-              <text x={x} y={PLAYER_Y} className="xray__title">
-                Player {port + 1}
-                <tspan className="xray__detail" dx="10">
-                  {port === 0 ? "$4016" : "$4017"} · 4021
-                </tspan>
-              </text>
-            </g>
-            <ReadCells
-              player={port === 0 ? 1 : 2}
-              port={reads.ports[port]}
-              x={PORT_X[port]}
-              selected={selected}
-              onSelect={onSelect}
-            />
-          </Fragment>
-        );
-      })}
+      {controllers &&
+        PADS.map(({ pad, port }) => {
+          const part = partInfo(pad, cartridge);
+          const held = heldNames(pads.held[port]);
+          const label = `${part.name}: ${part.part}${held.length > 0 ? `, holding ${held.join(", ")}` : ""}`;
+          const x = PORT_X[port] + PAD_INSET;
+          const box = { x, y: PAD_Y, width: PAD_WIDTH, height: PAD_HEIGHT };
+          return (
+            <Fragment key={pad}>
+              <g {...chipProps(pad, "pads", label, box, "pad")}>
+                <Controller x={x} y={PAD_Y} held={pads.held[port]} />
+                <text x={x} y={PLAYER_Y} className="xray__title">
+                  Player {port + 1}
+                  <tspan className="xray__detail" dx="10">
+                    {port === 0 ? "$4016" : "$4017"} · 4021
+                  </tspan>
+                </text>
+              </g>
+              <ReadCells
+                player={port === 0 ? 1 : 2}
+                port={reads.ports[port]}
+                x={PORT_X[port]}
+                selected={selected}
+                onSelect={onSelect}
+              />
+            </Fragment>
+          );
+        })}
 
       {WIRES.map((wire) => {
         const { label, tone } = WIRE_SHAPES[wire];

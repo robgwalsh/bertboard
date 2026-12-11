@@ -276,6 +276,8 @@ export interface WireShape {
   readonly d: string;
   /** Its path while the cartridge slot is empty, if it runs into the cartridge. */
   readonly empty?: string;
+  /** Its path while the controllers are put away, if it runs up their cords. */
+  readonly unplugged?: string;
   readonly tone: Tone;
   readonly label: WireLabel;
   /** A point on it for the selected cycle's packet. */
@@ -390,22 +392,26 @@ const LANES = {
  * under the expansion port to the buffers, on to the ports' headers, and up
  * the cords into the pads' tops. The first header's cord leaves through its
  * top and runs along the board's top edge to the corner, so both cords go
- * up past the board's right edge, clear of the pads' reads.
+ * up past the board's right edge, clear of the pads' reads. Without
+ * `cords` (the controllers put away) it ends at the headers.
  */
-function padsWire(): string {
+function padsWire(cords: boolean): string {
   const [first, second] = BUFFERS;
   const [top, side] = PLUGS;
   const { cpu } = CHIP_SHAPES;
   const middle = middleX(first);
   const up = (port: 0 | 1) => `V${at(CORD_LANES[port])}H${at(padMiddle(port))}V${at(PAD_Y)}`;
-  return [
+  const board = [
     `M${at(cpu.x)} ${at(LANES.padsOut)}H${at(LANES.left)}V${at(LANES.controllers)}H${at(middle)}V${at(bottom(second))}`,
     `M${at(middle)} ${at(bottom(first))}V${at(second.y)}`,
     `M${at(right(first))} ${at(middleY(first))}H${at(right(top) - 4)}V${at(bottom(top))}`,
-    `M${at(middleX(top))} ${at(top.y)}V${at(CORD_EDGE_Y)}H${at(CORD_X[0])}${up(0)}`,
     `M${at(right(second))} ${at(middleY(second))}H${at(side.x)}`,
+  ];
+  const cordsUp = [
+    `M${at(middleX(top))} ${at(top.y)}V${at(CORD_EDGE_Y)}H${at(CORD_X[0])}${up(0)}`,
     `M${at(right(side))} ${at(middleY(side))}H${at(CORD_X[1])}${up(1)}`,
-  ].join("");
+  ];
+  return (cords ? [...board, ...cordsUp] : board).join("");
 }
 
 /** The RF modulator's video and audio jacks, and its RF output. */
@@ -495,7 +501,8 @@ function wireShapes(): Readonly<Record<Wire, WireShape>> {
       name: "Latch to VRAM",
     },
     pads: {
-      d: padsWire(),
+      d: padsWire(true),
+      unplugged: padsWire(false),
       tone: "pads",
       label: { x: 700, y: 106, anchor: "start" },
       packet: { x: 735, y: middleY(BUFFERS[0]) },
@@ -562,6 +569,19 @@ export const RF: Box = placed("modulator");
 export const BOARD_TOP = ZONE_TOP - 12;
 export const BOARD_HEIGHT =
   Math.max(bottom(RF), JACKS.rf.y + JACK_RADIUS, bottom(CARTRIDGE)) + 12 - BOARD_TOP;
+
+/**
+ * The drawing's frame, its top edge and height: over the controllers' zone
+ * while they are shown, else from 0, which leaves the board the same margin
+ * above as at its left.
+ */
+export function boardFrame(controllers: boolean): {
+  readonly top: number;
+  readonly height: number;
+} {
+  const top = controllers ? BOARD_TOP : 0;
+  return { top, height: BOARD_HEIGHT - (top - BOARD_TOP) };
+}
 /** The modulator's board inside the box, seen through it. */
 export const RF_BOARD: Box = placed("rfBoard");
 

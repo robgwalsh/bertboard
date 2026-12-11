@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
   type RefObject,
 } from "react";
 import {
@@ -179,54 +180,118 @@ export function usePanZoom(
   return { style: { transform: transformOf(view) }, className: classes.join(" ") };
 }
 
-/** The zoom buttons beside a drawing: in, out, and back to the whole drawing. */
+/** The zoom keys' icons: 24-unit stroke drawings, as the front panel's are. */
+function ZoomIcon({ d }: { readonly d: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+const PLUS = "M12 5v14M5 12h14";
+const MINUS = "M5 12h14";
+/** Four corners, pointing out: the whole drawing. */
+const CORNERS = "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5";
+/** A controller: its body, its cross and, as dots, its two buttons. */
+export const PAD_ICON =
+  "M5 7h14a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM7 10.5v3M5.5 12h3M15 13h.01M18 11h.01";
+
+/** A switch beside the zoom keys, in a strip of its own, lit while on. */
+export function ZoomSwitch({
+  on,
+  onToggle,
+  label,
+  icon,
+}: {
+  readonly on: boolean;
+  readonly onToggle: () => void;
+  /** What it shows, as its accessible name and title say. */
+  readonly label: string;
+  /** Its icon's path, in 24 units. */
+  readonly icon: string;
+}) {
+  return (
+    <div className="zoom-controls__strip">
+      <button
+        type="button"
+        className="zoom-controls__key"
+        aria-pressed={on}
+        aria-label={label}
+        title={on ? `Hide the ${label.toLowerCase()}` : `Show the ${label.toLowerCase()}`}
+        onClick={onToggle}
+      >
+        <ZoomIcon d={icon} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The zoom keys in a drawing's corner: in, out, and back to the whole
+ * drawing, after any `switches` (`ZoomSwitch`es) the drawing has.
+ */
 export function ZoomControls({
   view,
   onView,
+  switches,
 }: {
   readonly view: View;
   readonly onView: (view: View) => void;
+  readonly switches?: ReactNode;
 }) {
   // About the middle of what shows.
   const zoom = (factor: number) => {
     onView(zoomAt(view, { x: 0.5, y: 0.5 }, factor));
   };
   return (
-    <div className="zoom-controls" role="group" aria-label="Zoom the drawing">
-      <button
-        type="button"
-        className="zoom-controls__key"
-        aria-label="Zoom in"
-        title="Zoom in (or turn the wheel)"
-        onClick={() => {
-          zoom(ZOOM_STEP);
-        }}
-      >
-        +
-      </button>
-      <button
-        type="button"
-        className="zoom-controls__key"
-        aria-label="Zoom out"
-        title="Zoom out"
-        disabled={isFit(view)}
-        onClick={() => {
-          zoom(1 / ZOOM_STEP);
-        }}
-      >
-        −
-      </button>
-      <button
-        type="button"
-        className="zoom-controls__key zoom-controls__key--fit"
-        title="Show the whole drawing"
-        disabled={isFit(view)}
-        onClick={() => {
-          onView(FIT);
-        }}
-      >
-        Fit
-      </button>
+    <div className="zoom-controls">
+      {switches}
+      <div className="zoom-controls__strip" role="group" aria-label="Zoom the drawing">
+        <button
+          type="button"
+          className="zoom-controls__key"
+          aria-label="Zoom in"
+          title="Zoom in (or turn the wheel)"
+          onClick={() => {
+            zoom(ZOOM_STEP);
+          }}
+        >
+          <ZoomIcon d={PLUS} />
+        </button>
+        <button
+          type="button"
+          className="zoom-controls__key"
+          aria-label="Zoom out"
+          title="Zoom out"
+          disabled={isFit(view)}
+          onClick={() => {
+            zoom(1 / ZOOM_STEP);
+          }}
+        >
+          <ZoomIcon d={MINUS} />
+        </button>
+        <button
+          type="button"
+          className="zoom-controls__key"
+          aria-label="Fit the whole drawing"
+          title="Fit the whole drawing"
+          disabled={isFit(view)}
+          onClick={() => {
+            onView(FIT);
+          }}
+        >
+          <ZoomIcon d={CORNERS} />
+        </button>
+      </div>
     </div>
   );
 }

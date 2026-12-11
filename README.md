@@ -1,20 +1,8 @@
 # bertboard
 
+https://nes.smileysmazehunt.com
+
 A [conformant](/docs/conformance.md) NES emulator written to learn how the console works. The emulator core is Rust, compiled to WebAssembly for the browser; the user interface is React. Games are written in ca65 assembly, the same as in Tony Cruise's [*Classic Game Programming on the NES*](https://tony-cruise.github.io/), which is a great book that you should buy, and that inspired this project. See [CREDITS.md](CREDITS.md) for everyone whose work it builds on.
-
-## Layout
-
-| Path | What |
-|---|---|
-| `crates/nes-core` | The hardware: CPU, DMA, PPU, APU, mainboard, cartridge, controllers, NTSC palette, and the filters that turn the APU's output into audio samples. No I/O, no platform code. |
-| `crates/nes-trace` | Records every bus cycle and the registers at every instruction, and maps addresses to source lines and labels with ld65's debug files. |
-| `crates/nes-cli` | The `nes` command: traces ROMs, takes and compares screenshots, records sound, runs the scoreboard, helps fetch test data. |
-| `crates/nes-conformance` | The scoreboard: every test ROM that judges an emulator automatically, catalogued, run on the core and scored. |
-| `crates/nes-wasm` | WebAssembly bindings for the browser. |
-| `web` | The browser front end, visualisers, source editor, game library, games list, the Board Library, every cartridge board drawn with its memory map, each linking to its NESdev wiki page (Vite, TypeScript, React, CodeMirror). |
-| `docs` | [The conformance scoreboard](docs/conformance.md), written out from the scoreboard's results, and [the cartridge boards](docs/boards.md) and which the emulator runs, written out from the Board Library. |
-| `games` | Games written for this platform in ca65, one folder each, with their art and a `game.json` for the Play menu's Cool Games. See [`games/gorlorn`](games/gorlorn/README.md). |
-| `scripts` | Developer scripts: test data, building the book's ROMs and the games, building cc65 for the browser. |
 
 ## Building and testing
 
@@ -53,50 +41,6 @@ cargo run -p nes-cli -- screenshot tests/roms/book/CH16/megablast.nes -o shot.pn
 # Its first 15 seconds of sound, as a WAV file
 cargo run --release -p nes-cli -- audio tests/roms/book/CH16/megablast.nes -o megablast.wav --frames 900 --press start@60
 ```
-
-### The scoreboard
-
-The reference for what the console does is the console, through the test
-ROMs written on it to catch emulators out: AccuracyCoin, nestest,
-SingleStepTests, blargg's and Bisqwit's suites from Christopher Pow's
-collection, and Holy Mapperel. `crates/nes-conformance` catalogues every one
-of them that reports its result in a way a program can read, runs them all on
-the core in parallel (about ten seconds) and keeps the results, with the
-score's history, in `crates/nes-conformance/scoreboard.json`. `conformance run
---write` writes them out as [docs/conformance.md](docs/conformance.md), the
-page the web app's Conformance Scoreboard link opens; a test fails if the page
-and the results differ. The collection's demos, sound tests, PAL tests and
-earlier versions are listed there as not scored, with why.
-
-Some tests contradict others, because the consoles they were written on
-behave differently, so no emulator can pass both. The catalogue lists each
-one (`CONFLICTS`), with the test it contradicts and why: it still runs and
-its result is kept, but it is not counted in the score, and the page explains
-it. There are two, and the core follows the newer, documented measurements in
-both. blargg's `instr_test-v5` `03-immediate` expects a different magic
-constant for `ATX #n` from the one SingleStepTests records. His
-`sprite_overflow_tests` `5.Emulator` #3 switches rendering off at a moment
-that, on the PPUs AccuracyCoin and NESdev's errata describe, corrupts the two
-sprites that make the overflow it waits for.
-
-The conformance tests run every suite again and fail when a result differs
-from the scoreboard: a regression, or an improvement not yet recorded with
-`conformance run --write`.
-
-The book's chapters and the games made here are checked by pictures, each a
-hash of the frame's colour indices. When one changes on purpose, look at the
-frame (`nes screenshot`) before taking its new hash, and use `nes compare` to
-see which pixels moved:
-
-```sh
-cargo run -p nes-cli -- screenshot tests/roms/book/CH16/megablast.nes -o after.png --frames 79 --press start@60
-cargo run -p nes-cli -- compare before.png after.png
-```
-
-Games that play DPCM samples are only checked before their first sample. On
-real hardware, sample DMA corrupts the occasional controller read, and this
-emulator does too; which reads it hits depends on where the DMC's timer and
-the CPU stood relative to the PPU at power-on, which is random on hardware.
 
 ### In the browser
 

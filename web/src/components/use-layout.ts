@@ -6,13 +6,18 @@ export const LAYOUT_KEYS = {
   hardware: "nes.showHardware",
   code: "nes.showCode",
   trace: "nes.showTrace",
+  /** Whether the Hardware panel's board draws the controllers over it. */
+  controllers: "nes.showControllers",
   /** The share of an opened part's width its drawing takes, beside its tables. */
   chipSplit: "nes.chipSplit",
 } as const;
 
-/** A switch, on unless turned off, remembered across visits under `key`. */
-export function useSwitch(key: string): [boolean, () => void] {
-  const [on, setOn] = useState(() => localSettings.read(key) !== "off");
+/** A switch, remembered across visits under `key`, and until first switched, `initial`: on unless said otherwise. */
+export function useSwitch(key: string, initial = true): [boolean, () => void] {
+  const [on, setOn] = useState(() => {
+    const stored = localSettings.read(key);
+    return stored === null ? initial : stored !== "off";
+  });
   const toggle = () => {
     localSettings.write(key, on ? "off" : "on");
     setOn(!on);

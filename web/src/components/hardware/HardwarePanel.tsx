@@ -15,6 +15,7 @@ import type { Chip, CycleRoute } from "../../views/xray-model";
 import { CloseButton } from "../CloseButton";
 import { BoardLibrary, type RunningBoard } from "../library/BoardLibrary";
 import { usePanelPages } from "../panel-pages";
+import { LAYOUT_KEYS, useSwitch } from "../use-layout";
 import { ApuView } from "./ApuView";
 import { BoardView } from "./BoardView";
 import { CartridgeView } from "./CartridgeView";
@@ -25,7 +26,7 @@ import { MemoryView } from "./MemoryView";
 import { NametableView } from "./NametableView";
 import { PadView } from "./PadView";
 import { PpuView } from "./PpuView";
-import { ZoomControls } from "./use-pan-zoom";
+import { PAD_ICON, ZoomControls, ZoomSwitch } from "./use-pan-zoom";
 import { usePartTooltip } from "./use-part-tooltip";
 
 export type { HardwareInspector, PadsState } from "./chip-view";
@@ -112,6 +113,7 @@ export function HardwarePanel({
   const [returnTo, setReturnTo] = useState<Chip>();
   const zoomRef = useRef<HTMLDivElement>(null);
   const [boardView, setBoardView] = useState<View>(FIT);
+  const [controllers, toggleControllers] = useSwitch(LAYOUT_KEYS.controllers, false);
   const pageRef = useRef<HTMLElement>(null);
   const open = path.at(-1);
   // On the board, a part's tooltip docks across the drawing's foot (or head),
@@ -296,6 +298,7 @@ export function HardwarePanel({
               }
               view={boardView}
               onView={setBoardView}
+              controllers={controllers}
             />
           ) : (
             reading?.kind === "read" && (
@@ -314,7 +317,20 @@ export function HardwarePanel({
               />
             )
           )}
-          {open === undefined && <ZoomControls view={boardView} onView={setBoardView} />}
+          {open === undefined && (
+            <ZoomControls
+              view={boardView}
+              onView={setBoardView}
+              switches={
+                <ZoomSwitch
+                  on={controllers}
+                  onToggle={toggleControllers}
+                  label="Controllers"
+                  icon={PAD_ICON}
+                />
+              }
+            />
+          )}
         </div>
         {!idle && <figcaption className="xray__caption">{caption()}</figcaption>}
       </figure>

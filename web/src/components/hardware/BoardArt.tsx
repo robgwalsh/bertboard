@@ -54,6 +54,116 @@ const PANEL = {
 } as const;
 /** A plated hole's radius under the connector's pins. */
 const PANEL_HOLE_RADIUS = 5.2;
+
+/**
+ * A controller port's header, a right-angled wire-to-board header, in
+ * fractions of its box as the photograph has it from above: `u` along its
+ * row, from pin 7's end to pin 1's, and `v` in from its face, where the
+ * cable's plug pushes in, to its back. A cream shell, standing on a foot at
+ * each end; the mouth, with five pins lying in it and a rib beside each of
+ * the first four; a latch window in each end; a lower ledge in front of the
+ * back; and seven solder joints along the back, between the feet.
+ */
+const HEADER = {
+  shell: 0.8,
+  foot: 0.07,
+  mouth: { u: [0.2, 0.81], v: [0.03, 0.56] },
+  windows: [0.05, 0.89],
+  window: { width: 0.06, v: [0.27, 0.56] },
+  pins: [0.255, 0.379, 0.505, 0.63, 0.756],
+  pin: { width: 0.024, v: [0.16, 0.56] },
+  ribs: [0.306, 0.43, 0.554, 0.679],
+  rib: { width: 0.02, v: [0.37, 0.56] },
+  /** The joints' place in, their pitch along the row, and their radius. */
+  joints: 0.876,
+  pitch: 0.1243,
+  jointRadius: 2.4,
+} as const;
+
+/**
+ * The two headers: P4 (controller I) facing the board's top edge, P5
+ * (controller II) its right edge, pin 7 first on both; where each one's row
+ * of joints starts, and how deep the header is in its box, measured on the
+ * photograph (P5's box runs past its face).
+ */
+const HEADERS = [
+  { box: PLUGS[0], facing: "up", first: 0.12, depth: 1 },
+  { box: PLUGS[1], facing: "right", first: 0.137, depth: 0.88 },
+] as const;
+
+type Header = (typeof HEADERS)[number];
+
+/** A controller port's header, drawn as the photograph shows it from above. */
+function ControllerHeader({ header }: { readonly header: Header }) {
+  const { box, facing, first, depth } = header;
+  const point = (u: number, along: number): readonly [number, number] => {
+    const v = along * depth;
+    return facing === "up"
+      ? [box.x + u * box.width, box.y + v * box.height]
+      : [box.x + box.width - v * box.width, box.y + u * box.height];
+  };
+  const area = (u: readonly [number, number], v: readonly [number, number]) => {
+    const [x0, y0] = point(u[0], v[0]);
+    const [x1, y1] = point(u[1], v[1]);
+    return {
+      x: Math.min(x0, x1),
+      y: Math.min(y0, y1),
+      width: Math.abs(x1 - x0),
+      height: Math.abs(y1 - y0),
+    };
+  };
+  const across = (middle: number, width: number) =>
+    [middle - width / 2, middle + width / 2] as const;
+  const { shell, foot } = HEADER;
+  const outline = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [1 - foot, 1],
+    [1 - foot, shell],
+    [foot, shell],
+    [foot, 1],
+    [0, 1],
+  ] as const;
+  return (
+    <g className="mobo__plug">
+      {Array.from({ length: 7 }, (_, index) => {
+        const [cx, cy] = point(first + index * HEADER.pitch, HEADER.joints);
+        return (
+          <circle key={index} cx={cx} cy={cy} r={HEADER.jointRadius} className="mobo__plug-joint" />
+        );
+      })}
+      <path
+        className="mobo__plug-shell"
+        d={`${outline.map(([u, v], index) => `${index === 0 ? "M" : "L"}${point(u, v).join(" ")}`).join("")}Z`}
+      />
+      <rect className="mobo__plug-ledge" {...area([foot, 1 - foot], [HEADER.mouth.v[1], shell])} />
+      <rect className="mobo__plug-mouth" {...area(HEADER.mouth.u, HEADER.mouth.v)} />
+      {HEADER.windows.map((u) => (
+        <rect
+          key={u}
+          className="mobo__plug-window"
+          {...area([u, u + HEADER.window.width], HEADER.window.v)}
+        />
+      ))}
+      {HEADER.ribs.map((u) => (
+        <rect
+          key={u}
+          className="mobo__plug-rib"
+          {...area(across(u, HEADER.rib.width), HEADER.rib.v)}
+        />
+      ))}
+      {HEADER.pins.map((u) => (
+        <rect
+          key={u}
+          className="mobo__plug-pin"
+          {...area(across(u, HEADER.pin.width), HEADER.pin.v)}
+          rx={0.6}
+        />
+      ))}
+    </g>
+  );
+}
 const RF_PART = { length: 6, across: 2.6 } as const;
 
 /** The front panel's connector, drawn as the photograph shows it from above. */
@@ -198,17 +308,8 @@ export const BoardArt = memo(function BoardArt() {
           {DIODE_ARRAYS.map((array) => (
             <rect key={array.y} className="mobo__diodes" {...array} rx={1} />
           ))}
-          {PLUGS.map((plug) => (
-            <g key={plug.y} className="mobo__plug">
-              <rect {...plug} rx={2} />
-              <rect
-                x={plug.x + 5}
-                y={plug.y + 5}
-                width={plug.width - 10}
-                height={plug.height - 10}
-                className="mobo__plug-mouth"
-              />
-            </g>
+          {HEADERS.map((header) => (
+            <ControllerHeader key={header.facing} header={header} />
           ))}
           <PanelConnector />
           <rect className="mobo__rf" {...RF} rx={4} />

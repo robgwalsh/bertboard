@@ -410,6 +410,8 @@ describe("App", () => {
   });
 
   it("explores the hardware with nothing running, every part opening", () => {
+    // The controllers too.
+    localStorage.setItem(LAYOUT_KEYS.controllers, "on");
     const session = new Session(wasm, new FakePlatform());
     renderApp(session);
     const hardware = screen.getByRole("region", { name: "Hardware" });
@@ -427,6 +429,7 @@ describe("App", () => {
       part.getAttribute("data-chip"),
     );
     expect(parts.length).toBeGreaterThan(6);
+    expect(parts).toContain("pad1");
     expect(parts, "the slot is empty").not.toContain("prg");
     for (const chip of parts) {
       const part = hardware.querySelector(`[data-chip="${chip ?? ""}"]`);
@@ -921,6 +924,7 @@ describe("App", () => {
     const platform = new FakePlatform();
     const session = new Session(wasm, platform);
     await session.open([opened("pads.nes", nromImage(padsProgram({ samples: false })))]);
+    localStorage.setItem(LAYOUT_KEYS.controllers, "on");
     session.keyDown("KeyX");
     platform.refresh(0);
     session.pause();

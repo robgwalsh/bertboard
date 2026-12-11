@@ -193,15 +193,28 @@ export function partInfo(chip: Chip, cartridge: Cartridge): PartInfo {
 
 /** The board's parts that have no view of their own. */
 export type SupportPart =
-  "crystal" | "expansion" | "buffers" | "cic" | "slot" | "rf" | "panel" | "ceramic";
+  | "crystal"
+  | "expansion"
+  | "buffers"
+  | "cic"
+  | "slot"
+  | "rf"
+  | "panel"
+  | "ceramic"
+  | "port1"
+  | "port2";
 
 /**
  * What the board's other parts are and do. From the NESdev wiki's
  * [Cycle reference chart](https://www.nesdev.org/wiki/Cycle_reference_chart),
  * [CPU pinout](https://www.nesdev.org/wiki/CPU_pinout),
  * [Cartridge connector](https://www.nesdev.org/wiki/Cartridge_connector),
- * [Expansion port](https://www.nesdev.org/wiki/Expansion_port) and
- * [CIC lockout chip](https://www.nesdev.org/wiki/CIC_lockout_chip) pages.
+ * [Expansion port](https://www.nesdev.org/wiki/Expansion_port),
+ * [CIC lockout chip](https://www.nesdev.org/wiki/CIC_lockout_chip),
+ * [Controller port pinout](https://www.nesdev.org/wiki/Controller_port_pinout),
+ * [Standard controller](https://www.nesdev.org/wiki/Standard_controller) and
+ * [Zapper](https://www.nesdev.org/wiki/Zapper) pages; the controller ports'
+ * headers are described from what the photograph shows of them.
  * The ceramic disc capacitors are explained as any such part is, from what
  * the photograph shows of them and the code printed on them, and the front
  * panel's connector from what the photograph shows of it and where the CIC
@@ -209,6 +222,10 @@ export type SupportPart =
  */
 export function supportInfo(part: SupportPart): PartInfo {
   switch (part) {
+    case "port1":
+      return controllerPort(1);
+    case "port2":
+      return controllerPort(2);
     case "crystal":
       return {
         name: "Master clock",
@@ -300,4 +317,25 @@ export function supportInfo(part: SupportPart): PartInfo {
         ],
       };
   }
+}
+
+/** What a controller port's header is and carries, for the port `player` plugs into. */
+function controllerPort(player: 1 | 2): PartInfo {
+  const port = player === 1 ? "$4016" : "$4017";
+  return {
+    name: `Controller port ${String(player)}`,
+    part: `${player === 1 ? "P4" : "P5"}, a 7-position header`,
+    paragraphs: [
+      `The cable from the ${player === 1 ? "first" : "second"} controller socket, on the console's front, plugs in here. The socket has seven contacts: +5V and ground to power the pad, OUT and CLK from the console, and D0, D3 and D4 back to it.`,
+      `A standard controller uses five of them. While bit 0 of $4016 is 1, OUT is high and the 4021 shift register in the pad keeps loading its eight buttons; writing 0 holds them. Each read of ${port} pulls CLK low for the cycle it lasts: the CPU takes the bit on D0, and as CLK rises again the pad moves its next button there.`,
+      "The console inverts D0 on the way in, so a held button reads 1. D3 and D4 are for other devices: the Zapper light gun reports on D3 whether it sees light, and on D4 its trigger.",
+    ],
+    facts: [
+      { label: "Read at", value: `${port}, bits 0, 3 and 4` },
+      { label: "Strobe", value: "$4016 bit 0 (OUT), both ports" },
+      { label: "Clock", value: `Low during each read of ${port}` },
+      { label: "Through", value: `74HC368, opened by /OE${String(player)}` },
+      { label: "Cord colours", value: "+5V white, GND brown, OUT orange, CLK red, D0 yellow" },
+    ],
+  };
 }

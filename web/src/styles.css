@@ -2390,12 +2390,39 @@ kbd {
   stroke: #343b38;
 }
 
-.mobo__plug rect {
-  fill: #ddd6c3;
+/* The controller ports' cream headers: the shell, the mouth the plug goes
+   into, the pins lying in it, and the solder joints along the back. */
+.mobo__plug-shell {
+  fill: #e3dcc8;
+  stroke: #b5ad97;
+  stroke-width: 0.5;
 }
 
-.mobo__plug .mobo__plug-mouth {
-  fill: #a59f8d;
+.mobo__plug-ledge,
+.mobo__plug-rib {
+  fill: #eee8d8;
+}
+
+.mobo__plug-mouth {
+  fill: #cfc7b0;
+  stroke: #b5ad97;
+  stroke-width: 0.5;
+}
+
+.mobo__plug-window {
+  fill: #c2b9a1;
+}
+
+.mobo__plug-pin {
+  fill: #9aa19d;
+  stroke: #5f6662;
+  stroke-width: 0.35;
+}
+
+.mobo__plug-joint {
+  fill: #b4bab6;
+  stroke: #79817c;
+  stroke-width: 0.8;
 }
 
 /* The front panel's blue connector: its housing, the board seen in its open back, the pins bent over into it. */
@@ -2928,44 +2955,83 @@ kbd {
   user-select: none;
 }
 
+/* The zoom keys in the drawing's bottom right corner, floating over it:
+   strips of square caps, joined as the front panel's are, the drawing's
+   switches (the board's controllers) in a strip before the zoom's. */
 .zoom-controls {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  right: 10px;
+  bottom: 10px;
   z-index: 1;
   display: flex;
-  gap: 4px;
+  gap: 6px;
+}
+
+.zoom-controls__strip {
+  display: flex;
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
 }
 
 .zoom-controls__key {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 8px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--panel);
+  border-radius: 0;
+  background: none;
   color: var(--text);
-  font: 600 15px/1 var(--mono);
   cursor: pointer;
 }
 
-.zoom-controls__key--fit {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.zoom-controls__key + .zoom-controls__key {
+  margin-left: -1px;
+}
+
+.zoom-controls__key:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.zoom-controls__key:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.zoom-controls__key svg {
+  width: 14px;
+  height: 14px;
 }
 
 .zoom-controls__key:hover:not(:disabled) {
+  z-index: 1;
   border-color: var(--amber);
   color: var(--amber);
 }
 
+.zoom-controls__key:active:not(:disabled) {
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+}
+
+/* A switch that is on: amber, its face tinted. */
+.zoom-controls__key[aria-pressed="true"] {
+  z-index: 1;
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  color: var(--amber);
+}
+
 .zoom-controls__key:disabled {
+  color: var(--faint);
   cursor: default;
-  opacity: 0.4;
 }
 
 .zoom-controls__key:focus-visible {
+  z-index: 2;
   outline: 2px solid var(--amber);
   outline-offset: 1px;
 }

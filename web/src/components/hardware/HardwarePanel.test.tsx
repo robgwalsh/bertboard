@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cartridge } from "../../emulator";
 import { Button } from "../../input/buttons";
 import { frameOf, idleChips } from "../../test/chips";
 import { AccessKind } from "../../trace/events";
 import { NO_VIDEO_TRAFFIC, type FrameTraffic } from "../../trace/traffic";
 import type { PortRead } from "../../views/controller-model";
+import { LAYOUT_KEYS } from "../use-layout";
 import { HardwarePanel, type HardwareInspector, type PadsState } from "./HardwarePanel";
 
 const IDLE: FrameTraffic = {
@@ -66,7 +67,15 @@ function polled(held: number, shifted = 0): PadsState {
   };
 }
 
-afterEach(cleanup);
+// The controllers are drawn in these tests unless one puts them away.
+beforeEach(() => {
+  localStorage.setItem(LAYOUT_KEYS.controllers, "on");
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 /** A frame of one opcode fetch, and a console that knows nothing else. */
 const FRAME = frameOf([{ addr: 0x8000, data: 0xea, kind: AccessKind.OpcodeFetch }]);
@@ -164,6 +173,23 @@ describe("HardwarePanel", () => {
     expect(explanations[0]).toContain("It seems to float over the board");
   });
 
+  it("explains each controller port by its own register, with the pads put away", () => {
+    localStorage.clear();
+    renderPanel();
+    const ports = [1, 2].map((player) => {
+      const port = screen.getByRole("img", {
+        name: `Controller port ${String(player)}: ${player === 1 ? "P4" : "P5"}, a 7-position header`,
+      });
+      fireEvent.pointerEnter(port);
+      const text = screen.getByRole("tooltip").textContent;
+      fireEvent.pointerLeave(port);
+      return text;
+    });
+    expect(ports[0]).toContain("Each read of $4016 pulls CLK low");
+    expect(ports[1]).toContain("Each read of $4017 pulls CLK low");
+    expect(ports[1]).toContain("/OE2");
+  });
+
   it("explains a focused part until Escape", () => {
     renderPanel();
     const mapper = screen.getByRole("button", { name: /^Mapper/ });
@@ -197,6 +223,27 @@ describe("HardwarePanel", () => {
     expect(
       screen.getByRole("button", { name: /^Controller 2/ }).querySelectorAll(".pad__button--held"),
     ).toHaveLength(1);
+  });
+
+  it("draws the controllers only once switched on, and remembers the switch", () => {
+    localStorage.clear();
+    renderPanel();
+    const board = screen.getByRole("group", { name: /^Bytes on each wire this frame/ });
+    const top = () => board.getAttribute("viewBox")?.split(" ")[1];
+    expect(screen.queryByRole("button", { name: /^Controller 1/ })).toBeNull();
+    expect(top()).toBe("0");
+
+    const toggle = screen.getByRole("button", { name: "Controllers", pressed: false });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Controller 1/ })).toBeDefined();
+    expect(screen.getAllByText("not read this frame")).toHaveLength(2);
+    expect(Number(top())).toBeLessThan(0);
+    expect(localStorage.getItem(LAYOUT_KEYS.controllers)).toBe("on");
+
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("button", { name: /^Controller 1/ })).toBeNull();
+    expect(localStorage.getItem(LAYOUT_KEYS.controllers)).toBe("off");
   });
 
   it("says when nothing read a pad", () => {

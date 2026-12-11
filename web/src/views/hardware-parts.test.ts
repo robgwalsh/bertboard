@@ -97,6 +97,8 @@ describe("supportInfo", () => {
     "rf",
     "panel",
     "ceramic",
+    "port1",
+    "port2",
   ];
 
   it("explains every part that has no view of its own", () => {
