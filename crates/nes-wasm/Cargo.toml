@@ -1,0 +1,20 @@
+[package]
+name = "nes-wasm"
+description = "WebAssembly bindings that expose the nes emulator to the browser."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nes-core.workspace = true
+nes-trace.workspace = true
+thiserror.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

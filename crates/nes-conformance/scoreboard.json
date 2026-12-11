@@ -1,0 +1,2846 @@
+{
+  "suites": [
+    {
+      "id": "accuracycoin",
+      "title": "AccuracyCoin",
+      "author": "100thCoin (Chris Siebert)",
+      "source": "https://github.com/100thCoin/AccuracyCoin",
+      "about": "147 tests of the CPU, PPU, APU and DMA in one ROM, from bus quirks to sprite evaluation's corners.",
+      "groups": [
+        {
+          "title": "CPU Behavior",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "ROM is not writable",
+              "result": "pass"
+            },
+            {
+              "name": "RAM Mirroring",
+              "result": "pass"
+            },
+            {
+              "name": "PC Wraparound",
+              "result": "pass"
+            },
+            {
+              "name": "The Decimal Flag",
+              "result": "pass"
+            },
+            {
+              "name": "The B Flag",
+              "result": "pass"
+            },
+            {
+              "name": "Dummy read cycles",
+              "result": "pass"
+            },
+            {
+              "name": "Dummy write cycles",
+              "result": "pass"
+            },
+            {
+              "name": "Open Bus",
+              "result": "pass"
+            },
+            {
+              "name": "All NOP instructions",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Addressing mode wraparound",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "Absolute Indexed",
+              "result": "pass"
+            },
+            {
+              "name": "Zero Page Indexed",
+              "result": "pass"
+            },
+            {
+              "name": "Indirect",
+              "result": "pass"
+            },
+            {
+              "name": "Indirect, X",
+              "result": "pass"
+            },
+            {
+              "name": "Indirect, Y",
+              "result": "pass"
+            },
+            {
+              "name": "Relative",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions SLO",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$03 SLO Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$07 SLO Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$0F SLO Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$13 SLO Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$17 SLO Zero Page,X",
+              "result": "pass"
+            },
+            {
+              "name": "$1B SLO Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$1F SLO Absolute,X",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions RLA",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$23 RLA Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$27 RLA Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$2F RLA Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$33 RLA Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$37 RLA Zero Page,X",
+              "result": "pass"
+            },
+            {
+              "name": "$3B RLA Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$3F RLA Absolute,X",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions SRE",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$43 SRE Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$47 SRE Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$4F SRE Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$53 SRE Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$57 SRE Zero Page,X",
+              "result": "pass"
+            },
+            {
+              "name": "$5B SRE Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$5F SRE Absolute,X",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions RRA",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$63 RRA Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$67 RRA Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$6F RRA Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$73 RRA Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$77 RRA Zero Page,X",
+              "result": "pass"
+            },
+            {
+              "name": "$7B RRA Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$7F RRA Absolute,X",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions *AX",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$83 SAX Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$87 SAX Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$8F SAX Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$97 SAX Zero Page,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$A3 LAX Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$A7 LAX Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$AF LAX Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$B3 LAX Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$B7 LAX Zero Page,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$BF LAX Absolute,Y",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions DCP",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$C3 DCP Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$C7 DCP Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$CF DCP Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$D3 DCP Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$D7 DCP Zero Page,X",
+              "result": "pass"
+            },
+            {
+              "name": "$DB DCP Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$DF DCP Absolute,X",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions ISC",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$E3 ISC Indirect,X",
+              "result": "pass"
+            },
+            {
+              "name": "$E7 ISC Zero Page",
+              "result": "pass"
+            },
+            {
+              "name": "$EF ISC Absolute",
+              "result": "pass"
+            },
+            {
+              "name": "$F3 ISC Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$F7 ISC Zero Page,X",
+              "result": "pass"
+            },
+            {
+              "name": "$FB ISC Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$FF ISC Absolute,X",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Instructions SH*",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$93 SHA Indirect,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$9F SHA Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$9B SHS Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$9C SHY Absolute,X",
+              "result": "pass"
+            },
+            {
+              "name": "$9E SHX Absolute,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$BB LAE Absolute,Y",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial Immediates",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$0B ANC Immediate",
+              "result": "pass"
+            },
+            {
+              "name": "$2B ANC Immediate",
+              "result": "pass"
+            },
+            {
+              "name": "$4B ASR Immediate",
+              "result": "pass"
+            },
+            {
+              "name": "$6B ARR Immediate",
+              "result": "pass"
+            },
+            {
+              "name": "$8B ANE Immediate",
+              "result": "pass"
+            },
+            {
+              "name": "$AB LXA Immediate",
+              "result": "pass"
+            },
+            {
+              "name": "$CB AXS Immediate",
+              "result": "pass"
+            },
+            {
+              "name": "$EB SBC Immediate",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "CPU Interrupts",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "Interrupt flag latency",
+              "result": "pass"
+            },
+            {
+              "name": "NMI Overlap BRK",
+              "result": "pass"
+            },
+            {
+              "name": "NMI Overlap IRQ",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "APU Registers and DMA tests",
+          "area": "dma",
+          "tests": [
+            {
+              "name": "DMA + Open Bus",
+              "result": "pass"
+            },
+            {
+              "name": "DMA + $2002 Read",
+              "result": "pass"
+            },
+            {
+              "name": "DMA + $2007 Read",
+              "result": "pass"
+            },
+            {
+              "name": "DMA + $2007 Write",
+              "result": "pass"
+            },
+            {
+              "name": "DMA + $4015 Read",
+              "result": "pass"
+            },
+            {
+              "name": "DMA + $4016 Read",
+              "result": "pass"
+            },
+            {
+              "name": "DMC DMA Bus Conflicts",
+              "result": "pass"
+            },
+            {
+              "name": "DMC DMA + OAM DMA",
+              "result": "pass"
+            },
+            {
+              "name": "Explicit DMA Abort",
+              "result": "pass"
+            },
+            {
+              "name": "Implicit DMA Abort",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "APU Tests",
+          "area": "apu",
+          "tests": [
+            {
+              "name": "Length Counter",
+              "result": "pass"
+            },
+            {
+              "name": "Length Table",
+              "result": "pass"
+            },
+            {
+              "name": "Frame Counter IRQ",
+              "result": "pass"
+            },
+            {
+              "name": "Frame Counter 4-step",
+              "result": "pass"
+            },
+            {
+              "name": "Frame Counter 5-step",
+              "result": "pass"
+            },
+            {
+              "name": "Delta Modulation Channel",
+              "result": "pass"
+            },
+            {
+              "name": "APU Register Activation",
+              "result": "pass"
+            },
+            {
+              "name": "Controller Strobing",
+              "result": "pass"
+            },
+            {
+              "name": "Controller Clocking",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "CPU Behavior 2",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "Instruction Timing",
+              "result": "pass"
+            },
+            {
+              "name": "Implied Dummy Reads",
+              "result": "pass"
+            },
+            {
+              "name": "Branch Dummy Reads",
+              "result": "pass"
+            },
+            {
+              "name": "JSR Edge Cases",
+              "result": "pass"
+            },
+            {
+              "name": "Internal Data Bus",
+              "result": "pass"
+            },
+            {
+              "name": "DMA Landing on Write",
+              "result": "pass"
+            },
+            {
+              "name": "DMC Reload Timing",
+              "result": "pass"
+            },
+            {
+              "name": "DMC Playback Rate",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "PPU Behavior",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "CHR ROM is not writable",
+              "result": "pass"
+            },
+            {
+              "name": "PPU Register Mirroring",
+              "result": "pass"
+            },
+            {
+              "name": "PPU Register Open Bus",
+              "result": "pass"
+            },
+            {
+              "name": "PPU Read Buffer",
+              "result": "pass"
+            },
+            {
+              "name": "Palette RAM Quirks",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "PPU VBlank Timing",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "VBlank beginning",
+              "result": "pass"
+            },
+            {
+              "name": "VBlank end",
+              "result": "pass"
+            },
+            {
+              "name": "NMI Control",
+              "result": "pass"
+            },
+            {
+              "name": "NMI Timing",
+              "result": "pass"
+            },
+            {
+              "name": "NMI Suppression",
+              "result": "pass"
+            },
+            {
+              "name": "NMI at VBlank end",
+              "result": "pass"
+            },
+            {
+              "name": "NMI disabled at VBlank",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Sprite Evaluation",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "Sprite overflow behavior",
+              "result": "pass"
+            },
+            {
+              "name": "Sprite 0 Hit behavior",
+              "result": "pass"
+            },
+            {
+              "name": "$2002 flag timing",
+              "result": "pass"
+            },
+            {
+              "name": "Suddenly Resize Sprite",
+              "result": "pass"
+            },
+            {
+              "name": "Misaligned OAM DMA",
+              "result": "pass"
+            },
+            {
+              "name": "Arbitrary Sprite zero",
+              "result": "pass"
+            },
+            {
+              "name": "Misaligned OAM behavior",
+              "result": "pass"
+            },
+            {
+              "name": "OAM Corruption",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "PPU Misc.",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "t Register Quirks",
+              "result": "pass"
+            },
+            {
+              "name": "Address $2004 behavior",
+              "result": "pass"
+            },
+            {
+              "name": "INC $4014",
+              "result": "pass"
+            },
+            {
+              "name": "Rendering Flag Behavior",
+              "result": "pass"
+            },
+            {
+              "name": "$2007 read w/ rendering",
+              "result": "pass"
+            },
+            {
+              "name": "$2004 Stress Test",
+              "result": "pass"
+            },
+            {
+              "name": "$2007 Stress Test",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Advanced Background Evaluation",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "Attributes As Tiles",
+              "result": "pass"
+            },
+            {
+              "name": "Stale BG Shift Registers",
+              "result": "pass"
+            },
+            {
+              "name": "BG Serial In",
+              "result": "pass"
+            },
+            {
+              "name": "ALE + Read",
+              "result": "pass"
+            },
+            {
+              "name": "Hybrid Addresses",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Advanced Sprite Evaluation",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "Sprites On Scanline 0",
+              "result": "pass"
+            },
+            {
+              "name": "Stale Sprite Shift Regs",
+              "result": "pass"
+            },
+            {
+              "name": "Frozen OAM2 Increment",
+              "result": "pass"
+            },
+            {
+              "name": "Misaligned OAM2 Address",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nestest",
+      "title": "nestest",
+      "author": "kevtris",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/other",
+      "about": "Every opcode, official then unofficial, checked against a golden log after each instruction.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "golden log",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "single-step",
+      "title": "SingleStepTests nes6502",
+      "author": "Tom Harte and contributors",
+      "source": "https://github.com/SingleStepTests/65x02/tree/main/nes6502",
+      "about": "10,000 random cases per opcode, each checking every bus cycle, the registers and memory.",
+      "groups": [
+        {
+          "title": "Official opcodes",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$00 BRK",
+              "result": "pass"
+            },
+            {
+              "name": "$01 ORA (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$05 ORA zp",
+              "result": "pass"
+            },
+            {
+              "name": "$06 ASL zp",
+              "result": "pass"
+            },
+            {
+              "name": "$08 PHP",
+              "result": "pass"
+            },
+            {
+              "name": "$09 ORA #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$0A ASL A",
+              "result": "pass"
+            },
+            {
+              "name": "$0D ORA abs",
+              "result": "pass"
+            },
+            {
+              "name": "$0E ASL abs",
+              "result": "pass"
+            },
+            {
+              "name": "$10 BPL rel",
+              "result": "pass"
+            },
+            {
+              "name": "$11 ORA (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$15 ORA zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$16 ASL zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$18 CLC",
+              "result": "pass"
+            },
+            {
+              "name": "$19 ORA abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$1D ORA abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$1E ASL abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$20 JSR abs",
+              "result": "pass"
+            },
+            {
+              "name": "$21 AND (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$24 BIT zp",
+              "result": "pass"
+            },
+            {
+              "name": "$25 AND zp",
+              "result": "pass"
+            },
+            {
+              "name": "$26 ROL zp",
+              "result": "pass"
+            },
+            {
+              "name": "$28 PLP",
+              "result": "pass"
+            },
+            {
+              "name": "$29 AND #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$2A ROL A",
+              "result": "pass"
+            },
+            {
+              "name": "$2C BIT abs",
+              "result": "pass"
+            },
+            {
+              "name": "$2D AND abs",
+              "result": "pass"
+            },
+            {
+              "name": "$2E ROL abs",
+              "result": "pass"
+            },
+            {
+              "name": "$30 BMI rel",
+              "result": "pass"
+            },
+            {
+              "name": "$31 AND (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$35 AND zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$36 ROL zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$38 SEC",
+              "result": "pass"
+            },
+            {
+              "name": "$39 AND abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$3D AND abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$3E ROL abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$40 RTI",
+              "result": "pass"
+            },
+            {
+              "name": "$41 EOR (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$45 EOR zp",
+              "result": "pass"
+            },
+            {
+              "name": "$46 LSR zp",
+              "result": "pass"
+            },
+            {
+              "name": "$48 PHA",
+              "result": "pass"
+            },
+            {
+              "name": "$49 EOR #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$4A LSR A",
+              "result": "pass"
+            },
+            {
+              "name": "$4C JMP abs",
+              "result": "pass"
+            },
+            {
+              "name": "$4D EOR abs",
+              "result": "pass"
+            },
+            {
+              "name": "$4E LSR abs",
+              "result": "pass"
+            },
+            {
+              "name": "$50 BVC rel",
+              "result": "pass"
+            },
+            {
+              "name": "$51 EOR (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$55 EOR zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$56 LSR zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$58 CLI",
+              "result": "pass"
+            },
+            {
+              "name": "$59 EOR abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$5D EOR abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$5E LSR abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$60 RTS",
+              "result": "pass"
+            },
+            {
+              "name": "$61 ADC (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$65 ADC zp",
+              "result": "pass"
+            },
+            {
+              "name": "$66 ROR zp",
+              "result": "pass"
+            },
+            {
+              "name": "$68 PLA",
+              "result": "pass"
+            },
+            {
+              "name": "$69 ADC #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$6A ROR A",
+              "result": "pass"
+            },
+            {
+              "name": "$6C JMP (abs)",
+              "result": "pass"
+            },
+            {
+              "name": "$6D ADC abs",
+              "result": "pass"
+            },
+            {
+              "name": "$6E ROR abs",
+              "result": "pass"
+            },
+            {
+              "name": "$70 BVS rel",
+              "result": "pass"
+            },
+            {
+              "name": "$71 ADC (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$75 ADC zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$76 ROR zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$78 SEI",
+              "result": "pass"
+            },
+            {
+              "name": "$79 ADC abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$7D ADC abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$7E ROR abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$81 STA (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$84 STY zp",
+              "result": "pass"
+            },
+            {
+              "name": "$85 STA zp",
+              "result": "pass"
+            },
+            {
+              "name": "$86 STX zp",
+              "result": "pass"
+            },
+            {
+              "name": "$88 DEY",
+              "result": "pass"
+            },
+            {
+              "name": "$8A TXA",
+              "result": "pass"
+            },
+            {
+              "name": "$8C STY abs",
+              "result": "pass"
+            },
+            {
+              "name": "$8D STA abs",
+              "result": "pass"
+            },
+            {
+              "name": "$8E STX abs",
+              "result": "pass"
+            },
+            {
+              "name": "$90 BCC rel",
+              "result": "pass"
+            },
+            {
+              "name": "$91 STA (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$94 STY zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$95 STA zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$96 STX zp,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$98 TYA",
+              "result": "pass"
+            },
+            {
+              "name": "$99 STA abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$9A TXS",
+              "result": "pass"
+            },
+            {
+              "name": "$9D STA abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$A0 LDY #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$A1 LDA (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$A2 LDX #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$A4 LDY zp",
+              "result": "pass"
+            },
+            {
+              "name": "$A5 LDA zp",
+              "result": "pass"
+            },
+            {
+              "name": "$A6 LDX zp",
+              "result": "pass"
+            },
+            {
+              "name": "$A8 TAY",
+              "result": "pass"
+            },
+            {
+              "name": "$A9 LDA #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$AA TAX",
+              "result": "pass"
+            },
+            {
+              "name": "$AC LDY abs",
+              "result": "pass"
+            },
+            {
+              "name": "$AD LDA abs",
+              "result": "pass"
+            },
+            {
+              "name": "$AE LDX abs",
+              "result": "pass"
+            },
+            {
+              "name": "$B0 BCS rel",
+              "result": "pass"
+            },
+            {
+              "name": "$B1 LDA (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$B4 LDY zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$B5 LDA zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$B6 LDX zp,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$B8 CLV",
+              "result": "pass"
+            },
+            {
+              "name": "$B9 LDA abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$BA TSX",
+              "result": "pass"
+            },
+            {
+              "name": "$BC LDY abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$BD LDA abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$BE LDX abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$C0 CPY #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$C1 CMP (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$C4 CPY zp",
+              "result": "pass"
+            },
+            {
+              "name": "$C5 CMP zp",
+              "result": "pass"
+            },
+            {
+              "name": "$C6 DEC zp",
+              "result": "pass"
+            },
+            {
+              "name": "$C8 INY",
+              "result": "pass"
+            },
+            {
+              "name": "$C9 CMP #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$CA DEX",
+              "result": "pass"
+            },
+            {
+              "name": "$CC CPY abs",
+              "result": "pass"
+            },
+            {
+              "name": "$CD CMP abs",
+              "result": "pass"
+            },
+            {
+              "name": "$CE DEC abs",
+              "result": "pass"
+            },
+            {
+              "name": "$D0 BNE rel",
+              "result": "pass"
+            },
+            {
+              "name": "$D1 CMP (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$D5 CMP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$D6 DEC zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$D8 CLD",
+              "result": "pass"
+            },
+            {
+              "name": "$D9 CMP abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$DD CMP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$DE DEC abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$E0 CPX #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$E1 SBC (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$E4 CPX zp",
+              "result": "pass"
+            },
+            {
+              "name": "$E5 SBC zp",
+              "result": "pass"
+            },
+            {
+              "name": "$E6 INC zp",
+              "result": "pass"
+            },
+            {
+              "name": "$E8 INX",
+              "result": "pass"
+            },
+            {
+              "name": "$E9 SBC #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$EA NOP",
+              "result": "pass"
+            },
+            {
+              "name": "$EC CPX abs",
+              "result": "pass"
+            },
+            {
+              "name": "$ED SBC abs",
+              "result": "pass"
+            },
+            {
+              "name": "$EE INC abs",
+              "result": "pass"
+            },
+            {
+              "name": "$F0 BEQ rel",
+              "result": "pass"
+            },
+            {
+              "name": "$F1 SBC (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$F5 SBC zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$F6 INC zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$F8 SED",
+              "result": "pass"
+            },
+            {
+              "name": "$F9 SBC abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$FD SBC abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$FE INC abs,X",
+              "result": "pass"
+            }
+          ]
+        },
+        {
+          "title": "Unofficial opcodes",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "$03 *SLO (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$04 *NOP zp",
+              "result": "pass"
+            },
+            {
+              "name": "$07 *SLO zp",
+              "result": "pass"
+            },
+            {
+              "name": "$0B *ANC #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$0C *NOP abs",
+              "result": "pass"
+            },
+            {
+              "name": "$0F *SLO abs",
+              "result": "pass"
+            },
+            {
+              "name": "$13 *SLO (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$14 *NOP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$17 *SLO zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$1A *NOP",
+              "result": "pass"
+            },
+            {
+              "name": "$1B *SLO abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$1C *NOP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$1F *SLO abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$23 *RLA (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$27 *RLA zp",
+              "result": "pass"
+            },
+            {
+              "name": "$2B *ANC #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$2F *RLA abs",
+              "result": "pass"
+            },
+            {
+              "name": "$33 *RLA (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$34 *NOP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$37 *RLA zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$3A *NOP",
+              "result": "pass"
+            },
+            {
+              "name": "$3B *RLA abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$3C *NOP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$3F *RLA abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$43 *SRE (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$44 *NOP zp",
+              "result": "pass"
+            },
+            {
+              "name": "$47 *SRE zp",
+              "result": "pass"
+            },
+            {
+              "name": "$4B *ALR #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$4F *SRE abs",
+              "result": "pass"
+            },
+            {
+              "name": "$53 *SRE (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$54 *NOP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$57 *SRE zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$5A *NOP",
+              "result": "pass"
+            },
+            {
+              "name": "$5B *SRE abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$5C *NOP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$5F *SRE abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$63 *RRA (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$64 *NOP zp",
+              "result": "pass"
+            },
+            {
+              "name": "$67 *RRA zp",
+              "result": "pass"
+            },
+            {
+              "name": "$6B *ARR #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$6F *RRA abs",
+              "result": "pass"
+            },
+            {
+              "name": "$73 *RRA (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$74 *NOP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$77 *RRA zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$7A *NOP",
+              "result": "pass"
+            },
+            {
+              "name": "$7B *RRA abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$7C *NOP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$7F *RRA abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$80 *NOP #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$82 *NOP #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$83 *SAX (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$87 *SAX zp",
+              "result": "pass"
+            },
+            {
+              "name": "$89 *NOP #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$8B *XAA #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$8F *SAX abs",
+              "result": "pass"
+            },
+            {
+              "name": "$93 *AHX (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$97 *SAX zp,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$9B *TAS abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$9C *SHY abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$9E *SHX abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$9F *AHX abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$A3 *LAX (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$A7 *LAX zp",
+              "result": "pass"
+            },
+            {
+              "name": "$AB *LAX #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$AF *LAX abs",
+              "result": "pass"
+            },
+            {
+              "name": "$B3 *LAX (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$B7 *LAX zp,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$BB *LAS abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$BF *LAX abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$C2 *NOP #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$C3 *DCP (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$C7 *DCP zp",
+              "result": "pass"
+            },
+            {
+              "name": "$CB *AXS #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$CF *DCP abs",
+              "result": "pass"
+            },
+            {
+              "name": "$D3 *DCP (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$D4 *NOP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$D7 *DCP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$DA *NOP",
+              "result": "pass"
+            },
+            {
+              "name": "$DB *DCP abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$DC *NOP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$DF *DCP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$E2 *NOP #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$E3 *ISC (zp,X)",
+              "result": "pass"
+            },
+            {
+              "name": "$E7 *ISC zp",
+              "result": "pass"
+            },
+            {
+              "name": "$EB *SBC #imm",
+              "result": "pass"
+            },
+            {
+              "name": "$EF *ISC abs",
+              "result": "pass"
+            },
+            {
+              "name": "$F3 *ISC (zp),Y",
+              "result": "pass"
+            },
+            {
+              "name": "$F4 *NOP zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$F7 *ISC zp,X",
+              "result": "pass"
+            },
+            {
+              "name": "$FA *NOP",
+              "result": "pass"
+            },
+            {
+              "name": "$FB *ISC abs,Y",
+              "result": "pass"
+            },
+            {
+              "name": "$FC *NOP abs,X",
+              "result": "pass"
+            },
+            {
+              "name": "$FF *ISC abs,X",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "instr_test-v5",
+      "title": "instr_test v5",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/instr_test-v5",
+      "about": "Every instruction's results and flags, by addressing mode.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "01-basics",
+              "result": "pass"
+            },
+            {
+              "name": "02-implied",
+              "result": "pass"
+            },
+            {
+              "name": "03-immediate",
+              "result": "fail",
+              "detail": "failed #1\nAB ATX #n\n03-immediate\nFailed",
+              "conflict": {
+                "with": "SingleStepTests nes6502 › $AB *LAX #imm",
+                "reason": "`ATX #n` (opcode `$AB`, also called `LAX #imm` or `LXA`) ORs A with a \"magic\" constant before ANDing it with the operand, and that constant differs from one CPU to another, even with its temperature. SingleStepTests recorded `$EE` from a real console, in 10,000 cases, and the core uses it; this test was written on a CPU whose constant was different. No one constant passes both."
+              }
+            },
+            {
+              "name": "04-zero_page",
+              "result": "pass"
+            },
+            {
+              "name": "05-zp_xy",
+              "result": "pass"
+            },
+            {
+              "name": "06-absolute",
+              "result": "pass"
+            },
+            {
+              "name": "07-abs_xy",
+              "result": "pass"
+            },
+            {
+              "name": "08-ind_x",
+              "result": "pass"
+            },
+            {
+              "name": "09-ind_y",
+              "result": "pass"
+            },
+            {
+              "name": "10-branches",
+              "result": "pass"
+            },
+            {
+              "name": "11-stack",
+              "result": "pass"
+            },
+            {
+              "name": "12-jmp_jsr",
+              "result": "pass"
+            },
+            {
+              "name": "13-rts",
+              "result": "pass"
+            },
+            {
+              "name": "14-rti",
+              "result": "pass"
+            },
+            {
+              "name": "15-brk",
+              "result": "pass"
+            },
+            {
+              "name": "16-special",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "instr_misc",
+      "title": "instr_misc",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/instr_misc",
+      "about": "Address wrapping and the dummy reads instructions make.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "01-abs_x_wrap",
+              "result": "pass"
+            },
+            {
+              "name": "02-branch_wrap",
+              "result": "pass"
+            },
+            {
+              "name": "03-dummy_reads",
+              "result": "pass"
+            },
+            {
+              "name": "04-dummy_reads_apu",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "instr_timing",
+      "title": "instr_timing",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/instr_timing",
+      "about": "How many cycles each instruction and branch takes.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "1-instr_timing",
+              "result": "pass"
+            },
+            {
+              "name": "2-branch_timing",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpu_timing_test6",
+      "title": "cpu_timing_test6",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/cpu_timing_test6",
+      "about": "Instruction timing, page crossings included, timed against the PPU.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "cpu_timing_test",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "branch_timing_tests",
+      "title": "branch_timing_tests",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/branch_timing_tests",
+      "about": "Branch timing, taken and not, across pages.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "1.Branch_Basics",
+              "result": "pass"
+            },
+            {
+              "name": "2.Backward_Branch",
+              "result": "pass"
+            },
+            {
+              "name": "3.Forward_Branch",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpu_dummy_reads",
+      "title": "cpu_dummy_reads",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/cpu_dummy_reads",
+      "about": "The extra reads indexed instructions make, seen through PPU registers.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "cpu_dummy_reads",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpu_dummy_writes",
+      "title": "cpu_dummy_writes",
+      "author": "Joel Yliluoma (Bisqwit)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/cpu_dummy_writes",
+      "about": "The extra writes read-modify-write instructions make.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "cpu_dummy_writes_oam",
+              "result": "pass"
+            },
+            {
+              "name": "cpu_dummy_writes_ppumem",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpu_exec_space",
+      "title": "cpu_exec_space",
+      "author": "Joel Yliluoma (Bisqwit)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/cpu_exec_space",
+      "about": "Running code from anywhere the CPU can address, I/O registers included.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "test_cpu_exec_space_apu",
+              "result": "pass"
+            },
+            {
+              "name": "test_cpu_exec_space_ppuio",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpu_interrupts_v2",
+      "title": "cpu_interrupts_v2",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/cpu_interrupts_v2",
+      "about": "Interrupt latency, and NMI and IRQ arriving during BRK, other interrupts and DMA.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "1-cli_latency",
+              "result": "pass"
+            },
+            {
+              "name": "2-nmi_and_brk",
+              "result": "pass"
+            },
+            {
+              "name": "3-nmi_and_irq",
+              "result": "pass"
+            },
+            {
+              "name": "4-irq_and_dma",
+              "result": "pass"
+            },
+            {
+              "name": "5-branch_delays_irq",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpu_reset",
+      "title": "cpu_reset",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/cpu_reset",
+      "about": "What the reset button does to RAM and the registers.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cpu",
+          "tests": [
+            {
+              "name": "ram_after_reset",
+              "result": "pass"
+            },
+            {
+              "name": "registers",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blargg_ppu_tests",
+      "title": "blargg_ppu_tests",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/blargg_ppu_tests_2005.09.15b",
+      "about": "Palette RAM, sprite RAM, VRAM access and when vblank clears.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "palette_ram",
+              "result": "pass"
+            },
+            {
+              "name": "sprite_ram",
+              "result": "pass"
+            },
+            {
+              "name": "vbl_clear_time",
+              "result": "pass"
+            },
+            {
+              "name": "vram_access",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sprite_hit_tests",
+      "title": "sprite_hit_tests",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/sprite_hit_tests_2005.10.05",
+      "about": "Sprite 0 hit: where it happens, flipping, clipping and its timing to the dot.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "01.basics",
+              "result": "pass"
+            },
+            {
+              "name": "02.alignment",
+              "result": "pass"
+            },
+            {
+              "name": "03.corners",
+              "result": "pass"
+            },
+            {
+              "name": "04.flip",
+              "result": "pass"
+            },
+            {
+              "name": "05.left_clip",
+              "result": "pass"
+            },
+            {
+              "name": "06.right_edge",
+              "result": "pass"
+            },
+            {
+              "name": "07.screen_bottom",
+              "result": "pass"
+            },
+            {
+              "name": "08.double_height",
+              "result": "pass"
+            },
+            {
+              "name": "09.timing_basics",
+              "result": "pass"
+            },
+            {
+              "name": "10.timing_order",
+              "result": "pass"
+            },
+            {
+              "name": "11.edge_timing",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ppu_vbl_nmi",
+      "title": "ppu_vbl_nmi",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/ppu_vbl_nmi",
+      "about": "The vblank flag and NMI to the PPU dot, and the odd frame's skipped dot.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "01-vbl_basics",
+              "result": "pass"
+            },
+            {
+              "name": "02-vbl_set_time",
+              "result": "pass"
+            },
+            {
+              "name": "03-vbl_clear_time",
+              "result": "pass"
+            },
+            {
+              "name": "04-nmi_control",
+              "result": "pass"
+            },
+            {
+              "name": "05-nmi_timing",
+              "result": "pass"
+            },
+            {
+              "name": "06-suppression",
+              "result": "pass"
+            },
+            {
+              "name": "07-nmi_on_timing",
+              "result": "pass"
+            },
+            {
+              "name": "08-nmi_off_timing",
+              "result": "pass"
+            },
+            {
+              "name": "09-even_odd_frames",
+              "result": "pass"
+            },
+            {
+              "name": "10-even_odd_timing",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sprite_overflow_tests",
+      "title": "sprite_overflow_tests",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/sprite_overflow_tests",
+      "about": "The sprite overflow flag, its timing and the hardware bug in how it is found.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "1.Basics",
+              "result": "pass"
+            },
+            {
+              "name": "2.Details",
+              "result": "pass"
+            },
+            {
+              "name": "3.Timing",
+              "result": "pass"
+            },
+            {
+              "name": "4.Obscure",
+              "result": "pass"
+            },
+            {
+              "name": "5.Emulator",
+              "result": "fail",
+              "detail": "failed #3\nSPRITE OVERFLOW EMULATION\nFAILED: #3",
+              "conflict": {
+                "with": "AccuracyCoin › Sprite Evaluation › OAM Corruption",
+                "reason": "Switching rendering off in the middle of a line and on again corrupts a row of sprite memory on the PPUs that AccuracyCoin and NESdev's errata describe, and AccuracyCoin checks it. Check #3 of this test switches rendering off at line 126, dot 17, which on those PPUs overwrites sprites 16 and 17, two of the sprites it then waits on to overflow. NESdev says the corruption depends on the PPU's revision and on how the CPU and PPU line up at power-on, so the console this test was written on in 2005 evidently did not show it."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oam_read",
+      "title": "oam_read",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/oam_read",
+      "about": "Reading sprite memory back through $2004.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "oam_read",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oam_stress",
+      "title": "oam_stress",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/oam_stress",
+      "about": "Sprite memory under random reads and writes.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "oam_stress",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ppu_open_bus",
+      "title": "ppu_open_bus",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/ppu_open_bus",
+      "about": "What the PPU's registers return for bits they do not drive, and how it fades.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "ppu_open_bus",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ppu_read_buffer",
+      "title": "test_ppu_read_buffer",
+      "author": "Joel Yliluoma (Bisqwit)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/ppu_read_buffer",
+      "about": "The $2007 read buffer, through every way of reaching it.",
+      "groups": [
+        {
+          "title": "",
+          "area": "ppu",
+          "tests": [
+            {
+              "name": "test_ppu_read_buffer",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "apu_test",
+      "title": "apu_test",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/apu_test",
+      "about": "Length counters, the frame counter's interrupt and the DMC.",
+      "groups": [
+        {
+          "title": "",
+          "area": "apu",
+          "tests": [
+            {
+              "name": "1-len_ctr",
+              "result": "pass"
+            },
+            {
+              "name": "2-len_table",
+              "result": "pass"
+            },
+            {
+              "name": "3-irq_flag",
+              "result": "pass"
+            },
+            {
+              "name": "4-jitter",
+              "result": "pass"
+            },
+            {
+              "name": "5-len_timing",
+              "result": "pass"
+            },
+            {
+              "name": "6-irq_flag_timing",
+              "result": "pass"
+            },
+            {
+              "name": "7-dmc_basics",
+              "result": "pass"
+            },
+            {
+              "name": "8-dmc_rates",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blargg_apu_2005",
+      "title": "blargg_apu_2005",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/blargg_apu_2005.07.30",
+      "about": "The frame counter timed to the cycle, and its state at power-up.",
+      "groups": [
+        {
+          "title": "",
+          "area": "apu",
+          "tests": [
+            {
+              "name": "01.len_ctr",
+              "result": "pass"
+            },
+            {
+              "name": "02.len_table",
+              "result": "pass"
+            },
+            {
+              "name": "03.irq_flag",
+              "result": "pass"
+            },
+            {
+              "name": "04.clock_jitter",
+              "result": "pass"
+            },
+            {
+              "name": "05.len_timing_mode0",
+              "result": "pass"
+            },
+            {
+              "name": "06.len_timing_mode1",
+              "result": "pass"
+            },
+            {
+              "name": "07.irq_flag_timing",
+              "result": "pass"
+            },
+            {
+              "name": "08.irq_timing",
+              "result": "pass"
+            },
+            {
+              "name": "09.reset_timing",
+              "result": "pass"
+            },
+            {
+              "name": "10.len_halt_timing",
+              "result": "pass"
+            },
+            {
+              "name": "11.len_reload_timing",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "apu_reset",
+      "title": "apu_reset",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/apu_reset",
+      "about": "What the reset button does to the APU.",
+      "groups": [
+        {
+          "title": "",
+          "area": "apu",
+          "tests": [
+            {
+              "name": "4015_cleared",
+              "result": "pass"
+            },
+            {
+              "name": "4017_timing",
+              "result": "pass"
+            },
+            {
+              "name": "4017_written",
+              "result": "pass"
+            },
+            {
+              "name": "irq_flag_cleared",
+              "result": "pass"
+            },
+            {
+              "name": "len_ctrs_enabled",
+              "result": "pass"
+            },
+            {
+              "name": "works_immediately",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dmc_dma_during_read4",
+      "title": "dmc_dma_during_read4",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/dmc_dma_during_read4",
+      "about": "Sample DMA landing on register reads and writes.",
+      "groups": [
+        {
+          "title": "",
+          "area": "dma",
+          "tests": [
+            {
+              "name": "dma_2007_read",
+              "result": "pass"
+            },
+            {
+              "name": "dma_2007_write",
+              "result": "pass"
+            },
+            {
+              "name": "dma_4016_read",
+              "result": "pass"
+            },
+            {
+              "name": "double_2007_read",
+              "result": "pass"
+            },
+            {
+              "name": "read_write_2007",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sprdma_and_dmc_dma",
+      "title": "sprdma_and_dmc_dma",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/sprdma_and_dmc_dma",
+      "about": "Sample DMA during sprite DMA.",
+      "groups": [
+        {
+          "title": "",
+          "area": "dma",
+          "tests": [
+            {
+              "name": "sprdma_and_dmc_dma",
+              "result": "pass"
+            },
+            {
+              "name": "sprdma_and_dmc_dma_512",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "read_joy3",
+      "title": "read_joy3",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/read_joy3",
+      "about": "Reading the controller while sample DMA can corrupt a read, at every timing.",
+      "groups": [
+        {
+          "title": "",
+          "area": "dma",
+          "tests": [
+            {
+              "name": "thorough_test",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mmc3_test_2",
+      "title": "mmc3_test_2",
+      "author": "blargg (Shay Green)",
+      "source": "https://github.com/christopherpow/nes-test-roms/tree/95d8f621ae55cee0d09b91519a8989ae0e64753b/mmc3_test_2",
+      "about": "The MMC3's scanline counter and IRQ, down to the PPU dot.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cartridge",
+          "tests": [
+            {
+              "name": "1-clocking",
+              "result": "pass"
+            },
+            {
+              "name": "2-details",
+              "result": "pass"
+            },
+            {
+              "name": "3-A12_clocking",
+              "result": "pass"
+            },
+            {
+              "name": "4-scanline_timing",
+              "result": "pass"
+            },
+            {
+              "name": "5-MMC3",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "holy-mapperel",
+      "title": "Holy Mapperel",
+      "author": "Damian Yerrick",
+      "source": "https://github.com/pinobatch/holy-mapperel",
+      "about": "Each board's mirroring, ROM and RAM sizes, every bank of every window and its IRQ.",
+      "groups": [
+        {
+          "title": "",
+          "area": "cartridge",
+          "tests": [
+            {
+              "name": "M0_P32K_C8K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M0_P32K_CR32K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M0_P32K_CR8K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K_C128K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K_C128K_S8K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K_C128K_W8K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K_C32K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K_C32K_S8K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K_C32K_W8K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P128K_CR8K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P512K_CR8K_S32K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P512K_CR8K_S8K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P512K_S32K",
+              "result": "pass"
+            },
+            {
+              "name": "M1_P512K_S8K",
+              "result": "pass"
+            },
+            {
+              "name": "M2_P128K_CR8K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M2_P128K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M3_P32K_C32K_H",
+              "result": "pass"
+            },
+            {
+              "name": "M4_P128K",
+              "result": "pass"
+            },
+            {
+              "name": "M4_P128K_CR32K",
+              "result": "pass"
+            },
+            {
+              "name": "M4_P128K_CR8K",
+              "result": "pass"
+            },
+            {
+              "name": "M4_P256K_C256K",
+              "result": "pass"
+            },
+            {
+              "name": "M7_P128K",
+              "result": "pass"
+            },
+            {
+              "name": "M7_P128K_CR8K",
+              "result": "pass"
+            },
+            {
+              "name": "M9_P128K_C64K",
+              "result": "pass"
+            },
+            {
+              "name": "M10_P128K_C64K_S8K",
+              "result": "pass"
+            },
+            {
+              "name": "M10_P128K_C64K_W8K",
+              "result": "pass"
+            },
+            {
+              "name": "M11_P64K_C64K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M11_P64K_CR32K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M28_P512K",
+              "result": "pass"
+            },
+            {
+              "name": "M28_P512K_CR32K",
+              "result": "pass"
+            },
+            {
+              "name": "M34_P128K_CR8K_H",
+              "result": "pass"
+            },
+            {
+              "name": "M34_P128K_H",
+              "result": "pass"
+            },
+            {
+              "name": "M66_P64K_C16K_V",
+              "result": "pass"
+            },
+            {
+              "name": "M69_P128K_C64K_S8K",
+              "result": "pass"
+            },
+            {
+              "name": "M69_P128K_C64K_W8K",
+              "result": "pass"
+            },
+            {
+              "name": "M78.3_P128K_C64K",
+              "result": "pass"
+            },
+            {
+              "name": "M118_P128K_C64K",
+              "result": "pass"
+            },
+            {
+              "name": "M180_P128K_CR8K_H",
+              "result": "pass"
+            },
+            {
+              "name": "M180_P128K_H",
+              "result": "pass"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "reason": "Demos and visual tests: a person has to look at the picture",
+      "roms": [
+        "other",
+        "240pee",
+        "MMC1_A12",
+        "blargg_litewall",
+        "full_palette",
+        "m22chrbankingtest",
+        "nes15-1.0.0",
+        "nmi_sync",
+        "nrom368",
+        "ny2011",
+        "scanline",
+        "scanline-a1",
+        "scrolltest",
+        "spritecans-2011",
+        "stars_se",
+        "stomper",
+        "stress",
+        "tutor",
+        "tvpassfail",
+        "window5",
+        "dpcmletterbox",
+        "read_joy3/count_errors.nes",
+        "read_joy3/count_errors_fast.nes"
+      ]
+    },
+    {
+      "reason": "Sound tests: a person has to listen",
+      "roms": [
+        "apu_mixer",
+        "volume_tests",
+        "soundtest",
+        "dmc_tests"
+      ]
+    },
+    {
+      "reason": "A person has to hold the controller, the paddle or the Zapper",
+      "roms": [
+        "read_joy3/test_buttons.nes",
+        "PaddleTest3",
+        "vaus-test"
+      ]
+    },
+    {
+      "reason": "For PAL consoles; this one is NTSC",
+      "roms": [
+        "pal_apu_tests"
+      ]
+    },
+    {
+      "reason": "Chips that differ between consoles, or variants not modelled here",
+      "roms": [
+        "blargg_ppu_tests_2005.09.15b/power_up_palette.nes",
+        "mmc3_test_2/rom_singles/6-MMC3_alt.nes"
+      ]
+    },
+    {
+      "reason": "For boards not emulated yet, and with no result a program can read",
+      "roms": [
+        "mmc5test",
+        "mmc5test_v2",
+        "exram"
+      ]
+    },
+    {
+      "reason": "Earlier versions, or all-in-one builds, of tests scored here",
+      "roms": [
+        "instr_test-v3",
+        "nes_instr_test",
+        "blargg_nes_cpu_test5",
+        "mmc3_test",
+        "mmc3_irq_tests",
+        "vbl_nmi_timing",
+        "instr_test-v5/all_instrs.nes",
+        "instr_test-v5/official_only.nes",
+        "instr_misc/instr_misc.nes",
+        "instr_timing/instr_timing.nes",
+        "cpu_interrupts_v2/cpu_interrupts.nes",
+        "ppu_vbl_nmi/ppu_vbl_nmi.nes",
+        "apu_test/apu_test.nes"
+      ]
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-12-09",
+      "passed": 493,
+      "total": 542
+    },
+    {
+      "date": "2026-12-10",
+      "passed": 540,
+      "total": 542
+    },
+    {
+      "date": "2026-12-11",
+      "passed": 540,
+      "total": 540
+    }
+  ]
+}

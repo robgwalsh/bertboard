@@ -1,0 +1,7 @@
+# Proper names that clippy's doc_markdown lint would otherwise take for code:
+# the NESdev wiki, cartridge board families and chips, and test suites.
+doc-valid-idents = [
+    "NESdev", "AxROM", "BNROM", "CNROM", "CPROM", "DxROM", "FxROM", "GxROM", "NROM", "PxROM",
+    "SxROM", "TQROM", "TxROM", "TxSROM", "UxROM", "BF909x", "AccuracyCoin", "SingleStepTests",
+    "..",
+]

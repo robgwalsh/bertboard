@@ -1,0 +1,16 @@
+# Hosting on Cloudflare: the built app (dist/) is a Worker's static assets,
+# served at nes.smileysmazehunt.com. The Worker has no script, so no code runs
+# on Cloudflare and every request is a free static-asset request.
+# Deploy by hand with `pnpm run deploy` (not `pnpm deploy`, which is pnpm's own
+# command). public/_headers sets how long browsers keep the files.
+name = "nes"
+compatibility_date = "2026-11-27"
+# The custom domain is the only address; no workers.dev copy of the site.
+workers_dev = false
+
+[assets]
+directory = "./dist"
+
+[[routes]]
+pattern = "nes.smileysmazehunt.com"
+custom_domain = true

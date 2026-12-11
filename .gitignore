@@ -1,0 +1,16 @@
+# Rust build output
+/target/
+
+# Test ROMs: fetched by scripts/fetch-test-data.sh, built by scripts/build-book-roms.sh
+/tests/roms/
+
+# Web
+node_modules/
+/web/dist/
+/web/pkg/
+/web/cc65/
+# Wrangler's local state
+/web/.wrangler/
+
+# Python bytecode
+__pycache__/

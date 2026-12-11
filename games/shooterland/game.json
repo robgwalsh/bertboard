@@ -1,0 +1,5 @@
+{
+  "title": "Shooterland",
+  "description": "A 2006 PC puzzle game by 9 Minute Productions, rebuilt in TypeScript for the web and then ported to the NES. Mary and Poindexter fire food into a field of Rosco the raccoon's minions: three or more of the same food side by side clear, taking the enemies beside them along. 138 levels, a store, three save files, and the original's music arranged for the APU.",
+  "controls": "D-pad aims both bars, A fires, B opens the store, Start pauses. Clear every enemy before Rosco empties your piggy bank!"
+}

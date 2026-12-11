@@ -1,0 +1,15 @@
+[package]
+name = "nes-trace"
+description = "Records every NES bus cycle as an event for debuggers and visualizers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nes-core.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

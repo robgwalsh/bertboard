@@ -1,0 +1,8 @@
+# Cloudflare's response headers for the deployed site (see wrangler.toml).
+# Vite names every file in /assets/ after a hash of its contents, so a changed
+# file gets a new name: browsers may keep these for a year without asking again.
+# Everything else (index.html, the favicon) keeps Cloudflare's default, which
+# revalidates on every load so a new deploy is seen at once.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

@@ -1,0 +1,17 @@
+[package]
+name = "nes-conformance"
+description = "The emulator's scoreboard: every automatic test ROM, run and judged."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nes-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

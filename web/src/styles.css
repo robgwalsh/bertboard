@@ -1,0 +1,5027 @@
+:root {
+  --ground: #07090a;
+  --panel: #0b0e0d;
+  --inset: #060908;
+  --line: #1f2925;
+  --line-strong: #2a3a33;
+  --text: #d8e2dc;
+  --muted: #9aaba3;
+  --faint: #7f8f88;
+  --amber: #ffb547;
+  --cyan: #4cc9f0;
+  --pink: #ff4d9d;
+  --red: #ff5c6c;
+  --green: #3ddc84;
+  --violet: #a78bfa;
+  --white: #e8e8e8;
+  --glue: #56655e;
+  --current: #0e2a33;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --sans: "Space Grotesk", system-ui, sans-serif;
+  --row: 18px;
+
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+.button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #121a17;
+  color: var(--text);
+  font: 500 13px var(--sans);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  border-color: var(--faint);
+}
+
+/* The main action of a group: run, or build and run. */
+.button--primary {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+/* A label or link styled as a button, for file inputs and the credits. */
+.button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.button--danger {
+  border-color: #ff8a9a;
+  color: #ffb3c0;
+}
+
+button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+code,
+kbd {
+  font-family: var(--mono);
+}
+
+kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+/* The page: one pegboard across the whole window, with the bar's controls
+   floating along its top, and below them the panes, side by side and
+   separated by lines, each scrolling on its own. */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background:
+    radial-gradient(circle at 1px 1px, #1c2621 1px, transparent 1.5px) 0 0 / 16px 16px,
+    #0f1412;
+}
+
+/* A container, so the console can size against the page's width (cqw). */
+.app__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.app--dragging {
+  outline: 2px dashed var(--cyan);
+  outline-offset: -4px;
+}
+
+/* The bar: no bar at all, but its controls floating over the pegboard:
+   the Play and Build menus, the one that holds what is open joined to its
+   name, its actions and a close button; the battery save, the keys and the
+   credits; and, once something is open, at the right one strip of
+   switches for the panes. Every control is a 34px button in spaced
+   capitals, coloured by its strip's tone: outlined, or filled while on. */
+
+.app-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 12px;
+}
+
+/* Buttons in the menus' panels and dialogs. */
+.app-bar button,
+.app-bar .button {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.app-bar__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+/* Controls joined into one: each overlaps the border of the one before it,
+   and only the ends are rounded. A dialog inside is not one of them. */
+.strip {
+  --tone: var(--muted);
+
+  display: flex;
+  align-items: stretch;
+}
+
+.strip--play {
+  --tone: var(--amber);
+}
+
+.strip--build {
+  --tone: var(--cyan);
+}
+
+.strip > :is(button, a, span, .dropdown) {
+  margin-left: -1px;
+  border-radius: 0;
+}
+
+.strip > :first-child {
+  margin-left: 0;
+  border-top-left-radius: 5px;
+  border-bottom-left-radius: 5px;
+}
+
+.strip > :last-child {
+  border-top-right-radius: 5px;
+  border-bottom-right-radius: 5px;
+}
+
+.strip > :is(button, .button),
+.app-bar .battery {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  background: transparent;
+  color: var(--tone);
+  font: 700 12px var(--sans);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The border of the one under the pointer or focus shows whole. */
+.strip > :is(button, .button):is(:hover, :focus-visible) {
+  position: relative;
+  z-index: 1;
+}
+
+.strip > :is(button, .button):hover:not(:disabled),
+.app-bar .battery:hover:not(:disabled) {
+  border-color: var(--tone);
+}
+
+.strip > button:disabled {
+  color: color-mix(in srgb, var(--tone) 40%, var(--ground));
+}
+
+.strip__name {
+  max-width: 28ch;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  color: var(--text);
+  font: 700 13px/32px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-bar .strip__close {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+}
+
+.strip__close svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.strip__action svg {
+  width: 10px;
+  height: 10px;
+  fill: currentcolor;
+}
+
+/* The cartridge's battery: a control of what is open, but of neither menu. */
+.app-bar .battery {
+  --tone: var(--muted);
+
+  border-radius: 5px;
+}
+
+.battery svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+/* The bar's two big buttons, Play (amber) and Build (cyan), each opening a
+   panel beneath it. The panel grows to fit what it holds, down to the
+   page's bottom and no further (--room, measured when it opens); past that, the
+   library's list scrolls. */
+.dropdown {
+  --tone: var(--amber);
+
+  position: relative;
+}
+
+.dropdown--build {
+  --tone: var(--cyan);
+}
+
+.app-bar .launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px 0 18px;
+  border: 1px solid var(--tone);
+  border-radius: 5px;
+  background: var(--tone);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 22%),
+    0 0 14px color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--ground);
+  font: 700 13px var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-bar .launch:hover:not(:disabled) {
+  border-color: var(--white);
+}
+
+.launch__caret {
+  width: 10px;
+  height: 6px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  transition: transform 0.15s;
+}
+
+.launch[aria-expanded="true"] .launch__caret {
+  transform: rotate(180deg);
+}
+
+.dropdown__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(340px, 100vw - 24px);
+  max-height: var(--room, calc(100vh - 80px));
+  padding: 8px;
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--tone);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 70%);
+  font-size: 14px;
+}
+
+.dropdown__panel[hidden] {
+  display: none;
+}
+
+.dropdown--play .dropdown__panel {
+  width: min(620px, 100vw - 24px);
+}
+
+.dropdown__panel .menu-item {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  width: 100%;
+  min-height: 0;
+  padding: 8px 12px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+}
+
+.dropdown__panel .menu-item:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: #121a17;
+}
+
+.menu-item__title {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.menu-item:hover .menu-item__title {
+  color: var(--tone);
+}
+
+.menu-item__detail {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Joined to what is open, Play or Build squares its right side. */
+.strip .launch {
+  border-radius: 5px 0 0 5px;
+}
+
+/* The bar's big switches, Code (violet) and Hardware (green): as
+   large as Play and Build, outlined while off and filled while on. */
+.app-bar .toggle {
+  --tone: var(--violet);
+
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.app-bar .toggle--hardware {
+  --tone: var(--green);
+}
+
+/* Pixel Provenance: a tool, not a pane, so a strip of its own. */
+.app-bar .toggle--pixel {
+  --tone: var(--cyan);
+}
+
+.toggle__icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.app-bar .toggle[aria-pressed="true"] {
+  border-color: var(--tone);
+  background: var(--tone);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 22%),
+    0 0 14px color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--ground);
+}
+
+.app-bar .toggle[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--white);
+}
+
+/* A pane's switch: lit while the pane is shown. */
+.chip {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--faint);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--amber);
+  background: #121a17;
+  color: var(--text);
+}
+
+.chip__number {
+  color: var(--faint);
+  font: 11px var(--mono);
+}
+
+.chip[aria-pressed="true"] .chip__number {
+  color: var(--amber);
+}
+
+/* Said only while building, after a failure, or when the project cannot be
+   kept; never hidden, so screen readers hear what appears in it. */
+.build-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--amber);
+  font: 12px/16px var(--mono);
+}
+
+.build-status--failed {
+  color: var(--pink);
+}
+
+.build-status .led {
+  background: currentcolor;
+  box-shadow: 0 0 6px currentcolor;
+}
+
+/* The keys */
+
+.dialog {
+  box-sizing: border-box;
+  width: min(420px, 100vw - 32px);
+  padding: 20px 24px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+/* A question standing over the control that asked it (placed by askAbove):
+   narrower, and the page behind it only dimmed a little, so the control
+   stays in sight. */
+.dialog--anchored {
+  width: min(320px, 100vw - 16px);
+  margin: 0;
+  inset: var(--dialog-top, 0) auto auto var(--dialog-left, 0);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 60%);
+}
+
+.dialog--anchored::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+
+.dialog h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+/* A dialog's title, with its close button at the right. */
+.dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dialog__head h2 {
+  margin: 0;
+}
+
+.dialog__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.dialog__close svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.dialog__text {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.dialog__confirm p {
+  margin: 0 0 10px;
+  color: #ffb3c0;
+}
+
+.dialog form {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* A question's answers, the safe one first and the one asked about last. */
+.dialog__answer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The controls: the device each player plays with, in two cards, then one
+   table of every action with its key and its pad control side by side,
+   the console's buttons above the emulator's own. */
+.controls {
+  width: min(720px, 100vw - 32px);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.controls__count {
+  color: var(--faint);
+}
+
+.controls__players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.controls__player {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.controls__player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 500;
+}
+
+.controls__player-head select {
+  flex: 1;
+  max-width: 160px;
+}
+
+.controls__device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 16px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.controls__device-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lights while any of the pad's controls is held, to tell pads apart. */
+.controls__light {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--faint);
+  border-radius: 50%;
+}
+
+.controls__light--on {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.controls__status {
+  min-height: 18px;
+  margin: 0 0 8px;
+  color: var(--amber);
+  font-size: 12px;
+}
+
+.controls__table {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.controls__table :is(th, td) {
+  padding: 2px 0;
+  text-align: left;
+}
+
+/* Keys are short and pad controls long: the controller gets the most room. */
+.controls__table thead th:first-child {
+  width: 24%;
+}
+
+.controls__table thead th:nth-child(2) {
+  width: 28%;
+}
+
+.controls__table th[scope="row"] {
+  font-weight: 500;
+}
+
+.controls__table td + td,
+.controls__table thead th + th {
+  padding-left: 8px;
+}
+
+.controls__table thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.controls__table th.controls__group {
+  padding: 12px 0 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.controls__table tfoot td {
+  padding-top: 8px;
+}
+
+.controls__binding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 8px;
+  color: var(--muted);
+  font: 12px var(--mono);
+  text-align: left;
+}
+
+.controls__binding[aria-pressed="true"] {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.controls__binding:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.controls__chip {
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.controls__fixed {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+/* A button that reads as a link, for quiet places. */
+.button--quiet {
+  min-height: 0;
+  padding: 0 2px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--amber);
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+.banner {
+  margin: 0;
+  padding: 6px 12px;
+  border-block: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.banner--error {
+  background: #1d0d11;
+  color: #ffb3c0;
+}
+
+.banner__action {
+  min-height: 24px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border-color: var(--pink);
+  color: var(--pink);
+}
+
+/* With nothing open, the credits line floats under the board, where the
+   front panel is once something is. */
+.app__credits {
+  flex: none;
+  padding: 4px 24px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.app__credits a {
+  color: var(--amber);
+}
+
+/* The games made here, as cards, in the Play menu above the library,
+   headed as it is. */
+.cool-games {
+  flex: none;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.cool-games h2 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cool-games__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A game: its title over its screenshot, and beside them what it is, its
+   controls and the Play button. The title and the description are trimmed
+   to their capitals, so the two start on one line. */
+.game-card {
+  display: grid;
+  grid-template-areas:
+    "title body"
+    "screenshot body";
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 10px 16px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--inset);
+}
+
+.game-card__title {
+  grid-area: title;
+  margin: 0;
+  font-size: 16px;
+  text-box: trim-start cap alphabetic;
+}
+
+.game-card__screenshot {
+  grid-area: screenshot;
+  width: 160px;
+  height: 150px;
+  border: 1px solid var(--line);
+  image-rendering: pixelated;
+}
+
+.game-card__body {
+  display: flex;
+  grid-area: body;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.game-card__body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.game-card__body p:first-child {
+  text-box: trim-start cap alphabetic;
+}
+
+/* The game's last word, set apart from the description: bold italic
+   capitals in a neon amber-to-pink, like Gorlorn's own screen. */
+.game-card__body .game-card__controls {
+  align-self: start;
+  background: linear-gradient(90deg, var(--amber), var(--pink));
+  background-clip: text;
+  color: transparent;
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pink) 45%, transparent));
+}
+
+.game-card__body button {
+  align-self: start;
+  margin-top: auto;
+}
+
+/* Sets the menu's own items apart from what follows them. */
+.dropdown__separator {
+  flex: none;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+/* The user's library, in the Play menu under Open ROM…: a list that gives
+   up height first, scrolling, so the menu stays on the page. */
+.game-library {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.game-library__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.game-library__header h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.game-library__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.game-library__message {
+  margin: 0 0 12px;
+  color: var(--amber);
+  font-size: 13px;
+}
+
+.game-library__empty {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Narrows the list to the games whose names contain what is typed. */
+.game-library__search {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--inset);
+  color: var(--text);
+  font: 13px var(--sans);
+}
+
+.game-library__search::placeholder {
+  color: var(--faint);
+}
+
+.game-library__search:focus-visible {
+  border-color: var(--amber);
+  outline: none;
+}
+
+/* One grid for every row, so the columns line up: name, kind, size and
+   the remove button. */
+.game-library__entries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-content: start;
+  gap: 2px 0;
+  min-height: 84px;
+  margin: 0 -12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* A game: the whole row opens it, all but the remove button at its end.
+   Its buttons are named under .game-library to outrank .app-bar button,
+   since the menu sits inside the bar. */
+.library-entry {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding-right: 12px;
+  border-radius: 6px;
+}
+
+.library-entry:hover {
+  background: #121a17;
+}
+
+.game-library .library-entry__open {
+  display: grid;
+  grid-column: 1 / 4;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 16px;
+  min-height: 0;
+  padding: 6px 16px 6px 12px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.game-library .library-entry__open:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+.library-entry__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-entry__open:hover .library-entry__name {
+  color: var(--amber);
+}
+
+.library-entry__kind {
+  color: var(--cyan);
+  font: 12px var(--mono);
+}
+
+.library-entry__size {
+  color: var(--faint);
+  font: 12px var(--mono);
+  text-align: right;
+}
+
+.game-library .library-entry__remove {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--red) 16%, transparent);
+  color: var(--red);
+  line-height: 0;
+}
+
+.library-entry__remove svg {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.game-library .library-entry__remove:hover:not(:disabled) {
+  background: var(--red);
+  color: var(--ground);
+}
+
+/* The panes: the console, the code when it is on, and the visualizers.
+   --others is the room the console leaves for the rest. */
+.workspace {
+  --others: 480px;
+  /* The pegboard left beside and above the console's frame, and the frame's own edge. */
+  --bench: 16px;
+  --bench-y: 8px;
+  --bezel: 9px;
+
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.workspace--code.workspace--trace {
+  --others: 720px;
+}
+
+/* Nothing beside the console: it stands in the middle of the page. */
+.workspace--alone {
+  --others: 0px;
+
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+.workspace > * {
+  min-height: 0;
+}
+
+.workspace > .code {
+  border-right: 1px solid var(--line);
+}
+
+/* The console: its picture in a frame standing on the pegboard, as tall as
+   the pane allows and as wide as that height needs (--fit-width, measured
+   by the Console), within bounds. When the bounds are narrower, the picture
+   sits in the middle of the frame's black. */
+.console {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: clamp(
+    280px,
+    calc(var(--fit-width, 512px) + 2 * (var(--bench) + var(--bezel))),
+    calc(100cqw - var(--others))
+  );
+  padding: var(--bench-y) var(--bench);
+}
+
+.console__frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: calc(var(--bezel) - 1px);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+}
+
+.console__screen {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-height: 0;
+  background: #000;
+}
+
+/* The video cable: plugged into the board's video jack, led off the board
+   (drawn by it), carried across the page under the panes, and into a jack
+   on the frame's left edge. */
+.video-cable__line {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.video-cable__plug {
+  fill: var(--cyan);
+  stroke: #101312;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.video-cable--page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.workspace--cabled .console__frame::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #e2e7e4;
+  border-radius: 50%;
+  background: radial-gradient(circle, #101312 0 3px, #b3bbb7 3.5px);
+  content: "";
+  translate: -50% -50%;
+}
+
+/* On the whole screen: the frame is the screen, the picture as large as
+   fits in the middle, and the front panel floats over its foot at the
+   footer's old size, shown while the mouse moves over it or rests on the
+   panel, while a key has the keyboard's focus, and while a tray is open. */
+.console__frame:fullscreen {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  box-shadow: none;
+}
+
+.console__frame:fullscreen::before {
+  display: none;
+}
+
+.console__frame:fullscreen .console__screen {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+.console__frame:fullscreen .screen {
+  width: min(100vw, 100vh * 256 / 240);
+}
+
+.console__frame:fullscreen .console__controls {
+  --cap: 34px;
+
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  gap: 8px 24px;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 60%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  translate: -50% 0;
+}
+
+.console__frame:fullscreen[data-stirred] .console__controls,
+.console__frame:fullscreen
+  .console__controls:is(:hover, :has(:focus-visible, [aria-expanded="true"])) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.console__frame:fullscreen .key {
+  width: 42px;
+}
+
+.console__frame:fullscreen .key--text {
+  width: min-content;
+}
+
+.console__frame:fullscreen .key__cap svg {
+  width: 15px;
+  height: 15px;
+}
+
+.console__frame:fullscreen .time-controls {
+  gap: 12px;
+}
+
+.console__frame:fullscreen .speed__window {
+  min-width: calc(3ch + 20px);
+  padding: 0 10px;
+  font-size: 16px;
+}
+
+.console__frame:fullscreen .frame-rate {
+  font-size: 16px;
+}
+
+.console__frame:fullscreen .key--text .key__cap {
+  padding: 0 10px;
+  font-size: 9px;
+}
+
+.console__frame:fullscreen .key--reset .key__cap {
+  padding: 0 14px;
+  font-size: 11px;
+}
+
+.screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 256 / 240;
+  background: #000;
+}
+
+.screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.screen--picking canvas {
+  cursor: crosshair;
+}
+
+.screen--picking canvas:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+
+/* The picked pixel (for Pixel Provenance), framed exactly, however large the picture. */
+.screen__marker {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(100% / 256);
+  height: calc(100% / 240);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--cyan),
+    0 0 0 3px #000;
+  pointer-events: none;
+}
+
+/* The home page: the board alone on the page's pegboard, as large as the
+   page's height lets it be. */
+.explorer {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.explorer > .panel {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* The board fits its column's height as well as its width, on the home
+   page and beside the console, so neither scrolls; so does the drawing of
+   a part opened from it, whose tables scroll in their own column. */
+.explorer .xray__figure,
+.explorer .xray__figure > .xray__zoom,
+.explorer .xray__figure--board .xray__svg,
+.explorer .chip-split,
+.explorer .chip-split__drawing > .xray__svg,
+.views .xray__figure,
+.views .xray__figure > .xray__zoom,
+.views .xray__figure--board .xray__svg,
+.views .chip-split,
+.views .chip-split__drawing > .xray__svg {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.explorer .chip-split__detail,
+.views .chip-split__detail {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The visualizers: the Hardware panel. Grids, so the panel is stretched to
+   the column's height (a definite height the board can fit) and grows past
+   it when a part needs more. */
+.views {
+  display: grid;
+  overflow: auto;
+}
+
+.panels {
+  display: grid;
+  min-width: 0;
+}
+
+/* A panel's insides follow its own width, not the window's. */
+.panels > .panel {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* The way out of what is laid over the page: a red cross, top right. */
+.close-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--red);
+  border-radius: 6px;
+  background: var(--red);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--red) 35%, transparent);
+  color: #fff;
+}
+
+.close-button:hover:not(:disabled) {
+  border-color: #fff;
+  background: #ff7a88;
+}
+
+.close-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Stacked, on narrow screens: the page scrolls, and the code gets a height. */
+@media (max-width: 1100px) {
+  .app__body {
+    overflow: auto;
+  }
+
+  .workspace {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+  }
+
+  .workspace > .code {
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  /* The picture first, as wide as the page, and no cable to it. */
+  .console {
+    order: -1;
+    width: auto;
+  }
+
+  .console__frame,
+  .console__screen {
+    flex: none;
+  }
+
+  .video-cable,
+  .workspace--cabled .console__frame::before {
+    display: none;
+  }
+
+  .code {
+    height: 80vh;
+  }
+
+  .views {
+    overflow: visible;
+  }
+
+  /* The page scrolls, so the board, and an opened part's drawing, take the
+     height their width gives them, and the tables are as tall as they are. */
+  .views .xray__figure,
+  .views .xray__figure > .xray__zoom,
+  .views .xray__figure--board .xray__svg {
+    flex: 1 0 auto;
+  }
+
+  .views .chip-split,
+  .views .chip-split__drawing > .xray__svg {
+    flex: none;
+  }
+
+  .views .chip-split__detail {
+    overflow: visible;
+  }
+}
+
+/* Panels */
+
+.panel {
+  box-sizing: border-box;
+  padding: 10px 12px 14px;
+}
+
+.panel__header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.panel__header h2,
+.pane-header h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.panel__header p {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.panel__number {
+  color: var(--amber);
+  font: 11px var(--mono);
+}
+
+/* The code: the source, and the trace beside it when it is on */
+
+/* On the page's ground, not its pegboard, so the text stays clear. */
+.code {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  background: var(--ground);
+}
+
+/* The code pane's header: its title, the controls that run and step the
+   console with the frame counter, and the trace switch. It wraps when narrow. */
+.pane-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.pane-header button {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.pane-header__title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pane-header__detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--faint);
+  font: 12px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane-header__note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.code__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.code__body--trace {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.code__body > * + * {
+  border-left: 1px solid var(--line);
+}
+
+/* Too narrow for both side by side: the trace goes below the source. */
+@container (max-width: 760px) {
+  .code__body--trace {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .code__body > * + * {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}
+
+.code__empty {
+  margin: 0;
+  padding: 16px 12px;
+  color: var(--muted);
+}
+
+/* The editor: the project's files down its side, then the source and any
+   problems. In a narrow pane the files fold into a row above the source. */
+.source-editor {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.source-editor__layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.source-editor__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.file-list {
+  display: flex;
+  flex-direction: column;
+  max-width: 220px;
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.file-list__files {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.file-list__others {
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 12px var(--mono);
+  text-align: left;
+}
+
+.file:hover:not([aria-selected="true"]) {
+  background: #101614;
+  color: var(--text);
+}
+
+.file[aria-selected="true"] {
+  background: var(--inset);
+  box-shadow: inset 2px 0 var(--amber);
+  color: var(--text);
+}
+
+.file__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file__folder {
+  color: var(--faint);
+}
+
+/* A dot beside the file holding the line that ran at the selected cycle. */
+.file__running {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.file__running--here {
+  background: var(--amber);
+  box-shadow: 0 0 5px var(--amber);
+}
+
+.file__count {
+  flex: none;
+  min-width: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--amber) 20%, transparent);
+  color: var(--amber);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.file__count--error {
+  background: color-mix(in srgb, var(--pink) 20%, transparent);
+  color: var(--pink);
+}
+
+.file--other {
+  padding-left: 18px;
+  color: var(--faint);
+  cursor: default;
+}
+
+.file__size {
+  flex: none;
+  color: var(--faint);
+  font-size: 11px;
+}
+
+@container (width < 380px) {
+  .source-editor__layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .file-list {
+    flex-direction: row;
+    max-width: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .file-list__files,
+  .file-list__others {
+    flex-direction: row;
+    flex: none;
+    display: flex;
+    padding: 0;
+  }
+
+  .file-list__others {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .file {
+    flex: none;
+    min-height: 30px;
+  }
+
+  .file[aria-selected="true"] {
+    box-shadow: inset 0 2px var(--amber);
+  }
+}
+
+.source-editor__host {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.problems {
+  flex: none;
+  max-height: 150px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.problem {
+  display: grid;
+  grid-template-columns: 64px auto 1fr;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: 12px var(--mono);
+  text-align: left;
+}
+
+.problem:hover:not(:disabled) {
+  background: #101816;
+}
+
+.problem:disabled {
+  color: var(--text);
+  cursor: default;
+}
+
+.problem__severity {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.problem--error .problem__severity {
+  color: var(--pink);
+}
+
+.problem--warning .problem__severity {
+  color: var(--amber);
+}
+
+.problem--note .problem__severity {
+  color: var(--cyan);
+}
+
+.problem__where {
+  color: var(--muted);
+}
+
+/* Bank Map */
+
+.bank-map__title {
+  margin: 12px 0 6px;
+  color: var(--muted);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.bank-map__banks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bank-map__banks--chr {
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+}
+
+/* A cell per bank: outlined in its bus's colour while a window shows it,
+   with a bar along the bottom as bright as the frame's reads of it. */
+.bank-map__bank {
+  --tone: var(--amber);
+
+  position: relative;
+  display: grid;
+  min-height: 40px;
+  padding: 4px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--inset);
+  color: var(--faint);
+  font: 11px/14px var(--mono);
+}
+
+.bank-map__bank::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 0 0 3px 3px;
+  background: var(--tone);
+  opacity: var(--heat, 0);
+  content: "";
+}
+
+.bank-map__bank--chr {
+  --tone: var(--cyan);
+}
+
+.bank-map__bank--shown {
+  border-color: var(--tone);
+  color: var(--text);
+}
+
+.bank-map__windows {
+  color: var(--tone);
+}
+
+/* Each part of the console has one colour on the board. */
+
+.tone--cpu {
+  --tone: var(--amber);
+}
+
+.tone--wram {
+  --tone: var(--green);
+}
+
+.tone--ppu {
+  --tone: var(--cyan);
+}
+
+.tone--nmi {
+  --tone: var(--pink);
+}
+
+.tone--apu {
+  --tone: var(--violet);
+}
+
+.tone--pads {
+  --tone: var(--white);
+}
+
+.tone--glue {
+  --tone: var(--glue);
+}
+
+/* The Hardware panel: the board as a schematic */
+
+/* The board lies on the page's pegboard, and takes whatever height the
+   panel has, centred in it. */
+.panel.xray {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.xray__figure {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  margin: 0;
+}
+
+.xray__figure[hidden] {
+  display: none;
+}
+
+.xray__svg {
+  display: block;
+  flex: 1 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: var(--mono);
+}
+
+/* The cartridge connector as a bus: its contacts glow with the frame's
+   traffic and light with the selected cycle's; the bands under them name
+   the pins of both rows, in their bus's colour. Empty, the pins are dark
+   and the connector offers a game. */
+.slot--open {
+  cursor: pointer;
+}
+
+.slot--open:focus-visible {
+  outline: none;
+}
+
+.slot--open:is(:hover, :focus-visible) .mobo__connector {
+  stroke: var(--pink);
+  stroke-width: 2;
+}
+
+/* The empty slot's glow, round the connector, breathing to invite a click. */
+.slot__glow {
+  fill: none;
+  stroke: var(--pink);
+  stroke-width: 10;
+  opacity: 0.6;
+  pointer-events: none;
+  animation: glow 2.4s ease-in-out infinite;
+}
+
+.slot--open:is(:hover, :focus-visible) .slot__glow {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.slot__contact {
+  fill: color-mix(in srgb, var(--amber) 70%, #6b5a2a);
+  opacity: calc(0.7 + 0.3 * var(--level));
+}
+
+.slot__contact--lit {
+  fill: #fff3cc;
+  opacity: 1;
+}
+
+.slot--empty .slot__contact {
+  fill: #3a3226;
+}
+
+.slot__band rect {
+  fill: var(--tone);
+  opacity: calc(0.3 + 0.6 * var(--level));
+}
+
+.slot__band--lit rect {
+  opacity: 1;
+}
+
+.slot__name {
+  fill: var(--tone);
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+.slot--empty .slot__band {
+  opacity: 0.45;
+}
+
+.slot__invite {
+  fill: var(--pink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.slot--open .slot__invite {
+  animation: invite 1.8s ease-in-out infinite;
+}
+
+@keyframes invite {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot--open .slot__invite,
+  .slot__glow {
+    animation: none;
+  }
+}
+
+/* The cartridge's board, laid out as the Board Library lays it out. */
+.cartridge__trace {
+  fill: none;
+  stroke: var(--tone);
+  stroke-linecap: round;
+  stroke-width: 3;
+  opacity: 0.3;
+}
+
+.cartridge__trace--tap {
+  stroke-width: 2;
+  opacity: 0.5;
+}
+
+.cartridge__trace--bank {
+  stroke-width: 6;
+  stroke-dasharray: 2 4;
+  opacity: 0.55;
+}
+
+.cartridge__part rect {
+  fill: #121614;
+  stroke: var(--tone);
+  stroke-width: 1.2;
+}
+
+.cartridge__battery {
+  fill: #b9c2bd;
+  stroke: #6d7a74;
+}
+
+.cartridge__battery-mark {
+  fill: #1b2430;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* The Board Library's shelf beside the cartridge slot: a little cartridge
+   board, gold fingers along its foot, in a dashed frame that turns solid
+   when pointed at. */
+.library-shelf {
+  --tone: var(--pink);
+
+  cursor: pointer;
+}
+
+.library-shelf:focus-visible {
+  outline: none;
+}
+
+.library-shelf__frame {
+  fill: rgb(0 0 0 / 25%);
+  stroke: color-mix(in srgb, var(--tone) 55%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.library-shelf:is(:hover, :focus-visible) .library-shelf__frame {
+  fill: color-mix(in srgb, var(--tone) 12%, transparent);
+  stroke: var(--tone);
+  stroke-dasharray: none;
+}
+
+.library-shelf .library-shelf__board {
+  fill: #0c2318;
+  stroke: #1f5a3c;
+  stroke-width: 1.2;
+}
+
+.library-shelf .library-shelf__fingers {
+  fill: none;
+  stroke: color-mix(in srgb, var(--amber) 70%, #6b5a2a);
+  stroke-width: 5;
+  stroke-dasharray: 2.4 1.8;
+}
+
+.library-shelf .library-shelf__traces {
+  fill: none;
+  stroke: #7fb56f;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+.library-shelf .library-shelf__pins {
+  fill: none;
+  stroke: #aeb7b2;
+  stroke-width: 1.6;
+  stroke-dasharray: 1 1.5;
+}
+
+.library-shelf__chip {
+  fill: #1b1d1c;
+  stroke: #aeb7b2;
+  stroke-width: 0.5;
+}
+
+.library-shelf__hole {
+  fill: var(--ground);
+  stroke: #aeb7b2;
+  stroke-width: 0.6;
+}
+
+.library-shelf__name {
+  fill: var(--pink);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+/* The mainboard, drawn as the NES-CPU-07 is: a green board with a metal
+   shield along two edges, copper buses and vias under the wires, black
+   packages with silver pins, the small parts in their own colours with
+   their designators, printing, connectors, and the RF modulator's box with
+   its board's solder side showing. */
+/* The board's colours are the photograph's: bare board under its mask,
+   and the copper the mask covers, much lighter, as most of the board is. */
+.mobo__pcb {
+  fill: #225241;
+  stroke: #2f6b4c;
+  stroke-width: 2;
+}
+
+.mobo__copper path {
+  fill: none;
+  stroke: #69955f;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The RF modulator's solder side: broad copper parted by dark gaps. */
+.mobo__rf-gaps path {
+  fill: none;
+  stroke: #0b2416;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobo__rf-part--red {
+  fill: #c0392b;
+}
+
+.mobo__rf-part--blue {
+  fill: #3f8fd0;
+}
+
+.mobo__rf-part--brown {
+  fill: #7a5236;
+}
+
+.mobo__rf-part--tan {
+  fill: #cdbb92;
+}
+
+.mobo__rf-part--orange {
+  fill: #d9772b;
+}
+
+.mobo__rf-part--black {
+  fill: #1b1d1c;
+}
+
+/* The board's copper under its soldermask, traced from the photograph:
+   broad pours and the tracks between, a shade lighter than the bare board. */
+.mobo__pours path {
+  fill: #69955f;
+  fill-rule: evenodd;
+}
+
+/* A solder pad: a via, or a pad beside a part. */
+/* A traced board's plated contacts: its edge connector's gold fingers. */
+.mobo__contacts {
+  fill: color-mix(in srgb, var(--amber) 70%, #6b5a2a);
+}
+.mobo__pad {
+  fill: #aeb7b2;
+  stroke: #5d6763;
+  stroke-width: 0.8;
+}
+
+/* Tinned copper, silver in the photograph, darkened like the board: a
+   flat grey, which TracedArt's filter gives a brushed sheen. */
+.mobo__plating path {
+  fill: #737a75;
+  fill-rule: evenodd;
+}
+
+.mobo__hole {
+  fill: #0f1412;
+  stroke: #2f7a52;
+  stroke-width: 2;
+}
+
+/* A bare hole through the tinned metal, with no ring of mask round it: its
+   stroke is the bevel round its edge, 5 of the photograph's pixels wide. */
+.mobo__hole--bare {
+  stroke: #9aa19c;
+  stroke-width: 1.1;
+}
+
+.mobo__silk {
+  fill: #cfe3d6;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+
+.mobo__silk--big {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mobo__silk--middle {
+  text-anchor: middle;
+}
+
+.mobo__silk--end {
+  text-anchor: end;
+}
+
+/* The board's white printing, traced from the photograph. */
+.mobo__ink {
+  fill: none;
+  stroke: #e4ece7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobo__sticker {
+  fill: #e4e6df;
+}
+
+.mobo__sticker-text {
+  fill: #1a1f1c;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-anchor: middle;
+}
+
+.mobo__ceramic {
+  fill: #c2803a;
+  stroke: #8a5525;
+}
+
+.mobo__electrolytic circle {
+  fill: #2f6fae;
+  stroke: #1d4a78;
+}
+
+.mobo__electrolytic path {
+  stroke: #9cc3ea;
+  stroke-width: 1.5;
+}
+
+.mobo__resistor {
+  fill: #cdbb92;
+}
+
+.mobo__inductor {
+  fill: #3f8a52;
+}
+
+/* The colour code: a band's colour is its digit. */
+.mobo__band--0 {
+  fill: #1b1b1b;
+}
+
+.mobo__band--1 {
+  fill: #6b3a2a;
+}
+
+.mobo__band--2 {
+  fill: #c0392b;
+}
+
+.mobo__band--3 {
+  fill: #d9772b;
+}
+
+.mobo__band--4 {
+  fill: #d8c040;
+}
+
+.mobo__band--5 {
+  fill: #3f8f4a;
+}
+
+.mobo__band--6 {
+  fill: #2f5fae;
+}
+
+.mobo__band--7 {
+  fill: #7d4fa8;
+}
+
+.mobo__band--8 {
+  fill: #8a8f8c;
+}
+
+.mobo__band--9 {
+  fill: #e8e8e8;
+}
+
+.mobo__band--gold {
+  fill: #b8954a;
+}
+
+.mobo__can rect {
+  fill: #2f6fae;
+  stroke: #1d4a78;
+}
+
+.mobo__can .mobo__can-end {
+  fill: #b3bbb7;
+  stroke: none;
+}
+
+.mobo__network {
+  fill: #141716;
+  stroke: #343b38;
+}
+
+.mobo__network--blue {
+  fill: #2f6fae;
+  stroke: #1d4a78;
+}
+
+.mobo__trimmer circle {
+  fill: #2f8a4a;
+  stroke: #1d5e30;
+}
+
+.mobo__trimmer .mobo__trimmer-dial {
+  fill: #d9d4c3;
+}
+
+.mobo__trimmer path {
+  stroke: #1d5e30;
+  stroke-width: 1.2;
+}
+
+.mobo__transistor rect {
+  fill: #1b1d1c;
+  stroke: #3a3f3c;
+}
+
+.mobo__transistor path {
+  stroke: #3a3f3c;
+}
+
+.mobo__axial rect {
+  fill: #3f8fd0;
+}
+
+.mobo__axial .mobo__axial-band {
+  fill: #c0392b;
+}
+
+.mobo__ferrite {
+  fill: #2b2e2d;
+  stroke: #4a504d;
+}
+
+/* A footprint the board leaves empty: its pads, and its value in a white box. */
+.mobo__empty circle {
+  fill: #b9c2bd;
+}
+
+.mobo__empty rect {
+  fill: #e8efe9;
+  opacity: 0.85;
+}
+
+.mobo__empty text {
+  fill: #123020;
+  font-size: 7px;
+  text-anchor: middle;
+}
+
+.mobo__board-number rect {
+  fill: none;
+  stroke: #cfe3d6;
+  opacity: 0.75;
+}
+
+.mobo__board-number text {
+  fill: #cfe3d6;
+  font-size: 10px;
+  opacity: 0.75;
+  text-anchor: middle;
+}
+
+/* Designators beside the small parts, and the values some have in white boxes. */
+.mobo__diodes {
+  fill: #141716;
+  stroke: #343b38;
+}
+
+.mobo__plug rect {
+  fill: #ddd6c3;
+}
+
+.mobo__plug .mobo__plug-mouth {
+  fill: #a59f8d;
+}
+
+/* The front panel's blue connector: its housing, the board seen in its open back, the pins bent over into it. */
+.mobo__panel-body,
+.mobo__panel-rail {
+  fill: #4a7cc4;
+}
+
+.mobo__panel-ridge {
+  fill: #3563a6;
+}
+
+.mobo__panel-window {
+  fill: #1b3256;
+}
+
+.mobo__panel-open {
+  fill: #0d2418;
+  opacity: 0.55;
+}
+
+.mobo__panel-hole {
+  fill: #b4bab6;
+  stroke: #79817c;
+  stroke-width: 0.8;
+}
+
+.mobo__panel-leg {
+  fill: #d2c79e;
+  stroke: #8a8672;
+  stroke-width: 0.5;
+}
+
+.mobo__rf {
+  fill: #59625e;
+  stroke: #8b9590;
+  stroke-width: 1.5;
+}
+
+.mobo__rf-board {
+  fill: #1d5c36;
+}
+
+.mobo__rf-name {
+  fill: #1b211e;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.mobo__solder {
+  fill: #9aa39f;
+}
+
+.mobo__jack circle {
+  fill: #b3bbb7;
+  stroke: #e2e7e4;
+}
+
+.mobo__jack .mobo__jack-barrel {
+  fill: #8f9893;
+  stroke: #c7cecb;
+}
+
+.mobo__jack .mobo__jack-hole {
+  fill: #101312;
+  stroke: none;
+}
+
+.mobo__jack .mobo__jack-pin {
+  fill: #d9b45a;
+  stroke: none;
+}
+
+/* A cartridge in the slot: its own board under the connector. */
+.mobo__cartridge {
+  fill: #0e2a1d;
+  stroke: #2a6b48;
+  stroke-width: 2;
+}
+
+/* The connector's shadow on the board where it comes out. */
+.cartridge__shade {
+  fill: #000;
+  opacity: 0.35;
+}
+
+.mobo__pins {
+  fill: #b9c2bd;
+}
+
+.mobo__notch {
+  fill: #050706;
+}
+
+.mobo__connector {
+  fill: #121514;
+  stroke: #2c3431;
+}
+
+.mobo__connector-end {
+  fill: #1a1e1c;
+}
+
+.mobo__connector-lip {
+  stroke: #262c29;
+}
+
+/* A package's moulding: ejector-pin dimples, and its part number in the corner. */
+.mobo__dimple {
+  fill: none;
+  stroke: #28302d;
+}
+
+.mobo__marking {
+  fill: #6d7a74;
+  font-size: 7.5px;
+  letter-spacing: 0.05em;
+  text-anchor: end;
+}
+
+.mobo__mouth {
+  fill: #050706;
+}
+
+.mobo__contact {
+  fill: color-mix(in srgb, var(--amber) 70%, #6b5a2a);
+}
+
+.mobo__crystal {
+  fill: #8ea2b5;
+  stroke: #c3d1de;
+}
+
+.mobo__print {
+  fill: #8d9893;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+}
+
+.mobo__print--dark {
+  fill: #1b2430;
+}
+
+.mobo__logic rect {
+  fill: #121614;
+  stroke: var(--glue);
+}
+
+/* The parts that explain themselves: brighter under the pointer. */
+.mobo__part {
+  cursor: help;
+}
+
+.mobo__part:hover .mobo__connector,
+.mobo__part:hover .mobo__logic rect,
+.mobo__part:hover .mobo__crystal,
+.mobo__part:hover .mobo__ceramic {
+  stroke: var(--text);
+}
+
+/* An outline over a part drawn once in `BoardArt` (the RF modulator, the front panel's connector), lit on hover. */
+.mobo__hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2;
+}
+
+.mobo__part:hover .mobo__hit {
+  stroke: var(--text);
+}
+
+/* A page laid over the whole panel (the Board Library), scrolling on its
+   own under its close button. */
+.xray__page {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: min(640px, 80vh);
+  background: var(--ground);
+}
+
+.xray__page:focus {
+  outline: none;
+}
+
+.xray__note {
+  fill: var(--faint);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.xray__wire path {
+  fill: none;
+  stroke: var(--tone);
+  stroke-linecap: round;
+}
+
+.xray__trace {
+  stroke-width: 3;
+  opacity: 0.16;
+}
+
+.xray__flow {
+  stroke-width: calc(2px + 3px * var(--level));
+  stroke-dasharray: 3 9;
+  opacity: var(--level);
+  animation: flow var(--flow-seconds) linear infinite;
+}
+
+.xray__lit {
+  stroke-width: 7;
+  opacity: 0.55;
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xray__flow {
+    stroke-dasharray: none;
+    animation: none;
+  }
+}
+
+.xray__chip rect {
+  fill: #141b18;
+  stroke: var(--tone);
+  stroke-width: 1.5;
+}
+
+.xray__chip {
+  cursor: zoom-in;
+}
+
+.xray__chip:focus-visible {
+  outline: none;
+}
+
+.xray__chip:focus-visible rect {
+  stroke-width: 3;
+}
+
+.xray__chip--hovered rect {
+  fill: color-mix(in srgb, var(--tone) 12%, #141b18);
+}
+
+.xray__chip--lit rect {
+  fill: color-mix(in srgb, var(--tone) 22%, #141b18);
+  stroke-width: 2.5;
+}
+
+.xray__title {
+  fill: var(--text);
+  font-size: 12px;
+}
+
+.xray__title--big {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* The board is drawn wide with much on it, so its words are set larger. */
+.xray__svg--board .xray__title {
+  font-size: 14px;
+}
+
+.xray__svg--board .xray__title--big {
+  font-size: 24px;
+}
+
+.xray__svg--board .xray__detail,
+.xray__svg--board .xray__count,
+.xray__svg--board .xray__note {
+  font-size: 11px;
+}
+
+.xray__detail {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.xray__count {
+  fill: var(--tone);
+  font-size: 10px;
+}
+
+.xray__packet circle {
+  fill: var(--tone);
+}
+
+.xray__packet .xray__packet-core {
+  fill: #fff;
+}
+
+/* The controllers, over the board, drawn flat as the board is, in the
+   NES-004's colours: a light grey shell, a black faceplate, grey stripes and
+   wells, red A and B and red lettering. A held button fills with the pads'
+   tone; the shell's edge lights as a board chip's does. */
+.pad {
+  cursor: zoom-in;
+}
+
+.pad:focus-visible {
+  outline: none;
+}
+
+.pad__shell {
+  fill: #c4c3be;
+  stroke: #8d8c87;
+  stroke-width: 1;
+}
+
+.pad--hovered .pad__shell {
+  stroke: var(--tone);
+  stroke-width: 1.5;
+}
+
+.pad--lit .pad__shell,
+.pad:focus-visible .pad__shell {
+  stroke: var(--tone);
+  stroke-width: 2.5;
+}
+
+.pad__relief {
+  fill: #9d9c97;
+}
+
+.pad__face {
+  fill: #151515;
+}
+
+.pad__cross {
+  fill: #262626;
+}
+
+.pad__arm {
+  fill: none;
+}
+
+.pad__arrow {
+  fill: #4a4a4a;
+}
+
+.pad__dimple {
+  fill: #151515;
+}
+
+.pad__grey {
+  fill: #b9b8b3;
+}
+
+.pad__pill {
+  fill: #2a2a2a;
+}
+
+.pad__round {
+  fill: #c4262e;
+}
+
+.pad__print {
+  fill: #d8333b;
+  font-family: var(--sans);
+  font-size: 5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+}
+
+.pad__print--letter {
+  font-size: 7px;
+  letter-spacing: 0;
+  text-anchor: end;
+}
+
+.pad__button--held .pad__arm,
+.pad__button--held .pad__pill,
+.pad__button--held .pad__round {
+  fill: var(--tone);
+}
+
+.pad__button--held .pad__arrow {
+  fill: #151515;
+}
+
+/* The frame's reads in cells beside each pad, named for the button the
+   program was after. */
+.xray__read {
+  --tone: var(--white);
+  cursor: pointer;
+}
+
+.xray__read rect {
+  fill: #141b18;
+  stroke: var(--line);
+}
+
+.xray__read text {
+  fill: var(--faint);
+}
+
+.xray__read-name {
+  fill: var(--faint);
+  font-size: 8px;
+}
+
+.xray__read-bit {
+  font-size: 9px;
+}
+
+/* A read that got a 1: the button was held, or it read past the eight. */
+.xray__read--set rect {
+  stroke: var(--tone);
+}
+
+.xray__read--set text {
+  fill: var(--text);
+}
+
+.xray__read--extra {
+  opacity: 0.6;
+}
+
+/* Sample DMA made the controller report the next button. */
+.xray__read--misread rect {
+  stroke: var(--pink);
+}
+
+.xray__read--misread text {
+  fill: var(--pink);
+}
+
+.xray__read--selected rect,
+.xray__read:focus-visible rect {
+  stroke: var(--cyan);
+  stroke-width: 2;
+}
+
+.xray__read:focus-visible {
+  outline: none;
+}
+
+.xray__warning {
+  fill: var(--pink);
+  font-size: 10px;
+}
+
+.xray__caption {
+  min-height: 20px;
+  padding: 0 12px 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Inside a part: the breadcrumb back out, the part's view growing out of
+   the rectangle it was opened from, its blocks and their registers. */
+
+.xray__crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 0;
+  padding: 8px 12px 0;
+  list-style: none;
+  font: 12px var(--mono);
+}
+
+.xray__crumbs li + li::before {
+  margin-right: 4px;
+  color: var(--faint);
+  content: "›";
+}
+
+.xray__crumbs button {
+  min-height: 26px;
+  padding: 0 8px;
+  font: 12px var(--mono);
+}
+
+.xray__crumbs [aria-current="page"] {
+  color: var(--amber);
+}
+
+.xray__zoom {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  transform-origin: 0 0;
+}
+
+.xray__zoom:focus {
+  outline: none;
+}
+
+/* The board, or an opened part's drawing, zoomed and panned in its place
+   (`usePanZoom`): the place clips it, and while the view moves the browser
+   slides its last picture of it, to draw it sharp once the view rests. */
+.xray__zoom,
+.chip-split__drawing {
+  position: relative;
+  overflow: hidden;
+}
+
+.pan-zoom {
+  transform-origin: 0 0;
+}
+
+.pan-zoom--zoomed {
+  cursor: grab;
+  user-select: none;
+}
+
+.pan-zoom--moving {
+  will-change: transform;
+}
+
+.pan-zoom--dragging,
+.pan-zoom--dragging * {
+  cursor: grabbing;
+}
+
+/* Nothing on the page is selected while a drawing is dragged. */
+.panning {
+  user-select: none;
+}
+
+.zoom-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.zoom-controls__key {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: 600 15px/1 var(--mono);
+  cursor: pointer;
+}
+
+.zoom-controls__key--fit {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.zoom-controls__key:hover:not(:disabled) {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.zoom-controls__key:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.zoom-controls__key:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.xray__zoom--in {
+  animation: zoom-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.xray__zoom--out {
+  animation: zoom-out 220ms ease-out;
+  transform-origin: 50% 50%;
+}
+
+@keyframes zoom-in {
+  from {
+    opacity: 0.3;
+    transform: translate(calc(var(--from-x) * 100%), calc(var(--from-y) * 100%))
+      scale(var(--from-scale-x), var(--from-scale-y));
+  }
+}
+
+@keyframes zoom-out {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xray__zoom--in,
+  .xray__zoom--out {
+    animation: none;
+  }
+}
+
+/*
+ * An opened part: its drawing at the left, centred in the column as the
+ * mainboard is in the panel, its tables at the right, and a handle between
+ * them that moves the line (`ChipSplit`). The drawing's share of the width
+ * is `--drawing-share`.
+ */
+.chip-split {
+  --handle: 12px;
+
+  display: grid;
+  grid-template-columns:
+    minmax(0, calc(var(--drawing-share) * (100% - var(--handle))))
+    var(--handle)
+    minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.chip-split--dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.chip-split__drawing {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 8px 0 8px 12px;
+}
+
+.chip-split__drawing > .xray__svg {
+  flex: none;
+}
+
+.chip-split__detail {
+  min-width: 0;
+}
+
+/* The handle: a groove down the middle that lights while held or focused. */
+.chip-split__handle {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.chip-split__handle::before {
+  position: absolute;
+  inset: 8px calc(50% - 1px);
+  border-radius: 1px;
+  background: var(--line);
+  content: "";
+}
+
+.chip-split__handle:hover::before,
+.chip-split--dragging .chip-split__handle::before {
+  inset-inline: calc(50% - 2px);
+  background: var(--line-strong);
+}
+
+.chip-split__handle:focus-visible {
+  outline: none;
+}
+
+.chip-split__handle:focus-visible::before {
+  inset-inline: calc(50% - 2px);
+  background: var(--amber);
+}
+
+/* In a narrow panel, the tables go under the drawing, and the two scroll
+   together. */
+@container (width < 640px) {
+  .chip-split {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .chip-split .chip-split__drawing {
+    flex: none;
+    padding-right: 12px;
+  }
+
+  .chip-split .chip-split__drawing > .xray__svg {
+    flex: none;
+  }
+
+  .chip-split .chip-split__detail {
+    overflow: visible;
+  }
+
+  .chip-split .chip-detail {
+    padding-left: 12px;
+  }
+
+  .chip-split__handle {
+    display: none;
+  }
+}
+
+.die .xray__chip {
+  cursor: pointer;
+}
+
+.die .xray__title {
+  font-size: 18px;
+}
+
+.die .die__line {
+  font-size: 15px;
+}
+
+.die__heat {
+  fill: var(--tone);
+  stroke: none;
+  opacity: var(--heat, 0);
+}
+
+.die .xray__chip rect.die__heat {
+  fill: var(--tone);
+  stroke: none;
+}
+
+.die__block--focused rect:first-child {
+  stroke-dasharray: none;
+  stroke-width: 3;
+}
+
+/* A die drawn as its floor plan: grey silicon, aluminium bond pads with
+   gold wires, the circuits the view does not explain as dashed regions,
+   and the units over them a little see-through, so the PLA's rows and the
+   datapath's bit rows show. */
+.die-art__die {
+  fill: #101519;
+  stroke: #3a454d;
+  stroke-width: 2;
+}
+
+.die-art__wire {
+  fill: none;
+  stroke: #c9a54e;
+  stroke-width: 1.5;
+}
+
+.die-art__pad {
+  fill: #7c878e;
+  stroke: #aab5bb;
+}
+
+.die-art__ball {
+  fill: #d8b65e;
+}
+
+.die-art__pin {
+  fill: var(--faint);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.die-art__pin--middle,
+.die-art__name--middle {
+  text-anchor: middle;
+}
+
+.die-art__pin--end,
+.die-art__core-name {
+  text-anchor: end;
+}
+
+.die-art__region rect {
+  fill: #141a1f;
+  stroke: #33404a;
+  stroke-dasharray: 3 3;
+}
+
+.die-art__name {
+  fill: #73828b;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.die-art__sweep rect {
+  fill: none;
+  stroke: color-mix(in srgb, var(--violet) 35%, transparent);
+  stroke-dasharray: 3 3;
+}
+
+.die-art__core {
+  fill: none;
+  stroke: color-mix(in srgb, var(--amber) 40%, transparent);
+  stroke-dasharray: 8 5;
+  stroke-width: 1.5;
+}
+
+.die-art__core-name {
+  fill: color-mix(in srgb, var(--amber) 70%, transparent);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.die-art__bus {
+  fill: none;
+  stroke: #46545d;
+  stroke-width: 3;
+}
+
+.die-art__rows,
+.die-art__tangle {
+  fill: none;
+  stroke: #2b363e;
+  stroke-width: 1;
+}
+
+.die--floorplan .die__block > rect:first-child {
+  fill-opacity: 0.72;
+}
+
+/* A board drawn the same way: green, with the gold fingers of its edge
+   connector, and its packages' silver pins. */
+.die-art__die--board {
+  fill: #0c2318;
+  stroke: #1f5a3c;
+}
+
+.die-art__finger {
+  fill: color-mix(in srgb, var(--amber) 70%, #6b5a2a);
+  opacity: 0.85;
+}
+
+.die-art__pins {
+  fill: none;
+  stroke: #9aa5ab;
+  stroke-width: 4;
+}
+
+/* The parts inside a unit, over it and under its words: faint outlines,
+   which the pointer passes through to the unit. */
+.die-art__parts {
+  pointer-events: none;
+}
+
+.die-art__part rect {
+  fill: rgb(255 255 255 / 0.03);
+  stroke: #4b5964;
+}
+
+.chip-detail {
+  display: grid;
+  gap: 14px;
+  padding: 8px 12px 12px 4px;
+}
+
+.registers-table__title {
+  margin: 0;
+  color: var(--muted);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.registers-table__summary {
+  margin: 4px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.registers-table table,
+.sprite-table,
+.hex-dump {
+  width: 100%;
+  border-collapse: collapse;
+  font: 12px/18px var(--mono);
+}
+
+.registers-table th,
+.registers-table td {
+  padding: 1px 8px 1px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.registers-table thead th {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.registers-table__register th {
+  color: var(--text);
+}
+
+.registers-table__value {
+  color: var(--amber);
+  white-space: nowrap;
+}
+
+.registers-table__address {
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.registers-table__note,
+.registers-table__field td {
+  color: var(--muted);
+}
+
+.registers-table__field td:first-child {
+  padding-left: 12px;
+}
+
+.registers-table--lit td {
+  background: color-mix(in srgb, var(--glue) 30%, transparent);
+  color: var(--text);
+}
+
+.sprite-table--hidden {
+  opacity: 0.4;
+}
+
+.sprite-table--line th,
+.sprite-table--line td {
+  color: var(--cyan);
+}
+
+.beam-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.beam-row__text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.beam {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--mono);
+}
+
+.beam__frame {
+  fill: var(--inset);
+  stroke: var(--line-strong);
+}
+
+.beam__visible {
+  fill: color-mix(in srgb, var(--cyan) 14%, var(--inset));
+}
+
+.beam__vblank {
+  fill: color-mix(in srgb, var(--pink) 14%, var(--inset));
+}
+
+.beam__label {
+  fill: var(--faint);
+  font-size: 18px;
+}
+
+.beam__cross {
+  stroke: var(--amber);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.beam__spot {
+  fill: var(--amber);
+}
+
+.palettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 12px;
+}
+
+.palettes__palette {
+  display: grid;
+  grid-template-columns: 44px repeat(4, 1fr);
+  gap: 2px;
+  align-items: center;
+  font: 11px var(--mono);
+}
+
+.palettes__name {
+  color: var(--faint);
+}
+
+.palettes__swatch {
+  padding: 6px 0;
+  border-radius: 2px;
+  color: #fff;
+  text-align: center;
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000;
+}
+
+.mirroring {
+  display: grid;
+  grid-template-columns: repeat(2, 72px);
+  gap: 3px;
+  font: 600 14px var(--mono);
+}
+
+.mirroring__slot {
+  display: grid;
+  padding: 4px 8px;
+  border: 1px solid var(--cyan);
+  border-radius: 3px;
+  color: var(--cyan);
+}
+
+.mirroring__slot--B,
+.mirroring__slot--D {
+  border-color: var(--violet);
+  color: var(--violet);
+}
+
+.mirroring__slot small {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.mapper-writes {
+  max-height: 220px;
+  margin: 0;
+  padding-left: 0;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+}
+
+.mapper-writes code {
+  color: var(--amber);
+  font-family: var(--mono);
+}
+
+.pixels {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.pattern-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 256px));
+  gap: 12px;
+}
+
+.pattern-tables__table {
+  margin: 0;
+}
+
+.pattern-tables__table figcaption,
+.ram-grid figcaption,
+.nametables figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+
+.ram-grid {
+  margin: 0;
+}
+
+.ram-grid .pixels {
+  max-width: 512px;
+}
+
+.hex-dump {
+  justify-self: start;
+  width: auto;
+}
+
+.hex-dump th {
+  padding-right: 10px;
+  color: var(--faint);
+  font-weight: 400;
+  text-align: left;
+}
+
+.hex-dump td {
+  padding: 0 3px;
+  color: var(--text);
+}
+
+.hex-dump--mark {
+  outline: 1px solid var(--amber);
+  color: var(--amber);
+}
+
+.nametables {
+  max-width: 512px;
+  margin: 0;
+}
+
+.nametables__plane {
+  position: relative;
+}
+
+.nametables__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--mono);
+  pointer-events: none;
+}
+
+.nametables__focus {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.nametables__seam {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.nametables__slot {
+  fill: #fff;
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 3px;
+}
+
+.nametables__scroll {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.fetch-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 12px var(--mono);
+}
+
+.fetch-strip li {
+  display: grid;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--muted);
+}
+
+.fetch-strip__dots {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.fetch-strip--lit {
+  border-color: var(--cyan);
+  background: color-mix(in srgb, var(--cyan) 14%, transparent);
+  color: var(--text);
+}
+
+/* A tooltip over the whole page; `Tooltip` places it and then shows it. */
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 60%);
+  font-size: 13px;
+  line-height: 18px;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.tooltip p {
+  margin: 0;
+}
+
+.tooltip__name {
+  font-weight: 700;
+}
+
+.tooltip__part {
+  color: var(--amber);
+  font: 11px var(--mono);
+}
+
+.tooltip .tooltip__text {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.tooltip__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.tooltip__facts div {
+  display: contents;
+}
+
+.tooltip__facts dt {
+  color: var(--faint);
+}
+
+.tooltip__facts dd {
+  margin: 0;
+}
+
+/* Docked across the drawing (its width set by `Tooltip`): wide and short,
+   the facts in a column beside the words. */
+.tooltip--docked {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.tooltip--docked .tooltip__about {
+  flex: 1;
+  min-width: 0;
+}
+
+.tooltip--docked .tooltip__facts {
+  flex: 0 1 auto;
+  max-width: 45%;
+  margin: 0;
+  padding: 0 0 0 16px;
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+
+/* The trace: view 09, the Source-Linked Terminal, beside the source */
+
+.trace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--inset);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: var(--row);
+}
+
+.trace__hint {
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font: 12px/17px var(--sans);
+}
+
+.tape {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.registers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.register {
+  display: flex;
+  gap: 8px;
+}
+
+.register dt {
+  color: var(--muted);
+}
+
+.register dd {
+  margin: 0;
+  color: var(--green);
+}
+
+.register--beam dd {
+  color: var(--pink);
+}
+
+.tape__heading,
+.tape__row {
+  display: grid;
+  grid-template-columns: 7ch 8ch 6ch 4ch 9ch minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.tape__heading {
+  padding-top: 6px;
+  color: var(--faint);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tape__scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.tape__rows {
+  position: relative;
+}
+
+.tape__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--row);
+  cursor: pointer;
+}
+
+.tape__row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tape__row--current {
+  background: var(--current);
+  box-shadow: inset 3px 0 var(--cyan);
+}
+
+.scrub {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.scrub canvas {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border-radius: 2px;
+  cursor: ew-resize;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+
+.scrub__track {
+  position: relative;
+}
+
+.scrub__marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  pointer-events: none;
+}
+
+/* A tool's window, floating over the page: at the top right under the bar
+   until it is dragged (`ToolWindow` then sets --window-x and --window-y),
+   under the tooltips and menus, and no taller than the viewport below its
+   top, its body scrolling. */
+.tool-window {
+  --window-y: 64px;
+
+  position: fixed;
+  top: var(--window-y);
+  right: 16px;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--window-y) - 8px);
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--cyan);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 70%);
+  animation: window-open 0.15s ease-out;
+}
+
+.tool-window--placed {
+  right: auto;
+  left: var(--window-x);
+}
+
+@keyframes window-open {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-window {
+    animation: none;
+  }
+}
+
+/* The title bar, the window's handle: room on the right for the cross. */
+.tool-window__bar {
+  flex: none;
+  padding: 14px 52px 10px 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tool-window__bar:active {
+  cursor: grabbing;
+}
+
+.tool-window__bar:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+
+.tool-window__bar h2 {
+  margin: 0;
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tool-window__body {
+  min-height: 0;
+  padding: 0 12px 14px;
+  overflow-y: auto;
+}
+
+/* Pixel Provenance (08): the layers that decided the pixel picked on the
+   screen, as plates, with a needle through the lit cell of each. As wide as
+   its plates and words need, up to a limit; its blurb wraps to that width
+   rather than set it. */
+.provenance {
+  width: max-content;
+  max-width: min(440px, 100vw - 16px);
+}
+
+.provenance__about {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.provenance__hint--pick {
+  color: var(--cyan);
+}
+
+.provenance__hint {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.provenance__stack {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provenance__stack::before {
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  left: var(--needle);
+  width: 1px;
+  background: #e6faff;
+  box-shadow: 0 0 6px var(--cyan);
+  content: "";
+}
+
+.provenance__layer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+
+.provenance__ground {
+  fill: #101814;
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.provenance__lit {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 3;
+}
+
+.provenance__label {
+  fill: var(--text);
+  font: 10px var(--mono);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 3px;
+}
+
+/* A layer that did not decide the pixel: covered by a sprite, or hidden. */
+.provenance__layer--passed .provenance__plate {
+  opacity: 0.4;
+}
+
+.provenance__words h3 {
+  margin: 0;
+  color: var(--amber);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.provenance__layer--passed .provenance__words h3 {
+  color: var(--faint);
+}
+
+.provenance__words p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.provenance__writer {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+/* The console's front panel, in its frame under the picture: the frame
+   rate at the left, the console's time in the middle (the stepping keys,
+   the speed, saving and loading a state, reset), the sound and full screen
+   at the right. Each part is a small cap with an icon and no printed name,
+   and the parts of a group are joined into one strip, coloured by its
+   tone. It wraps when the frame is narrow. */
+.console__controls {
+  --tone: var(--muted);
+  --cap: 28px;
+
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding-top: calc(var(--bezel) - 1px);
+}
+
+.frame-rate {
+  margin-right: auto;
+  color: var(--muted);
+  font: 700 11px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Three digits wide whatever the rate, so nothing beside it moves. */
+.frame-rate__value {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+}
+
+.frame-rate__unit {
+  margin-left: 3px;
+  color: var(--faint);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+/* A key is its cap, so caps join. */
+.key {
+  display: block;
+  width: var(--cap);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.key__cap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--cap);
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-radius: 5px;
+  color: var(--tone);
+}
+
+.key__cap svg {
+  width: 13px;
+  height: 13px;
+}
+
+.key:hover:not(:disabled) .key__cap {
+  z-index: 1;
+  border-color: var(--tone);
+}
+
+.key:active:not(:disabled, .key--run, [aria-pressed="true"]) .key__cap {
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+}
+
+/* Run or pause, rewind while held, and a key whose tray is open: filled, as the bar's switches are while on. */
+.key--run .key__cap,
+.key[aria-pressed="true"] .key__cap,
+.key[aria-expanded="true"] .key__cap {
+  z-index: 1;
+  border-color: var(--tone);
+  background: var(--tone);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 22%),
+    0 0 14px color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--ground);
+}
+
+/* Rewind is held, so a touch on it must not scroll the page instead. */
+.key[aria-pressed] {
+  touch-action: none;
+}
+
+.key:disabled,
+.key:disabled .key__cap {
+  color: color-mix(in srgb, var(--tone) 40%, var(--ground));
+  cursor: default;
+}
+
+/* A key with words on it in place of an icon: as wide as its longest
+   word, a word to a line, small enough that two fit in the cap. */
+.key--text {
+  width: min-content;
+}
+
+.key--text .key__cap {
+  padding: 0 7px;
+  font: 700 8px/1.15 var(--sans);
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Reset stands out: red, its edge solid and its face tinted. */
+.key--reset {
+  --tone: var(--red);
+}
+
+.key--reset .key__cap {
+  padding: 0 10px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.key--reset:not(:disabled) .key__cap {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 25%, transparent);
+}
+
+.key--reset:hover:not(:disabled) .key__cap,
+.key--reset:active:not(:disabled) .key__cap {
+  background: color-mix(in srgb, var(--tone) 30%, transparent);
+}
+
+.led {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+/* Three amber strips, the stepping keys, the speed and the saved state,
+   each joined and rounded at its ends; reset stands a little apart. */
+.time-controls {
+  --tone: var(--amber);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.time-controls__group,
+.speed,
+.memory,
+.output-controls {
+  display: flex;
+  align-items: center;
+}
+
+:is(.time-controls__group, .speed, .memory, .output-controls) > * + * {
+  margin-left: -1px;
+}
+
+:is(.time-controls, .output-controls) :is(.key__cap, .speed__window) {
+  border-radius: 0;
+}
+
+:is(.time-controls__group, .speed, .memory, .output-controls) > :first-child .key__cap {
+  border-radius: 5px 0 0 5px;
+}
+
+:is(.time-controls__group, .speed, .memory) > button:last-of-type .key__cap,
+.output-controls > :last-child .key__cap {
+  border-radius: 0 5px 5px 0;
+}
+
+.reset {
+  display: flex;
+  margin-left: 6px;
+}
+
+.time-controls .key--reset .key__cap {
+  border-radius: 5px;
+}
+
+/* The saved states' tray opens above them, over the picture. */
+.memory {
+  position: relative;
+}
+
+.state-tray {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 60%);
+  list-style: none;
+}
+
+.state-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px 4px 6px;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  border-radius: 4px;
+  background: none;
+  color: var(--tone);
+  text-align: left;
+}
+
+.state-card:hover:not(:disabled),
+.state-card:focus-visible {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, transparent);
+}
+
+.state-card__picture {
+  display: grid;
+  place-items: center;
+  width: 128px;
+  height: 120px;
+  background: var(--ground);
+  color: var(--faint);
+  font: 11px var(--sans);
+}
+
+.state-card__age {
+  padding: 0 2px;
+  font: 700 9px/10px var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.state-card__frame {
+  padding: 0 2px;
+  color: var(--muted);
+  font: 10px/12px var(--mono);
+}
+
+/* The speed: a window between Slower and Faster. */
+.speed__window {
+  box-sizing: border-box;
+  min-width: calc(3ch + 12px);
+  height: var(--cap);
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  color: var(--tone);
+  font: 700 12px/calc(var(--cap) - 2px) var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Off the console's own speed: lit, as a held key is. */
+.speed__window--on {
+  border-color: var(--tone);
+  background: var(--tone);
+  color: var(--ground);
+}
+
+/* The volume key and full screen: one grey strip at the right; the volume
+   fader opens above its key, over the picture. */
+.output-controls {
+  margin-left: auto;
+}
+
+.volume {
+  position: relative;
+}
+
+.volume__fader {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 60%);
+}
+
+.fader {
+  width: 110px;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.fader::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.fader::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.fader::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tone);
+}
+
+.fader::-webkit-slider-thumb {
+  width: 8px;
+  height: 16px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--text);
+  appearance: none;
+}
+
+.fader::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 8px;
+  height: 16px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+/* The Board Library: every board, a row each, by who made it; each row
+   opens the board's page on the NESdev wiki. Over the Hardware panel, so it
+   scrolls on its own. */
+.library {
+  --tone: var(--pink);
+
+  box-sizing: border-box;
+  display: grid;
+  flex: 1;
+  align-content: start;
+  justify-items: center;
+  gap: 20px;
+  min-height: 0;
+  padding: 24px 24px 48px;
+  overflow: auto;
+}
+
+.library > * {
+  box-sizing: border-box;
+  width: min(1100px, 100%);
+}
+
+.library__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.library__head h2,
+.board-page__header h2 {
+  margin: 0 0 12px;
+  color: var(--tone);
+  font: 700 26px var(--sans);
+}
+
+.board-page__prose p {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.board-page__sources {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.board-page__sources ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.board-page__sources a {
+  color: var(--amber);
+}
+
+.library__head h2 {
+  margin: 0;
+}
+
+.library__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.library__only {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.library__search input {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--inset);
+  color: var(--text);
+  font: 14px var(--sans);
+}
+
+.library__count,
+.library__none,
+.library__blurb,
+.library__hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.library__family h3 {
+  margin: 8px 0 2px;
+  font-size: 18px;
+}
+
+.library__blurb {
+  margin: 0 0 12px;
+}
+
+.library__hint {
+  margin: -8px 0 0;
+}
+
+.library__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A board: its drawing, name, maker and badges over its summary. */
+.board-card__open {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--inset);
+  text-align: left;
+}
+
+.board-card__open:hover:not(:disabled) {
+  border-color: var(--tone);
+}
+
+.board-card__name {
+  color: var(--text);
+  font: 700 16px var(--sans);
+}
+
+.board-card__summary {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.board-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+.board-badge {
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font: 500 11px var(--mono);
+}
+
+.board-badge--emulated {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.board-badge--missing {
+  border-style: dashed;
+  color: var(--faint);
+}
+
+.board-badge--running {
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+  color: var(--amber);
+}
+
+/* One board's page. */
+.board-page {
+  display: grid;
+  gap: 22px;
+}
+
+.board-page__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.board-page__back {
+  min-height: 26px;
+  border-color: var(--tone);
+  color: var(--tone);
+}
+
+.board-page__header {
+  display: grid;
+  gap: 6px;
+}
+
+.board-page__header h2 {
+  margin: 0;
+}
+
+.board-page__summary {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 26px;
+}
+
+.board-page__prose h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.board-page__prose {
+  max-width: 760px;
+}
+
+.about-board {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.about-board button {
+  min-height: 26px;
+  border-color: var(--pink);
+  color: var(--pink);
+}
+
+/* A board, drawn: the green board and its gold fingers, parts in the
+   board's tones, copper traces dim beneath them. */
+.pcb {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--mono);
+}
+
+.pcb__board {
+  fill: #0c2318;
+  stroke: #1f5a3c;
+  stroke-width: 2;
+}
+
+.pcb__tab {
+  fill: #0c2318;
+  stroke: #1f5a3c;
+  stroke-width: 2;
+}
+
+.pcb__finger {
+  fill: color-mix(in srgb, var(--amber) 70%, #6b5a2a);
+  opacity: 0.85;
+}
+
+.pcb__finger.tone--ppu {
+  fill: color-mix(in srgb, var(--amber) 55%, #6b5a2a);
+}
+
+.pcb__trace {
+  fill: none;
+  stroke: var(--tone);
+  stroke-linecap: round;
+  stroke-width: 3;
+  opacity: 0.35;
+}
+
+.pcb__trace--tap {
+  stroke-width: 2;
+  opacity: 0.55;
+}
+
+.pcb__trace--bank {
+  stroke-width: 6;
+  stroke-dasharray: 2 4;
+  opacity: 0.6;
+}
+
+.pcb__chip .pcb__body {
+  fill: #121614;
+  stroke: var(--tone);
+  stroke-width: 1.5;
+}
+
+.pcb__chip--square .pcb__body {
+  fill: color-mix(in srgb, var(--tone) 14%, #121614);
+}
+
+.pcb__pins rect {
+  fill: #b9c2bd;
+}
+
+.pcb__dot {
+  fill: #2b332f;
+}
+
+.pcb__label {
+  fill: var(--text);
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+.pcb__size {
+  fill: var(--muted);
+  font-size: 9px;
+  text-anchor: middle;
+}
+
+.pcb__edge {
+  fill: #7fae95;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.pcb__edge--end {
+  text-anchor: end;
+}
+
+.pcb__edge--middle {
+  text-anchor: middle;
+}
+
+.pcb__chip:focus-visible {
+  outline: none;
+}
+
+.pcb__chip:focus-visible .pcb__body,
+.pcb__chip:hover .pcb__body {
+  stroke-width: 3;
+}
+
+/* A tap's line is thin, so a wider, invisible one catches the pointer. */
+.pcb__trace-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+}
+
+/* While something on a board or its maps is pointed at, what goes with it
+   is lit and the rest dimmed, on both sides. */
+.pcb__chip,
+.memory-map__window {
+  transition: opacity 120ms;
+}
+
+.pcb--tracing .pcb__chip:not(.pcb__chip--lit),
+.memory-map__bar--tracing .memory-map__window:not(.memory-map__window--lit) {
+  opacity: 0.35;
+}
+
+.pcb__chip--lit .pcb__body {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px var(--tone));
+}
+
+.memory-map__window--lit {
+  box-shadow: inset 0 0 0 2px var(--tone);
+}
+
+/* A board in the library, in one compact row: what it is, its drawing and
+   its maps side by side, the whole row a link to its page on the NESdev
+   wiki. */
+.board-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-row__link {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(240px, 340px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 1px 1px, #1c2621 1px, transparent 1.5px) 0 0 / 16px 16px,
+    #0f1412;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-row__link:hover,
+.board-row__link:focus-visible {
+  border-color: var(--tone);
+  outline: none;
+}
+
+.board-row--running .board-row__link {
+  border-color: var(--amber);
+}
+
+.board-row--asked .board-row__link {
+  border-color: var(--tone);
+  box-shadow:
+    0 0 0 1px var(--tone),
+    0 0 18px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+
+.board-row__about {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 5px;
+  min-width: 0;
+}
+
+.board-row__name {
+  margin: 0;
+  color: var(--text);
+  font: 700 15px var(--sans);
+}
+
+.board-row__aka,
+.board-row__made {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* The other names can be many: two lines of them at most. */
+.board-row__aka {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--mono);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.board-row__about .board-badges {
+  gap: 4px;
+}
+
+.board-row__about .board-badge {
+  padding: 0 6px;
+  font-size: 10px;
+}
+
+.board-row__wiki {
+  margin-top: auto;
+  color: var(--tone);
+  font: 500 11px var(--mono);
+}
+
+.board-row__link:hover .board-row__wiki {
+  text-decoration: underline;
+}
+
+/* Drawn small, the parts' names are set larger for the size, and their
+   sizes and the connector's words are left to the tooltips. */
+.board-row__drawing .pcb__label {
+  font-size: 17px;
+}
+
+.board-row__drawing .pcb__size,
+.board-row__drawing .pcb__edge {
+  display: none;
+}
+
+.board-row__maps {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.board-row__maps .memory-map__title {
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+
+.board-row__maps .memory-map__window {
+  gap: 0;
+  padding: 3px 5px;
+  font-size: 10px;
+}
+
+/* Narrower, what it is goes above its drawing and maps; narrower still,
+   everything stacks. */
+@container (max-width: 820px) {
+  .board-row__link {
+    grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  }
+
+  .board-row__about {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 560px) {
+  .board-row__link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A memory map: a bar of windows, each as wide as its share. */
+.memory-map {
+  margin: 0;
+}
+
+.memory-map__title {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font: 500 12px var(--mono);
+}
+
+.memory-map__bar {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  list-style: none;
+}
+
+.memory-map__window {
+  --tone: var(--amber);
+
+  display: grid;
+  flex: var(--share) 1 0;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px;
+  overflow: hidden;
+  border-left: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--tone) 16%, var(--inset));
+  font: 11px var(--mono);
+}
+
+.memory-map__window:first-child {
+  border-left: none;
+}
+
+.memory-map__window--switchable-rom,
+.memory-map__window--switchable-ram {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tone) 26%, var(--inset)) 0 6px,
+    color-mix(in srgb, var(--tone) 12%, var(--inset)) 6px 12px
+  );
+}
+
+.memory-map__window--ram,
+.memory-map__window--switchable-ram {
+  --tone: var(--green);
+}
+
+.memory-map__window--open {
+  background: var(--inset);
+  color: var(--faint);
+}
+
+.memory-map__range {
+  color: var(--muted);
+}
+
+.memory-map__range,
+.memory-map__label,
+.memory-map__now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory-map__now {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+/* The library's shelves: Boards and Tricks, as tabs under its title. */
+.library__shelves {
+  display: flex;
+  gap: 8px;
+}
+
+.library__shelves button {
+  min-height: 32px;
+  padding: 0 16px;
+  border-color: var(--line-strong);
+  color: var(--muted);
+  font: 600 14px var(--sans);
+}
+
+.library__shelves button[aria-selected="true"] {
+  border-color: var(--tone);
+  background: var(--tone);
+  color: var(--ink);
+}
+
+/* A trick: its name, the games it is known from, the limit, then how. */
+.tricks {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trick {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.trick h4 {
+  margin: 0 0 6px;
+  color: var(--tone);
+  font: 700 17px var(--sans);
+}
+
+.trick p {
+  max-width: 760px;
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.trick .trick__limit {
+  color: var(--amber);
+}
+
+.trick__games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.trick__game {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.trick__credit {
+  color: var(--muted);
+}
+
+/* A case study's map of a frame: its bands of lines, each as tall as its
+   share of the picture, and never too short for its name. */
+.frame-map {
+  max-width: 760px;
+  margin: 0;
+}
+
+.frame-map__bands {
+  display: flex;
+  flex-direction: column;
+  height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  list-style: none;
+}
+
+.frame-map__band {
+  display: grid;
+  grid-template-columns: 110px 90px 1fr;
+  flex-basis: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.frame-map__band--sky {
+  background: var(--inset);
+}
+
+.frame-map__band--bar {
+  background: var(--pink);
+  color: var(--ink);
+}
+
+.frame-map__band--grid {
+  background: color-mix(in srgb, var(--pink) 14%, var(--inset));
+}
+
+.frame-map__lines {
+  font-family: var(--mono);
+}
+
+.frame-map__label {
+  font-weight: 700;
+}
+
+.frame-map figcaption,
+.study__table caption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+}
+
+.study__table caption {
+  margin: 0 0 6px;
+  caption-side: top;
+}
+
+.study__table tbody th {
+  font-weight: 400;
+  text-align: left;
+}

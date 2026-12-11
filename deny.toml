@@ -1,0 +1,20 @@
+# cargo-deny policy: https://embarkstudios.github.io/cargo-deny/
+#
+# The project is MIT and clean-room. Every dependency must carry
+# a licence compatible with that, so copyleft licences are not on this list.
+
+[graph]
+all-features = true
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+confidence-threshold = 0.93
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

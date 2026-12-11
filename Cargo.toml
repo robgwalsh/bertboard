@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+nes-conformance = { path = "crates/nes-conformance" }
+nes-core = { path = "crates/nes-core" }
+nes-trace = { path = "crates/nes-trace" }
+anyhow = "1"
+bitflags = "2"
+clap = { version = "4", features = ["derive"] }
+png = "0.18"
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+wasm-bindgen = "0.2"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# The CPU conformance suite parses ~600 MB of JSON; optimise the parser even in test builds.
+[profile.dev.package.serde_json]
+opt-level = 3

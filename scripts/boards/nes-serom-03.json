@@ -1,0 +1,58 @@
+{
+  "name": "nes-serom-03",
+  "photo": { "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/Nintendo-NES-Tetris-Cartridge-Board.jpg", "sha256": "1c631d56c36303723fe35f0526f1617a39588c1cf9eaf0bb15d5000c173d9996", "page": "https://commons.wikimedia.org/wiki/File:Nintendo-NES-Tetris-Cartridge-Board.jpg", "author": "Evan-Amos", "licence": "public domain" },
+  "thresholds": {
+    "copper_b": 150,
+    "copper_l": 120,
+    "copper_a": 102,
+    "pour_width": 40,
+    "min_pour": 2500,
+    "min_trace": 30,
+    "solder_a": [118, 134],
+    "solder_b": [130, 170],
+    "solder_l": 170,
+    "pad_area": [1500, 9000],
+    "solder_hole": 9000,
+    "solder_open": 24,
+    "print_l": 190,
+    "silk_l": 185,
+    "silk_a": [112, 136],
+    "silk_b": [142, 178],
+    "silk_stroke": 16,
+    "min_silk": 60,
+    "silk_spur": 12,
+    "text_height": [40, 140],
+    "silk_contrast_reach": 41,
+    "silk_scrap": 25,
+    "silk_radius": [10, 300],
+    "silk_corner": 14,
+    "silk_simplify": 3,
+    "silk_pad": 8,
+    "label_margin": 6,
+    "contact_l": 180,
+    "unprinted_margin": 70
+  },
+  "regions": {
+    "main": {
+      "board": [560, 420, 4160, 2400],
+      "outline": true,
+      "contacts": true,
+      "trace": true,
+      "unprinted": ["cic", "chr", "prg", "mmc1", "fingers"],
+      "erased": [[4470, 1300, 280, 1300]],
+      "places": {
+        "board": [560, 420, 4160, 2400],
+        "cic": [712, 1272, 280, 800],
+        "chr": [1240, 1320, 1560, 560],
+        "prg": [2992, 1328, 1520, 560],
+        "mmc1": [3248, 640, 912, 340],
+        "fingers": [780, 2240, 3740, 540]
+      },
+      "parts": [
+        { "kind": "axial", "ref": "C3", "at": [1168, 1600], "vertical": true },
+        { "kind": "axial", "ref": "C2", "at": [2880, 1620], "vertical": true },
+        { "kind": "can", "ref": "C1", "at": [2890, 850], "vertical": true }
+      ]
+    }
+  }
+}

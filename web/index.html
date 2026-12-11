@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>nes</title>
+    <!--
+      The loading, mobile and failure screens are styled here, not in styles.css,
+      because they show before the app's code and styles arrive, and when
+      they never do. The colours are styles.css's.
+    -->
+    <style>
+      html {
+        background: #07090a;
+        color: #d8e2dc;
+        font:
+          14px/20px "Space Grotesk",
+          system-ui,
+          sans-serif;
+      }
+
+      body {
+        margin: 0;
+      }
+
+      .boot-loading {
+        padding: 32px;
+        color: #9aaba3;
+      }
+
+      .boot-loading p {
+        margin: 0 0 8px;
+      }
+
+      /* Shown only if loading stalls: no script may be left to say why. */
+      .boot-loading__slow {
+        visibility: hidden;
+        animation: boot-reveal 0s 15s forwards;
+      }
+
+      @keyframes boot-reveal {
+        to {
+          visibility: visible;
+        }
+      }
+
+      .boot-mobile {
+        margin: 0;
+        padding: 32px;
+        font-size: 18px;
+        line-height: 24px;
+        text-align: center;
+      }
+
+      .boot-failure {
+        box-sizing: border-box;
+        max-width: 760px;
+        margin: 48px auto;
+        padding: 24px 28px;
+        border: 1px solid #2a3a33;
+        border-left: 4px solid #ff4d9d;
+        border-radius: 8px;
+        background: #0b0e0d;
+      }
+
+      .boot-failure__title {
+        margin: 0 0 8px;
+        font-size: 22px;
+        line-height: 28px;
+      }
+
+      .boot-failure__explanation,
+      .boot-failure__hint {
+        margin: 0 0 12px;
+        color: #9aaba3;
+      }
+
+      .boot-failure pre {
+        margin: 0 0 12px;
+        padding: 10px 12px;
+        overflow: auto;
+        border-radius: 4px;
+        background: #060908;
+        font:
+          12px/18px "JetBrains Mono",
+          ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .boot-failure__message {
+        color: #ff4d9d;
+      }
+
+      .boot-failure__details {
+        margin: 0 0 12px;
+      }
+
+      .boot-failure__details summary {
+        margin-bottom: 8px;
+        color: #7f8f88;
+        cursor: pointer;
+      }
+
+      .boot-failure__details pre {
+        max-height: 320px;
+        color: #7f8f88;
+      }
+
+      .boot-failure__reload {
+        min-height: 32px;
+        padding: 0 14px;
+        border: 1px solid #ffb547;
+        border-radius: 4px;
+        background: #121a17;
+        color: #ffb547;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot-loading" role="status">
+        <p>Loading the emulator core…</p>
+        <p class="boot-loading__slow">
+          This is taking longer than it should. If it never finishes, the browser's console (F12)
+          says what went wrong.
+        </p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "title": "Gorlorn",
+  "description": "The game the kid in the Mushroom Kingdom inn in Super Mario RPG was playing on his gameboy. Originally written in C++, then rewritten as an Android game in 2013, then rewritten as a TypeScript game for the web in 2020, then rewritten for the NES!",
+  "controls": "Can you survive until you reach an infinite combo???"
+}

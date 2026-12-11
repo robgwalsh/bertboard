@@ -1,0 +1,26 @@
+# What scripts/trace-board.py and scripts/label-board.py run on, every
+# package pinned, dependencies included, so a board traces to the same
+# drawing on every machine. They are installed with --no-deps
+# (scripts/board-env.sh): rapidocr-onnxruntime asks for opencv-python, the
+# same cv2 as the headless build pinned here but with a GUI, which would
+# replace it.
+colorama==0.4.6
+flatbuffers==25.12.19
+imageio==2.38.2
+lazy-loader==0.6
+networkx==3.7
+numpy==2.5.5
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pillow==13.0.0
+protobuf==7.37.0
+pyclipper==1.4.0
+PyYAML==6.0.4
+rapidocr-onnxruntime==1.4.4
+scikit-image==0.26.0
+scipy==1.18.1
+shapely==2.2.0
+six==1.17.0
+tifffile==2026.11.26
+tqdm==4.70.1

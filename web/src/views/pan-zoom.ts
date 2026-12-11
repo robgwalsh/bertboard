@@ -1,0 +1,107 @@
+/**
+ * Zooming and panning a drawing: how far in it is, and which part of it
+ * shows. The drawing is moved by a CSS transform, so the browser can slide
+ * its last picture of it while the view changes, and draw it sharp again
+ * once the view rests.
+ */
+
+import type { ZoomStart } from "./hardware-zoom";
+
+/**
+ * How a drawing is viewed: scaled by `scale` about its top left corner,
+ * then moved by `x` and `y`, as fractions of its own width and height.
+ */
+export interface View {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
+
+/** A point, as fractions of the drawing's width and height. */
+export interface Fraction {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A rectangle on the page, in CSS pixels, as `getBoundingClientRect` gives it. */
+export interface Rect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The whole drawing, fitted to its place. */
+export const FIT: View = { x: 0, y: 0, scale: 1 };
+
+/** The furthest in a drawing can be zoomed. */
+export const MAX_SCALE = 8;
+
+/** How much a zoom button zooms. */
+export const ZOOM_STEP = 1.5;
+
+/** The event a drawing sends, bubbling, when its view has changed, for what follows it on the page. */
+export const VIEW_CHANGED = "viewchange";
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(Math.max(value, low), high);
+}
+
+/** `view` kept in bounds: no further out than fitted, no further in than `MAX_SCALE`, and never showing past the drawing's edges. */
+export function bounded(view: View): View {
+  const scale = clamp(view.scale, 1, MAX_SCALE);
+  return { x: clamp(view.x, 1 - scale, 0), y: clamp(view.y, 1 - scale, 0), scale };
+}
+
+/** Whether `view` shows the whole drawing. */
+export function isFit(view: View): boolean {
+  return view.scale === 1;
+}
+
+/** The CSS transform that shows the drawing as `view` says, about its top left corner. */
+export function transformOf(view: View): string {
+  return `translate(${String(view.x * 100)}%, ${String(view.y * 100)}%) scale(${String(view.scale)})`;
+}
+
+/**
+ * Where a point on the page falls in the drawing's place, as fractions of
+ * it: `shown` is the drawing's rectangle as it is drawn now, under `view`.
+ */
+export function placeOf(view: View, shown: Rect, clientX: number, clientY: number): Fraction {
+  return {
+    x: ((clientX - shown.left) / shown.width) * view.scale + view.x,
+    y: ((clientY - shown.top) / shown.height) * view.scale + view.y,
+  };
+}
+
+/** `view` zoomed by `factor` about `at`, which stays where it is on the page. */
+export function zoomAt(view: View, at: Fraction, factor: number): View {
+  const scale = clamp(view.scale * factor, 1, MAX_SCALE);
+  const ratio = scale / view.scale;
+  return bounded({ x: at.x - (at.x - view.x) * ratio, y: at.y - (at.y - view.y) * ratio, scale });
+}
+
+/** `view` moved by `dx` and `dy`, as fractions of the drawing's place. */
+export function panBy(view: View, dx: number, dy: number): View {
+  return bounded({ ...view, x: view.x + dx, y: view.y + dy });
+}
+
+/**
+ * How much a wheel turn zooms: `deltaY` in the units `deltaMode` names
+ * (pixels, lines or pages), in by turning it away. A pinch on a touchpad
+ * comes as a wheel turn with `pinch` set, in small steps, so it counts more.
+ */
+export function wheelFactor(deltaY: number, deltaMode: number, pinch: boolean): number {
+  const pixels = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY;
+  return Math.exp(-pixels * (pinch ? 0.01 : 0.0015));
+}
+
+/** Where a part at `start` in the drawing is on its place, under `view`. */
+export function viewedStart(start: ZoomStart, view: View): ZoomStart {
+  return {
+    x: start.x * view.scale + view.x,
+    y: start.y * view.scale + view.y,
+    scaleX: start.scaleX * view.scale,
+    scaleY: start.scaleY * view.scale,
+  };
+}
