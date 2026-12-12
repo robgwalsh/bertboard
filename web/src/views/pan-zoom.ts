@@ -17,6 +17,11 @@ export interface View {
   readonly scale: number;
 }
 
+/** The view's zoom as a percentage of the whole drawing fitted to its place, such as "150%". */
+export function zoomPercent(view: View): string {
+  return `${String(Math.round(view.scale * 100))}%`;
+}
+
 /** A point, as fractions of the drawing's width and height. */
 export interface Fraction {
   readonly x: number;
@@ -35,7 +40,7 @@ export interface Rect {
 export const FIT: View = { x: 0, y: 0, scale: 1 };
 
 /** The furthest in a drawing can be zoomed. */
-export const MAX_SCALE = 8;
+export const MAX_SCALE = 2.5;
 
 /** How much a zoom button zooms. */
 export const ZOOM_STEP = 1.5;

@@ -56,9 +56,8 @@ export interface Passive {
   /** Whether its body is blue, where its kind's are usually not. */
   readonly blue: boolean;
   /**
-   * Where its legs are soldered to the board, from its centre, so they move
-   * with it: none where the photograph shows no joints. With the joints'
-   * radius.
+   * Where its legs are soldered to the board, from its centre: none where
+   * the photograph shows no joints. With the joints' radius.
    */
   readonly joints: readonly Point[];
   readonly jointRadius: number;
@@ -183,12 +182,16 @@ export interface TracedDrawing {
   readonly silkWidth: number;
   /** The printed labels, in our stroke font, each no thinner than the other printing. */
   readonly labels: readonly DrawnLabel[];
-  /** The plated holes, and the bare holes it is screwed down through, with their radii. */
+  /** The plated holes and their radius, and the bare holes it is screwed down through, with their radii. */
   readonly holes: readonly { readonly x: number; readonly y: number }[];
+  readonly holeRadius: number;
   readonly screws: readonly { readonly x: number; readonly y: number; readonly r: number }[];
   /** Each small part where the photograph has it, with its key. */
   readonly passives: readonly { readonly key: string; readonly passive: Passive }[];
 }
+
+/** A plated hole's radius, with the ring of mask round it, in solder pads' radii. */
+const HOLE_TO_PAD = 1.5;
 
 /** A track shorter than this, in the drawing's units, is a speck, left out. */
 const SHORTEST_TRACK = 2;
@@ -284,6 +287,7 @@ export function drawTraced(
       width: tenth(Math.max(label.width, board.silkWidth) * scale),
     })),
     holes: board.holes.map(pointOf),
+    holeRadius: tenth(HOLE_TO_PAD * board.padRadius * scale),
     screws: board.screws.map(([x, y, r]) => ({ ...pointOf([x, y]), r: r * scale })),
     passives: board.parts.filter(isPassive).map((part) => {
       const [x, y] = toBoard(part.at);

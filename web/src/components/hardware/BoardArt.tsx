@@ -7,8 +7,8 @@ import {
   barrelOf,
   JACK_RADIUS,
   MAINBOARD,
-  MOUNTING_HOLES,
   PASSIVES,
+  isOverChip,
   PLUGS,
   RF,
   RF_BOARD,
@@ -16,8 +16,6 @@ import {
   RF_GAPS,
   RF_PADS,
   RF_PARTS,
-  SHIELD_HOLES,
-  SHIELD_HOLE_RADIUS,
   STICKER,
   SOLDER_PADS,
   SOLDER_PAD_RADIUS,
@@ -254,8 +252,14 @@ function Jack({ x, y, name }: { readonly x: number; readonly y: number; readonly
  * the RF modulator's box. They never change, so they are drawn once. The
  * ceramic disc capacitors are left to `BoardView`, which explains them.
  */
-/** The small parts the art draws: all but the ceramic discs, which `BoardView` draws to explain them. */
-const DRAWN_PASSIVES = PASSIVES.filter((passive) => !isCeramicDisc(passive.kind));
+/**
+ * The small parts the art draws: all but the ceramic discs, which `BoardView`
+ * draws to explain them, and the parts that reach over a chip, which it
+ * draws after the chips.
+ */
+const DRAWN_PASSIVES = PASSIVES.filter(
+  (passive) => !isCeramicDisc(passive.kind) && !isOverChip(passive),
+);
 
 export const BoardArt = memo(function BoardArt() {
   return (
@@ -266,24 +270,6 @@ export const BoardArt = memo(function BoardArt() {
       passives={DRAWN_PASSIVES}
       between={
         <>
-          {SHIELD_HOLES.map((hole) => (
-            <circle
-              key={`${String(hole.x)},${String(hole.y)}`}
-              cx={hole.x}
-              cy={hole.y}
-              r={SHIELD_HOLE_RADIUS}
-              className="mobo__hole"
-            />
-          ))}
-          {MOUNTING_HOLES.map((hole) => (
-            <circle
-              key={`${String(hole.x)},${String(hole.y)}`}
-              cx={hole.x}
-              cy={hole.y}
-              r={hole.r}
-              className="mobo__hole mobo__hole--bare"
-            />
-          ))}
           <rect className="mobo__sticker" {...STICKER} rx={2} />
           <text
             x={STICKER.x + STICKER.width / 2}

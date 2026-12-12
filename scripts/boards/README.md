@@ -118,7 +118,7 @@ Never edit the file by hand.
       "holes": [[x, y]],                     // plated holes
       "screws": [[x, y, r]],                 // bare screw holes, r to their bevel's middle
       "parts": [{ "kind": "resistor", "ref": "R1", "at": [x, y], "vertical": true, "ohms": 1000 }],
-      "pads": [[x, y]], "blobs": [], "gaps": []  // traced by hand, for a region not traced
+      "pads": [[x, y]], "blobs": [], "gaps": []  // traced by hand, for a region not traced; in a traced one, pads the tracer misses (dull solder)
     }
   }
 }
@@ -158,12 +158,17 @@ every threshold with what it means. The ones a new board most often needs:
 - `leg_near`, `leg_reach`, `leg_across`: where a listed part's solder joints
   are looked for: the two blobs of solder it lies between, each `leg_near`
   to `leg_reach` from its `at`, the line through them within `leg_across`
-  of it; a part gets both or none, so `at` must be its body's middle.
+  of it, and a ceramic disc's at most `leg_disc` apart; a part gets both
+  or none, so `at` must be its body's middle. Look at every part's legs
+  in the app: where a joint is under a leaning body or run into a metal
+  plate, give the part its `legs`, the two joints' places, which it
+  keeps.
 - `edge_snap`, `edge_merge`, `edge_corner`, `edge_bump`: how a traced board
   edge is squared; `edge_bump` is the deepest jog taken for a part
   overhanging the edge, so keep it under the board's real notches.
-- `silk_cut`: a piece of printing shorter than this beside a part's body is
-  what the part leaves showing of a symbol under it, left out.
+- `silk_cut`: a mark shorter than this beside a part's body is what the part
+  leaves showing of a symbol under it, left out; `silk_gap`: pieces of
+  printing this near each other are one mark (a capacitor symbol's halves).
 - `silk_l`, `silk_a`, `silk_b`, `silk_stroke`: the printing's colour, and how
   thick a stroke can be (any thicker is a part's body).
 - `text_height`: the height of printed text, for proposing labels.

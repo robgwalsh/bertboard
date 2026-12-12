@@ -21,6 +21,8 @@ import {
   MAINBOARD_CHIPS,
   COPPER,
   PASSIVES,
+  TRACED_PASSIVES,
+  isOverChip,
   POURS,
   PCB,
   PLAYER_Y,
@@ -68,8 +70,8 @@ const MAINBOARD = MAINBOARD_CHIPS.map((chip) => ({
   box: footprintOf(CHIP_SHAPES[chip]),
 }));
 
-/** Everything mounted on the mainboard besides its chips, by name. */
-const FURNITURE: readonly { readonly name: string; readonly box: Box }[] = [
+/** Everything the drawing mounts on the mainboard besides its chips, by name. */
+const MOUNTED: readonly { readonly name: string; readonly box: Box }[] = [
   ...LOGIC_CHIPS.map((chip) => ({ name: chip.label, box: footprintOf(chip) })),
   { name: "crystal", box: CRYSTAL },
   { name: "expansion port", box: EXPANSION },
@@ -77,8 +79,13 @@ const FURNITURE: readonly { readonly name: string; readonly box: Box }[] = [
   { name: "sticker", box: STICKER },
   ...PLUGS.map((plug, index) => ({ name: `plug ${String(index + 1)}`, box: plug })),
   ...DIODE_ARRAYS.map((array, index) => ({ name: `diodes ${String(index + 1)}`, box: array })),
-  ...PASSIVES.map((passive) => ({ name: nameOf(passive), box: passiveBox(passive) })),
   { name: "board number", box: BOARD_NUMBER },
+];
+
+/** Those and the small parts, which the wires lie over as they do over the copper. */
+const FURNITURE: readonly { readonly name: string; readonly box: Box }[] = [
+  ...MOUNTED,
+  ...PASSIVES.map((passive) => ({ name: nameOf(passive), box: passiveBox(passive) })),
 ];
 
 /** A passive's designator, or what and where it is when the photograph hides its designator. */
@@ -92,15 +99,19 @@ const ENDS: Readonly<Partial<Record<string, readonly string[]>>> = {
 };
 
 describe("the mainboard drawing", () => {
-  it("keeps its parts apart", () => {
+  it("keeps its parts apart, but for the small parts that stand over a chip", () => {
     const parts = [...MAINBOARD, ...FURNITURE];
+    const leaning = new Set(PASSIVES.filter(isOverChip).map(nameOf));
+    const chips = new Set([...MAINBOARD_CHIPS, ...LOGIC_CHIPS.map((chip) => chip.label)]);
     const clashes = parts.flatMap((a, index) =>
       parts
         .slice(index + 1)
         .filter((b) => overlaps(a.box, b.box))
+        .filter((b) => !(chips.has(a.name) && leaning.has(b.name)))
         .map((b) => `${a.name} / ${b.name}`),
     );
     expect(clashes).toEqual([]);
+    expect(leaning.size).toBeLessThan(8);
   });
 
   it("keeps the board's own parts on the board, and the cartridge's on the cartridge", () => {
@@ -126,11 +137,11 @@ describe("the mainboard drawing", () => {
     }
   });
 
-  it("runs no wire over a part that is not its own", () => {
+  it("runs no wire over a part that is not its own, small parts aside", () => {
     const hits = WIRES.flatMap((wire) => {
       const allowed = ENDS[wire] ?? [];
       return segments(WIRE_SHAPES[wire].d).flatMap((segment) =>
-        FURNITURE.filter(
+        MOUNTED.filter(
           ({ name, box }) => !allowed.some((end) => name.startsWith(end)) && crosses(segment, box),
         ).map(({ name }) => `${wire} / ${name}`),
       );
@@ -213,6 +224,22 @@ describe("the mainboard drawing", () => {
   it("gives no two passives the same designator", () => {
     const refs = PASSIVES.flatMap((passive) => (passive.ref === undefined ? [] : [passive.ref]));
     expect(new Set(refs).size).toBe(refs.length);
+  });
+
+  it("leaves a moved part's solder joints where the photograph has them", () => {
+    const moved = PASSIVES.filter(
+      (passive, index) =>
+        passive.x !== TRACED_PASSIVES[index]?.passive.x ||
+        passive.y !== TRACED_PASSIVES[index].passive.y,
+    );
+    expect(moved.some((passive) => passive.joints.length > 0)).toBe(true);
+    PASSIVES.forEach((passive, index) => {
+      const traced = TRACED_PASSIVES[index]?.passive;
+      expect(
+        passive.joints.map(([x, y]) => [passive.x + x, passive.y + y]),
+        nameOf(passive),
+      ).toEqual(traced?.joints.map(([x, y]) => [traced.x + x, traced.y + y]));
+    });
   });
 
   it("ends each wire that reaches the cartridge at the connector while the slot is empty", () => {

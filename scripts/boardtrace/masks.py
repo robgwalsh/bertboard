@@ -162,7 +162,8 @@ def plating(lab: np.ndarray, region: dict[str, Any], outline: np.ndarray | None,
     background into a line of grey, the metal is only what joins the metal
     inside without crossing anything that is not grey, so closing does not
     join that line to the metal across the board's rim."""
-    mask = boxes_mask(lab.shape, region, region.get("plating", []))
+    # An erased mark is ink on the board, as grey as metal where it is thick.
+    mask = boxes_mask(lab.shape, region, region.get("plating", [])) & ~erased(lab.shape, region)
     if not mask.any():
         return mask
     rim = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * t["metal_edge"] + 1,) * 2)
@@ -310,14 +311,29 @@ def ink(lab: np.ndarray, board: np.ndarray, region: dict[str, Any], t: dict[str,
     if t["edge_margin"] > 0:
         disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * t["edge_margin"] + 1,) * 2)
         board = cv2.erode(board.astype(np.uint8), disc, borderValue=0).astype(bool)
-    mask = white(lab, board | printed, t, faint)
-    unprinted = boxes_mask(lab.shape, region, [list(box) for box in unprinted_boxes(region, t)])
-    mask &= ~(unprinted & ~printed) & ~erased(lab.shape, region)
-    mask = mask.astype(np.uint8)
+    drawn = ~(boxes_mask(lab.shape, region, [list(box) for box in unprinted_boxes(region, t)]) & ~printed)
+    drawn &= ~erased(lab.shape, region)
+    shaded = white(lab, board | printed, t, faint=True) & drawn
+    mask = (shaded if faint else white(lab, board | printed, t) & drawn).astype(np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    if not faint:
+        # A mark half in a part's shade is one mark: the ink in shade that
+        # runs on from ink in the light is printing too, where at least a
+        # third of the whole is in the light. Ink in shade alone is not
+        # trusted, nor a glint with a long shaded tail: the rims of solder
+        # and of plated pads look the same.
+        shaded = cv2.morphologyEx(shaded.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+        count, pieces, stats, _ = cv2.connectedComponentsWithStats(shaded, connectivity=8)
+        lit = np.bincount(pieces[mask > 0], minlength=count) >= stats[:, cv2.CC_STAT_AREA] / 3
+        lit[0] = False
+        mask |= lit[pieces].astype(np.uint8)
+    # White thicker than a stroke is a part's body or a solder joint, not
+    # ink; but only that part of it: an outline printed round a row of
+    # joints runs into every one of them, and is still an outline.
+    size = 2 * t["silk_stroke"] + 1
+    thick = cv2.morphologyEx(mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
+    mask &= 1 - cv2.dilate(thick, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    reach = np.zeros(count)
-    np.maximum.at(reach, labels.ravel(), cv2.distanceTransform(mask, cv2.DIST_L2, 5).ravel())
-    keep = (reach <= t["silk_stroke"]) & (stats[:, cv2.CC_STAT_AREA] >= t["min_silk"])
+    keep = stats[:, cv2.CC_STAT_AREA] >= t["min_silk"]
     keep[0] = False
     return keep[labels].astype(np.uint8)

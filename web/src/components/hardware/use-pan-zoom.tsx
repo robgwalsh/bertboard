@@ -17,6 +17,7 @@ import {
   transformOf,
   wheelFactor,
   zoomAt,
+  zoomPercent,
   type View,
 } from "../../views/pan-zoom";
 
@@ -255,6 +256,11 @@ export function ZoomControls({
   return (
     <div className="zoom-controls">
       {switches}
+      <div className="zoom-controls__strip">
+        <output className="zoom-controls__level" aria-label="Zoom level" title="Zoom level">
+          {zoomPercent(view)}
+        </output>
+      </div>
       <div className="zoom-controls__strip" role="group" aria-label="Zoom the drawing">
         <button
           type="button"

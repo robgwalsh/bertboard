@@ -6,7 +6,7 @@ import type { Box, Tone } from "../../views/dies/die";
 import { partInfo, supportInfo, type SupportPart } from "../../views/hardware-parts";
 import { zoomStart, type ZoomStart } from "../../views/hardware-zoom";
 import { viewedStart, type View } from "../../views/pan-zoom";
-import { isCeramicDisc } from "../../views/traced-board";
+import { isCeramicDisc, type Passive } from "../../views/traced-board";
 import {
   BOARD_WIDTH,
   boardFrame,
@@ -28,6 +28,7 @@ import {
   NOTES_Y,
   NOTE_STRIDE,
   PASSIVES,
+  isOverChip,
   PAD_HEIGHT,
   PAD_INSET,
   PAD_WIDTH,
@@ -178,7 +179,13 @@ function LogicPackage({ chip }: { readonly chip: LogicChip }) {
 }
 
 /** The board's ceramic disc capacitors, which all share one explanation. */
-const CERAMIC_DISCS = PASSIVES.filter((passive) => isCeramicDisc(passive.kind));
+const CERAMIC_DISCS = PASSIVES.filter(
+  (passive) => isCeramicDisc(passive.kind) && !isOverChip(passive),
+);
+/** The small parts that stand on their legs over a chip, drawn after the chips as the photograph has them. */
+const OVER_CHIPS = PASSIVES.filter(isOverChip);
+
+const discKey = (passive: Passive) => `ceramic:${String(passive.x)},${String(passive.y)}`;
 
 /** The parts that explain themselves on hover but have no view to open. */
 function SupportParts({ partProps }: { readonly partProps: PartProps }) {
@@ -241,14 +248,37 @@ function SupportParts({ partProps }: { readonly partProps: PartProps }) {
           </g>
         );
       })}
-      {CERAMIC_DISCS.map((passive) => {
-        const key = `ceramic:${String(passive.x)},${String(passive.y)}`;
-        return (
-          <g key={key} {...part(key, "ceramic")}>
+      {CERAMIC_DISCS.map((passive) => (
+        <g key={discKey(passive)} {...part(discKey(passive), "ceramic")}>
+          <PassivePart passive={passive} />
+        </g>
+      ))}
+    </>
+  );
+}
+
+/** The parts over the chips: the ceramic discs explain themselves like the rest, the others are only drawn. */
+function PartsOverChips({ partProps }: { readonly partProps: PartProps }) {
+  const info = supportInfo("ceramic");
+  return (
+    <>
+      {OVER_CHIPS.map((passive) =>
+        isCeramicDisc(passive.kind) ? (
+          <g
+            key={discKey(passive)}
+            {...partProps(discKey(passive), info)}
+            className="mobo__part"
+            role="img"
+            aria-label={`${info.name}: ${info.part}`}
+          >
             <PassivePart passive={passive} />
           </g>
-        );
-      })}
+        ) : (
+          <g key={discKey(passive)} aria-hidden="true">
+            <PassivePart passive={passive} />
+          </g>
+        ),
+      )}
     </>
   );
 }
@@ -527,6 +557,7 @@ export function BoardView({
           </g>
         );
       })}
+      <PartsOverChips partProps={partProps} />
 
       {controllers &&
         PADS.map(({ pad, port }) => {

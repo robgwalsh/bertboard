@@ -79,21 +79,35 @@ def legs(lab: np.ndarray, board: np.ndarray, parts: list[dict[str, Any]], t: dic
     leg_reach pixels from its middle, that it lies between: the line from
     one to the other runs within 30 degrees of the part's own, passes
     within leg_across pixels of its middle (a part's body leans off its
-    footprint), and has the middle in its middle third. Of several such
+    footprint), and has the middle in its middle third; a ceramic disc's
+    are at most leg_disc pixels apart, its holes being closer than a
+    resistor's, or it would be given its neighbours'. Of several such
     pairs the one the part sits most squarely between is taken, as glare on
     a part's body is solder-coloured too, and the parts take their pairs in
     that order, squarest first, no joint being two parts'. A part has both
-    its joints or none."""
+    its joints or none. A part whose config gives its `legs` keeps them: a
+    joint under a leaning body, or run into a metal plate, is not to be
+    found, and no other part is given the blobs at them."""
+    near, reach, across = t["leg_near"], t["leg_reach"], t["leg_across"]
+    found = [[(int(round(x)), int(round(y))) for x, y in part.get("legs", [])] for part in parts]
     size = t["solder_open"]
     thick = cv2.morphologyEx(solder(lab, board, t).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     thick = cv2.morphologyEx(thick, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
-    count, _, stats, centres = cv2.connectedComponentsWithStats(thick)
+    _, _, stats, centres = cv2.connectedComponentsWithStats(thick)
     joints = centres[1:][stats[1:, cv2.CC_STAT_AREA] >= t["pad_area"][0]]
-    near, reach, across = t["leg_near"], t["leg_reach"], t["leg_across"]
+    if not len(joints):
+        return found
+    used = {
+        int(index)
+        for part in found
+        for x, y in part
+        for index in np.flatnonzero(np.hypot(*(joints - (x, y)).T) <= near)
+    }
     pairs = []
     for index, part in enumerate(parts):
-        if part["kind"] not in LEGGED or not len(joints):
+        if part["kind"] not in LEGGED or found[index]:
             continue
+        longest = t["leg_disc"] if part["kind"] == "ceramic" else 2 * reach
         middle = np.array(part["at"], float)
         along = np.array((0.0, 1.0) if part.get("vertical", False) else (1.0, 0.0))
         away = np.hypot(*(joints - middle).T)
@@ -102,15 +116,13 @@ def legs(lab: np.ndarray, board: np.ndarray, parts: list[dict[str, Any]], t: dic
             for second in close[at + 1 :]:
                 start, span = joints[first], joints[second] - joints[first]
                 length = float(np.hypot(*span))
-                if length < 2 * near or abs(float(span[0] * along[1] - span[1] * along[0])) > 0.5 * length:
+                if not 2 * near <= length <= longest or abs(float(span[0] * along[1] - span[1] * along[0])) > 0.5 * length:
                     continue
                 offset = middle - start
                 place = float(offset @ span) / length**2
                 aside = abs(float(span[0] * offset[1] - span[1] * offset[0])) / length
                 if 1 / 3 <= place <= 2 / 3 and aside <= across:
                     pairs.append((aside + abs(place - 0.5) * length, index, int(first), int(second)))
-    found: list[list[tuple[int, int]]] = [[] for _ in parts]
-    used: set[int] = set()
     for _, index, first, second in sorted(pairs):
         if not found[index] and first not in used and second not in used:
             used.update((first, second))
@@ -143,3 +155,12 @@ def contacts(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> list[list
             corners = cv2.boxPoints(rect) + np.array([x, y])
             found.append(np.round(corners, 1).tolist())
     return sorted(found)
+
+
+def soldered(lab: np.ndarray, board: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> tuple[list[tuple[int, int]], float]:
+    """Every soldered place in a region, and the pads' radius: the pads
+    found, the parts' joints and the pads its config adds. The white on
+    their rims is shine, not printing (`silk.off_pads`)."""
+    found, radius = pads(lab, board, t)
+    joints = [joint for part in legs(lab, board, region.get("parts", []), t) for joint in part]
+    return [*found, *joints, *((x, y) for x, y in region.get("pads", []))], radius

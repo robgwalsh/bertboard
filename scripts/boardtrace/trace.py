@@ -22,9 +22,9 @@ from .emit import module
 from .geometry import squared_ring
 from .labels import fit, inside_any, mask_of
 from .masks import bodies, copper_mask, copper_raw, erased, hidden, ink, labelled, patches, printing, region_board
-from .pads import contacts, legs, pads, solder
+from .pads import contacts, legs, pads, solder, soldered
 from .photo import photograph
-from .silk import graphics, off_parts, off_solder
+from .silk import graphics, off_pads, off_parts, off_solder
 from .skeleton import track_width
 
 
@@ -60,10 +60,11 @@ def trace(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> dict[st
     fitted = [fit(label, faint) for label in region.get("labels", [])]
     text = mask_of(fitted, strokes.shape, t["label_margin"])
     drawn = off_solder(strokes & ~text, solder(lab, board, t), t["silk_pad"], t["solder_open"], t["solder_hole"])
-    drawn = off_parts(drawn, bodies(lab, board, t), t["silk_pad"], t["silk_cut"])
     joints = legs(lab, board, region.get("parts", []), t)
     # A leg's joint that is round enough to be found as a pad is the part's, drawn with it.
     taken = [joint for part in joints for joint in part]
+    drawn = off_pads(drawn, soldered(lab, board, region, t)[0], pad_radius + 2 * t["silk_pad"])
+    drawn = off_parts(drawn, bodies(lab, board, t), t["silk_pad"], t["silk_cut"], t["silk_gap"])
     pads_found = [
         (x, y) for x, y in pads_found
         if all(np.hypot(x - jx, y - jy) > 2 * pad_radius for jx, jy in taken)

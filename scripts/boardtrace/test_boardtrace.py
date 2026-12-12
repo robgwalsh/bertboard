@@ -16,13 +16,13 @@ from .config import DEFAULTS
 from .copper import carried, founded, widths
 from .labels import Window, fit, inside_any, mask_of
 from .geometry import squared_ring
-from .masks import board_mask, edge, erased, hidden, metal_rings, plating, unprinted_boxes
+from .masks import board_mask, edge, erased, hidden, ink, metal_rings, plating, unprinted_boxes
 from .pads import contacts, legs, pads
 from .photo import squared, turned
 from .scores import judge
 from .propose import accepted, labels_json
 from .trace import trace as trace_region
-from .silk import as_arc, circle_through, graphics, off_parts, straightened
+from .silk import as_arc, circle_through, graphics, off_pads, off_parts, straightened
 from .words import letters, words
 
 T = DEFAULTS
@@ -138,6 +138,14 @@ class SilkTest(unittest.TestCase):
     def test_does_not_take_a_straight_run_for_an_arc(self) -> None:
         points = np.stack([np.linspace(0, 60, 30), np.full(30, 10.0)], 1)
         self.assertIsNone(as_arc(points, T))
+
+    def test_does_not_take_a_small_corner_mark_for_an_arc(self) -> None:
+        bend = np.linspace(math.pi, 1.5 * math.pi, 6)
+        corner = np.vstack([np.stack([np.zeros(8), np.linspace(14, 4, 8)], 1),
+                            np.stack([3 + 3 * np.cos(bend), 3 + 3 * np.sin(bend)], 1),
+                            np.stack([np.linspace(4, 14, 8), np.zeros(8)], 1)])
+        self.assertIsNone(as_arc(corner, T))
+        self.assertEqual(len(straightened(corner, T)), 3)
 
     def test_squares_a_wobbly_corner(self) -> None:
         wobble = np.random.default_rng(2).normal(0, 0.6, (60, 2))
@@ -561,6 +569,17 @@ class LegsTest(unittest.TestCase):
         cv2.rectangle(self.lab, (305, 100), (400, 200), (110, 134, 155), -1)
         self.assertEqual(legs(self.lab, self.board, [self.part], T), [[]])
 
+    def test_a_ceramic_disc_is_not_given_joints_a_resistors_length_apart(self) -> None:
+        self.assertEqual(legs(self.lab, self.board, [self.part | {"kind": "ceramic"}], T), [[]])
+
+    def test_a_part_keeps_the_legs_its_config_gives_and_no_other_part_takes_them(self) -> None:
+        cv2.rectangle(self.lab, (305, 100), (400, 200), (110, 134, 155), -1)
+        hidden = self.part | {"legs": [[160, 150], [340, 150]]}
+        beside = {"kind": "resistor", "at": [100, 150]}
+        cv2.circle(self.lab, (40, 150), 14, (200, 128, 132), -1)
+        self.assertEqual(legs(self.lab, self.board, [beside, hidden], T), [[], [(160, 150), (340, 150)]])
+        self.assertEqual(len(legs(self.lab, self.board, [beside, self.part], T)[0]), 2)
+
     def test_a_part_that_stands_on_its_legs_has_none(self) -> None:
         self.assertEqual(legs(self.lab, self.board, [self.part | {"kind": "electrolytic"}], T), [[]])
 
@@ -626,6 +645,53 @@ class PatchesTest(unittest.TestCase):
         self.assertAlmostEqual(cv2.contourArea(np.array(ring, np.float32)), 3200, delta=400)
 
 
+class ShadedInkTest(unittest.TestCase):
+    """A printed line that runs from the light into a part's shade, and a
+    mark that is wholly in shade, as a solder joint's rim looks."""
+
+    def setUp(self) -> None:
+        self.lab = np.zeros((120, 300, 3), np.uint8)
+        self.lab[:] = (110, 105, 150)
+        self.lab[:, 150:, 0] = 80
+        cv2.line(self.lab, (20, 40), (149, 40), (220, 128, 128), 5)
+        cv2.line(self.lab, (150, 40), (280, 40), (150, 128, 128), 5)
+        cv2.line(self.lab, (170, 90), (280, 90), (150, 128, 128), 5)
+        self.board = np.ones((120, 300), bool)
+        self.region = {"places": {}}
+        self.t = T | {"edge_margin": 0}
+
+    def test_ink_in_shade_that_runs_on_from_ink_in_the_light_is_printing(self) -> None:
+        found = ink(self.lab, self.board, self.region, self.t)
+        self.assertTrue(found[40, 30:270].all())
+
+    def test_ink_in_shade_alone_is_not_trusted(self) -> None:
+        found = ink(self.lab, self.board, self.region, self.t)
+        self.assertFalse(found[90].any())
+        self.assertTrue(ink(self.lab, self.board, self.region, self.t, faint=True)[90, 180:270].all())
+
+
+class ThickWhiteTest(unittest.TestCase):
+    """An outline printed round a row of solder joints, touching each: the
+    joints are white thicker than any stroke, the outline is not."""
+
+    def setUp(self) -> None:
+        self.lab = np.zeros((160, 320, 3), np.uint8)
+        self.lab[:] = (110, 105, 150)
+        white = (220, 128, 128)
+        cv2.rectangle(self.lab, (30, 50), (290, 110), white, 4)
+        for x in (70, 130, 190, 250):
+            cv2.circle(self.lab, (x, 94), 16, white, -1)
+        self.found = ink(self.lab, np.ones((160, 320), bool), {"places": {}}, T | {"edge_margin": 0})
+
+    def test_the_outline_is_kept_where_it_stands_clear_of_the_joints(self) -> None:
+        self.assertTrue(self.found[50, 60:260].all())
+        self.assertTrue(self.found[60:80, 30].all() and self.found[60:80, 290].all())
+
+    def test_the_joints_are_not_printing(self) -> None:
+        for x in (70, 130, 190, 250):
+            self.assertFalse(self.found[84:104, x - 8 : x + 8].any())
+
+
 class ScrapsTest(unittest.TestCase):
     def test_a_short_piece_of_ink_beside_a_part_is_left_out(self) -> None:
         ink = np.zeros((200, 300), np.uint8)
@@ -634,9 +700,28 @@ class ScrapsTest(unittest.TestCase):
         ink[160:164, 200:220] = 1  # a mark on clear board
         part = np.zeros((200, 300), bool)
         part[44:140, 80:160] = True
-        kept = off_parts(ink, part, T["silk_pad"], T["silk_cut"])
+        kept = off_parts(ink, part, T["silk_pad"], T["silk_cut"], T["silk_gap"])
         self.assertFalse(kept[102, 70])
         self.assertTrue(kept[42, 150] and kept[162, 210])
+
+    def test_shine_on_a_pads_rim_is_left_out_and_a_line_passing_the_pad_kept(self) -> None:
+        ink = np.zeros((120, 200), np.uint8)
+        ink[44:48, 62:70] = 1  # shine on the rim
+        ink[70:74, 20:180] = 1  # a line that passes under the pad
+        kept = off_pads(ink, [(60, 60)], 18)
+        self.assertFalse(kept[46, 65])
+        self.assertTrue(kept[72, 60] and kept[72, 150])
+
+    def test_a_symbol_in_two_short_pieces_beside_a_part_is_kept_whole(self) -> None:
+        ink = np.zeros((200, 300), np.uint8)
+        for x in (100, 112):  # a capacitor's symbol: two plates, each with its lead
+            ink[150:190, x : x + 4] = 1
+        ink[168:172, 80:100] = 1
+        ink[168:172, 116:136] = 1
+        part = np.zeros((200, 300), bool)
+        part[44:148, 80:160] = True
+        kept = off_parts(ink, part, T["silk_pad"], T["silk_cut"], T["silk_gap"])
+        self.assertTrue((kept == ink).all())
 
 
 class TrackWidthTest(unittest.TestCase):

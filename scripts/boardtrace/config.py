@@ -63,10 +63,13 @@ DEFAULTS: dict[str, Any] = {
     "pad_roundness": 0.7,
     # A part's legs are soldered at the two blobs of solder it lies
     # between, each from leg_near to leg_reach pixels from its middle, the
-    # line through them within leg_across pixels of it.
+    # line through them within leg_across pixels of it. A ceramic disc's
+    # holes are closer than a resistor's: its joints are at most leg_disc
+    # pixels apart, so it is not given two joints of the parts round it.
     "leg_near": 20,
     "leg_reach": 125,
     "leg_across": 40,
+    "leg_disc": 140,
     # The biggest hole in solder that is filled before the printing is kept
     # clear of it, in pixels: where a pad's ring of solder (gold, on a
     # cartridge) would otherwise read as a letter. None by default.
@@ -165,7 +168,9 @@ DEFAULTS: dict[str, Any] = {
     # A piece of printing within silk_pad pixels of a part's body and under
     # silk_cut pixels long is what the part leaves showing of a symbol
     # printed under it, left out.
+    # Pieces of printing within silk_gap pixels of each other are one mark.
     "silk_cut": 45,
+    "silk_gap": 12,
     "silk_round": 0.9,
     "silk_radius": [4, 120],
     "silk_arc": 60,
@@ -183,10 +188,10 @@ DEFAULTS: dict[str, Any] = {
 # (boardtrace.start measures it from the solder pads), and these follow it,
 # lengths by the scale and areas by its square.
 LENGTHS = (
-    "pour_width", "leg_near", "leg_reach", "leg_across", "pour_smooth", "pour_merge", "pour_corner", "pour_bump", "hidden_margin", "hidden_halo", "hidden_reach", "min_trace", "simplify", "pour_simplify", "solder_open", "edge_simplify", "edge_merge", "edge_corner", "edge_bump", "metal_edge",
+    "pour_width", "leg_near", "leg_reach", "leg_across", "leg_disc", "pour_smooth", "pour_merge", "pour_corner", "pour_bump", "hidden_margin", "hidden_halo", "hidden_reach", "min_trace", "simplify", "pour_simplify", "solder_open", "edge_simplify", "edge_merge", "edge_corner", "edge_bump", "metal_edge",
     "metal_close", "metal_simplify", "metal_ring", "metal_merge", "metal_corner", "metal_bump", "max_bridge",
     "silk_stroke", "silk_simplify", "silk_spur", "unprinted_margin", "edge_margin", "silk_contrast_reach",
-    "label_margin", "silk_pad", "silk_scrap", "silk_cut", "silk_radius", "silk_corner", "text_height",
+    "label_margin", "silk_pad", "silk_scrap", "silk_cut", "silk_gap", "silk_radius", "silk_corner", "text_height",
 )
 AREAS = ("min_pour", "pad_area", "solder_hole", "contact_area", "min_metal", "min_silk")
 
@@ -284,6 +289,10 @@ def check(config: dict[str, Any]) -> None:
             if kind is None:
                 raise ConfigError(f"regions.{name}.{field} is not a field the tracer knows")
             _check(f"regions.{name}.{field}", kind, value, region["places"])
+        for part in region.get("parts", []):
+            legs = part.get("legs")
+            if legs is not None and not (isinstance(legs, list) and len(legs) == 2 and all(_numbers(p, 2) for p in legs)):
+                raise ConfigError(f"regions.{name}.parts: the legs of the part at {part.get('at')} must be two points")
         for key in region.get("thresholds", {}):
             if key not in DEFAULTS:
                 raise ConfigError(f"regions.{name}.thresholds.{key} is not a threshold")

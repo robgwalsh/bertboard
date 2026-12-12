@@ -299,6 +299,24 @@ export const TracedArt = memo(function TracedArt({
           />
         ))}
       </g>
+      {drawing.holes.map((hole) => (
+        <circle
+          key={`${String(hole.x)},${String(hole.y)}`}
+          cx={hole.x}
+          cy={hole.y}
+          r={drawing.holeRadius}
+          className="mobo__hole"
+        />
+      ))}
+      {drawing.screws.map((hole) => (
+        <circle
+          key={`${String(hole.x)},${String(hole.y)}`}
+          cx={hole.x}
+          cy={hole.y}
+          r={hole.r}
+          className="mobo__hole mobo__hole--bare"
+        />
+      ))}
       {between}
       {passives.map((passive) => (
         <PassivePart key={`${String(passive.x)},${String(passive.y)}`} passive={passive} />

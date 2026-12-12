@@ -41,17 +41,35 @@ def off_solder(ink_mask: np.ndarray, solder_mask: np.ndarray, reach: int, narrow
     return ink_mask.astype(np.uint8) & (1 - near)
 
 
-def off_parts(ink_mask: np.ndarray, bodies: np.ndarray, reach: int, shortest: int) -> np.ndarray:
-    """The ink, less the scraps a part leaves of what is printed under it: a
-    piece of ink within `reach` pixels of a part's body and under `shortest`
-    pixels long and tall is the end of a symbol or an outline that the part
-    hides the rest of, and drawn alone it is a stray mark beside the part.
-    A longer piece is an outline that shows for most of its length, kept."""
-    near = cv2.dilate(bodies.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1,) * 2))
+def off_pads(ink_mask: np.ndarray, pads: list[tuple[int, int]], radius: float) -> np.ndarray:
+    """The ink, less the pieces at least half within `radius` pixels of a
+    pad's middle: the shine on the rim of its solder, which lies past the
+    solder's own colour. Printing that only passes a pad is longer, kept."""
+    on_pads = np.zeros(ink_mask.shape, np.uint8)
+    for x, y in pads:
+        cv2.circle(on_pads, (int(x), int(y)), round(radius), 1, -1)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(ink_mask.astype(np.uint8), connectivity=8)
+    shine = 2 * np.bincount(labels[on_pads.astype(bool)], minlength=count) >= stats[:, cv2.CC_STAT_AREA]
+    shine[0] = False
+    return (ink_mask.astype(bool) & ~shine[labels]).astype(ink_mask.dtype)
+
+
+def off_parts(ink_mask: np.ndarray, bodies: np.ndarray, reach: int, shortest: int, gap: int) -> np.ndarray:
+    """The ink, less the scraps a part leaves of what is printed under it: a
+    mark within `reach` pixels of a part's body and under `shortest` pixels
+    long and tall is the end of a symbol or an outline that the part hides
+    the rest of, and drawn alone it is a stray mark beside the part. A
+    longer one is an outline that shows for most of its length, kept. A mark
+    is the pieces of ink within `gap` pixels of each other, as a capacitor's
+    symbol is two pieces: printed whole beside its part, each half is short,
+    and taken alone both were once left out."""
+    near = cv2.dilate(bodies.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1,) * 2))
+    joined = cv2.dilate(ink_mask.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (gap + 1,) * 2))
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(joined, connectivity=8)
+    labels = labels * ink_mask.astype(bool)
     touches = np.zeros(count, bool)
     touches[np.unique(labels[near.astype(bool)])] = True
-    scrap = touches & (np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) < shortest)
+    scrap = touches & (np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) - gap < shortest)
     scrap[0] = False
     return (ink_mask.astype(bool) & ~scrap[labels]).astype(ink_mask.dtype)
 
@@ -93,8 +111,13 @@ def _swept(points: Points, cx: float, cy: float) -> tuple[float, float]:
 def as_arc(points: Points, t: dict[str, Any]) -> Points | None:
     """The run drawn as the circle, or arc of one, it lies along, sampled
     every few degrees; None if it does not lie along one: too few points,
-    too straight, too far from the circle, or turning too little."""
+    too straight, too far from the circle, or turning too little. A run
+    that is two legs and a corner is a corner, however well a small circle
+    fits its rounded bend: a footprint's corner marks were once drawn as
+    curls."""
     if len(points) < 8:
+        return None
+    if len(cv2.approxPolyDP(points.astype(np.float32).reshape(-1, 1, 2), t["silk_simplify"], False)) <= 3:
         return None
     cx, cy, radius, residual = circle_through(points)
     low, high = t["silk_radius"]

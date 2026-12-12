@@ -10,6 +10,7 @@ import {
   viewedStart,
   wheelFactor,
   zoomAt,
+  zoomPercent,
 } from "./pan-zoom";
 
 describe("bounded", () => {
@@ -20,6 +21,14 @@ describe("bounded", () => {
 
   it("never shows past the drawing's edges", () => {
     expect(bounded({ x: 0.3, y: -5, scale: 2 })).toEqual({ x: 0, y: -1, scale: 2 });
+  });
+});
+
+describe("zoomPercent", () => {
+  it("reads the fitted drawing as 100% and rounds the rest", () => {
+    expect(zoomPercent(FIT)).toBe("100%");
+    expect(zoomPercent({ x: 0, y: 0, scale: 1.5 })).toBe("150%");
+    expect(zoomPercent({ x: 0, y: 0, scale: 1.2345 })).toBe("123%");
   });
 });
 
@@ -40,7 +49,7 @@ describe("zoomAt", () => {
   });
 
   it("stays in bounds at the drawing's corners", () => {
-    expect(zoomAt(FIT, { x: 1, y: 1 }, 3)).toEqual({ x: -2, y: -2, scale: 3 });
+    expect(zoomAt(FIT, { x: 1, y: 1 }, 2)).toEqual({ x: -1, y: -1, scale: 2 });
     expect(zoomAt(FIT, { x: 0, y: 0 }, 50)).toEqual({ x: 0, y: 0, scale: MAX_SCALE });
   });
 });

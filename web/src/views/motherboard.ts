@@ -23,7 +23,7 @@ import {
   type Passive,
 } from "./traced-board";
 import { MAIN_TRACED, RF_TRACED } from "./traced/nes-cpu-07";
-import { WIRES, type BoardChip, type Wire } from "./xray-model";
+import type { BoardChip, Wire } from "./xray-model";
 
 /**
  * The NES-CPU-07 as traced from Evan-Amos's photograph, drawn to scale: its
@@ -466,7 +466,7 @@ function wireShapes(): Readonly<Record<Wire, WireShape>> {
     registers: {
       d: `M${at(right(decoder))} ${at(LANES.registers)}H${at(LANES.registersDown)}V${at(ppu.y)}`,
       tone: "ppu",
-      label: { x: 330, y: LANES.registers - 6, anchor: "middle" },
+      label: { x: 342, y: LANES.registers - 6, anchor: "middle" },
       packet: { x: 330, y: LANES.registers },
       name: "Decoder to PPU registers",
     },
@@ -495,7 +495,7 @@ function wireShapes(): Readonly<Record<Wire, WireShape>> {
       d: `M${at(right(latch))} ${at(LANES.chrOut)}H${at(LANES.chr)}V${at(chr.y)}`,
       empty: `M${at(right(latch))} ${at(LANES.chrOut)}H${at(LANES.chr)}V${at(bottom(SLOT))}`,
       tone: "ppu",
-      label: { x: LANES.chr + 7, y: 440, anchor: "start" },
+      label: { x: LANES.chr + 7, y: 420, anchor: "start" },
       packet: { x: LANES.chr, y: 436 },
       name: "Latch to CHR",
     },
@@ -510,7 +510,7 @@ function wireShapes(): Readonly<Record<Wire, WireShape>> {
       d: padsWire(true),
       unplugged: padsWire(false),
       tone: "pads",
-      label: { x: 700, y: 106, anchor: "start" },
+      label: { x: 700, y: 172, anchor: "start" },
       packet: { x: 735, y: middleY(BUFFERS[0]) },
       name: "CPU to controllers",
     },
@@ -648,17 +648,6 @@ export const SHIELD_TOP: Box = placed("shieldTop");
 export const SHIELD_LEFT: Box = placed("shieldLeft");
 export const SHIELD_CORNER: Box = placed("shieldCorner");
 
-/** The plated holes in the shield's bands, and their radius. */
-export const SHIELD_HOLES: readonly { readonly x: number; readonly y: number }[] = TRACED.holes;
-export const SHIELD_HOLE_RADIUS = 5;
-
-/** The board's bare holes, unplated, in the tinned metal, where it is screwed down, with their radii. */
-export const MOUNTING_HOLES: readonly {
-  readonly x: number;
-  readonly y: number;
-  readonly r: number;
-}[] = TRACED.screws;
-
 /** The chips soldered to the mainboard; the cartridge's are its own. */
 export const MAINBOARD_CHIPS = ["cpu", "ppu", "wram", "decoder", "latch", "vram"] as const;
 
@@ -794,62 +783,52 @@ export function wireLabelBox(wire: Wire): Box {
  */
 
 /**
- * How far the drawing moves a part from where the photograph has it, by key: only
- * where its bigger chips, its wires or another part would cover it. Written
- * by `board-nudges.test.ts` (run with BOARD_NUDGES set) whenever the layout
- * or the tracing changes; not by hand.
+ * How far the drawing moves a part from where the photograph has it, by key:
+ * only where something the drawing mounts on the board in its own size (a
+ * connector, the shield, the crystal) or another small part would cover it.
+ * Written by `board-nudges.test.ts` (run with BOARD_NUDGES set) whenever the
+ * layout or the tracing changes; not by hand.
  */
 const NUDGES: Readonly<Record<string, Point>> = {
-  R9: [-12, 0],
-  R7: [0, 1],
-  R14: [0, 14],
-  C38: [10, 0],
-  "ceramic@3121,416": [-16, 0],
-  "ceramic@3623,773": [0, 3],
-  C15: [2, 0],
-  C21: [0, -4],
-  C20: [0, -1],
   C12: [-1, 0],
-  C32: [-2, -6],
-  "ceramic@2925,1252": [7, 0],
-  C46: [0, -18],
-  C23: [0, -20],
-  C9: [0, 19],
-  C2: [0, -15],
 };
 
 /** Each small part where the photograph has it, before any nudge, with its key. */
 export const TRACED_PASSIVES: readonly { readonly key: string; readonly passive: Passive }[] =
   TRACED.passives;
 
-/** The small parts as drawn: where the photograph has them, nudged. */
+/**
+ * The small parts as drawn: where the photograph has them, nudged. A nudge
+ * moves a part's body, not its solder joints, which stay on the copper they
+ * are soldered to: its legs reach back to them.
+ */
 export const PASSIVES: readonly Passive[] = TRACED_PASSIVES.map(({ key, passive }) => {
   const [dx, dy] = NUDGES[key] ?? [0, 0];
   return {
     ...passive,
     x: passive.x + dx,
     y: passive.y + dy,
+    joints: passive.joints.map(([x, y]): Point => [x - dx, y - dy]),
   };
 });
 
-/**
- * Everything on the board but its small parts: the chips, the connectors and
- * other parts drawn as boxes, the shield's metal, and the wires and their
- * counts. The small parts are placed clear of all of it.
- */
-export function fixedBoxes(): Box[] {
-  return [
-    ...solidBoxes(),
-    ...WIRES.flatMap((wire) => segments(WIRE_SHAPES[wire].d).map((run) => segmentBox(run, 3))),
-    ...WIRES.map(wireLabelBox),
-  ];
-}
-
-/** The parts drawn as boxes, which cover the board under them. */
-function solidBoxes(): Box[] {
+/** The room each chip takes on the mainboard. */
+function chipBoxes(): Box[] {
   return [
     ...MAINBOARD_CHIPS.map((chip) => footprintOf(CHIP_SHAPES[chip])),
     ...LOGIC_CHIPS.map(footprintOf),
+  ];
+}
+
+/**
+ * What the small parts are placed clear of: the connectors and other parts
+ * drawn as boxes, and the shield's metal. Not the chips: a part that stands
+ * on its legs over a chip, as the photograph has it, is drawn over the chip
+ * (`PASSIVES_OVER_CHIPS`). Nor the wires, which are the drawing's own and
+ * lie over the parts as over the copper.
+ */
+export function fixedBoxes(): Box[] {
+  return [
     CRYSTAL,
     EXPANSION,
     SLOT,
@@ -863,6 +842,17 @@ function solidBoxes(): Box[] {
     ...PLUGS,
     ...DIODE_ARRAYS,
   ];
+}
+
+/** The parts drawn as boxes, which cover the board under them. */
+function solidBoxes(): Box[] {
+  return [...chipBoxes(), ...fixedBoxes()];
+}
+
+/** Whether a small part reaches over a chip, so that it is drawn after the chips. */
+export function isOverChip(passive: Passive): boolean {
+  const box = passiveBox(passive);
+  return chipBoxes().some((chip) => overlaps(chip, box));
 }
 
 /**

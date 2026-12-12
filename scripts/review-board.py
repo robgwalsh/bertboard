@@ -53,10 +53,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from boardtrace import config as configs  # noqa: E402
 from boardtrace import masks  # noqa: E402
-from boardtrace.pads import solder  # noqa: E402
+from boardtrace.pads import solder, soldered  # noqa: E402
 from boardtrace.photo import photograph  # noqa: E402
 from boardtrace.scores import judge  # noqa: E402
-from boardtrace.silk import off_parts, off_solder  # noqa: E402
+from boardtrace.silk import off_pads, off_parts, off_solder  # noqa: E402
 
 
 def browser() -> str:
@@ -206,11 +206,13 @@ svg *{visibility:hidden}
 .mobo__ink,.mobo__label,.mobo__label *{visibility:visible;stroke:#fff!important}
 .mobo__pcb{visibility:visible;fill:#000!important;stroke:none!important}"""
     drawn_ink = render(snapshot["art"], view, css, print_only, width, height, out / "render")[..., 1] > 127
-    # The photograph's ink, less the solder's shine, which is as white, and the scraps parts leave showing of what is not a label.
+    # The photograph's ink, less the solder's shine, which is as white, and, of what is not a label, the shine on pads' rims and the scraps parts leave showing.
     printed_ink = off_solder(masks.ink(lab, board, main_region, t), solder(lab, board, t), t["silk_pad"], t["solder_open"], t["solder_hole"])
     labels = masks.labelled(lab.shape, main_region)
+    joints, pad_radius = soldered(lab, board, main_region, t)
+    graphics = off_pads(printed_ink.astype(bool) & ~labels, joints, pad_radius + 2 * t["silk_pad"])
     printed_ink = (printed_ink.astype(bool) & labels) | off_parts(
-        printed_ink.astype(bool) & ~labels, masks.bodies(lab, board, t), t["silk_pad"], t["silk_cut"])
+        graphics, masks.bodies(lab, board, t), t["silk_pad"], t["silk_cut"], t["silk_gap"])
     photo_ink = scaled(printed_ink) & regions["main"]
 
     # Copper is scored on bare board: inside the main region, off the chips.
