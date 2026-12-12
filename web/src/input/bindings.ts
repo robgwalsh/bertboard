@@ -118,6 +118,22 @@ export function bindControl(bindings: Bindings, control: Control, action: Action
   return { ...bindings, controller: [...controller, { control, action }] };
 }
 
+/** `bindings` with no key doing `action`, so it can be left unset. */
+export function unbindKeys(bindings: Bindings, action: Action): Bindings {
+  return {
+    ...bindings,
+    keyboard: new Map([...bindings.keyboard].filter(([, did]) => did !== action)),
+  };
+}
+
+/** `bindings` with no pad control doing `action`. */
+export function unbindControls(bindings: Bindings, action: Action): Bindings {
+  return {
+    ...bindings,
+    controller: bindings.controller.filter((bound) => bound.action !== action),
+  };
+}
+
 /** The stored form: actions by name, so they can be renamed or added without losing anyone's setup. */
 interface StoredBindings {
   readonly keyboard: readonly (readonly [string, Action])[];

@@ -158,11 +158,14 @@ from it by hand.
 silvestron's component map of the NES-CPU-07 confirms the chips' designators
 (U9 the 74HCU04, U10 the lockout chip). The drawing is our own.
 
-The board tools are proved on a second board the same way, with no code of its
-own: the NES-SEROM-03 cartridge board of Tetris, from his photograph of it,
-also public domain (`scripts/boards/nes-serom-03.json`).
+The board tools are proved on other boards the same way, with no code of their
+own, from his photographs of them, also public domain: the NES-SEROM-03
+cartridge board of Tetris (`scripts/boards/nes-serom-03.json`) and the
+NESN-CPU-01, the top-loading NES's mainboard
+(`scripts/boards/nesn-cpu-01.json`).
 
 - <https://commons.wikimedia.org/wiki/File:Nintendo-NES-Mk1-Motherboard-Top.jpg>
+- <https://commons.wikimedia.org/wiki/File:Nintendo-NES-Mk2-Motherboard-Top.jpg>
 - <https://commons.wikimedia.org/wiki/File:Nintendo-NES-Tetris-Cartridge-Board.jpg>
 - <https://boardmaps.silvestron.com/nintendo-entertainment-system/NES-CPU-07>
 

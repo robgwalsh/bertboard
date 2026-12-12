@@ -23,6 +23,8 @@ import {
   bindKey,
   parseBindings,
   serializeBindings,
+  unbindControls,
+  unbindKeys,
   type Bindings,
 } from "./input/bindings";
 import { withoutOpposites } from "./input/buttons";
@@ -840,6 +842,16 @@ export class Session {
   /** Makes `control` the one pad control that does `action`. */
   bindControl(control: Control, action: Action): void {
     this.#setBindings(bindControl(this.#state.bindings, control, action));
+  }
+
+  /** Leaves `action` with no key. */
+  unbindKeys(action: Action): void {
+    this.#setBindings(unbindKeys(this.#state.bindings, action));
+  }
+
+  /** Leaves `action` with no pad control. */
+  unbindControls(action: Action): void {
+    this.#setBindings(unbindControls(this.#state.bindings, action));
   }
 
   /** Puts every key back as it first was. */

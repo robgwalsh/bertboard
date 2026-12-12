@@ -305,16 +305,12 @@ export function supportInfo(part: SupportPart): PartInfo {
         name: "Ceramic disc capacitor",
         part: "Dipped ceramic, two wire legs",
         paragraphs: [
-          "A capacitor holds a little electric charge and gives it back: two metal faces on a thin disc of ceramic, which keeps them apart. Its value is printed beside it on the board, in picofarads: 51P is 51 pF, and 0.1µ is 0.1 µF, or 100,000 pF.",
+          "A capacitor holds a little electric charge and gives it back: two metal faces on a thin disc of ceramic, which keeps them apart. Its value is printed beside it on the board, in picofarads: 51P is 51 pF, and 0.1µ is 0.1 µF, or 100,000 pF. On its body it is a code, such as 104Z 16V: 10 and four zeros, in pF; Z for a tolerance of +80% / −20%; and the most voltage it is rated for.",
           "It seems to float over the board because it stands on its legs. They go down through plated holes, the silver rings, and are soldered on the other side; seen from above, the body hides them.",
           "The lumpy, potato-like shape is its coating. The disc and its legs are dipped in liquid resin, which sets where it runs, so no two come out alike, and dark specks are flaws in the coating, not damage.",
           "The small ones, tens of picofarads, belong to fast signals, such as the oscillator beside the master clock's crystal. The big 0.1 µF ones usually sit by a chip's power pins and keep charge there, so the chip's sudden demands do not shake the supply for the rest of the board.",
         ],
-        facts: [
-          { label: "Code on a body", value: "104: 10 and four zeros, in pF" },
-          { label: "Z after it", value: "Tolerance: +80% / −20%" },
-          { label: "16V", value: "The most voltage it is rated for" },
-        ],
+        facts: [],
       };
   }
 }

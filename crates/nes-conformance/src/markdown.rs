@@ -125,14 +125,6 @@ impl Page<'_> {
              crates/nes-conformance/scoreboard.json. Do not edit it by hand. -->"
         )?;
         writeln!(f)?;
-        writeln!(
-            f,
-            "Every test ROM that judges an NES emulator by itself, run on this \
-             emulator's core. A test passes or fails on what the ROM reports, \
-             with no one looking at the picture or listening to the sound. \
-             Which cartridge boards the emulator runs is on [Cartridge \
-             boards](boards.md)."
-        )?;
         writeln!(f)?;
         write!(
             f,
@@ -187,28 +179,6 @@ impl Page<'_> {
                     score.share()
                 )?;
             }
-        }
-        Ok(())
-    }
-
-    fn failures(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        writeln!(f, "## What fails")?;
-        let mut any = false;
-        for (suite, group, test) in self.every_test() {
-            let Verdict::Fail { detail } = &test.verdict else {
-                continue;
-            };
-            if test.scored() {
-                any = true;
-                writeln!(f)?;
-                writeln!(f, "{}", heading(suite, group, test))?;
-                writeln!(f)?;
-                report(f, detail)?;
-            }
-        }
-        if !any {
-            writeln!(f)?;
-            writeln!(f, "Nothing: every test counted passes.")?;
         }
         Ok(())
     }
@@ -317,28 +287,6 @@ impl Page<'_> {
         Ok(())
     }
 
-    fn history(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        writeln!(f, "## History")?;
-        writeln!(f)?;
-        writeln!(
-            f,
-            "The score on each day it changed. The total moves when tests are \
-             added, or set aside as conflicting."
-        )?;
-        writeln!(f)?;
-        writeln!(f, "| Date | Passed | Share |")?;
-        writeln!(f, "|---|--:|--:|")?;
-        for entry in &self.0.history {
-            let score = Score {
-                passed: entry.passed,
-                total: entry.total,
-                conflicting: 0,
-            };
-            writeln!(f, "| {} | {score} | {} |", entry.date, score.share())?;
-        }
-        Ok(())
-    }
-
     fn left_out(&self, f: &mut Formatter<'_>) -> fmt::Result {
         writeln!(f, "## Left out")?;
         writeln!(f)?;
@@ -367,15 +315,11 @@ impl Display for Page<'_> {
         writeln!(f)?;
         self.areas(f)?;
         writeln!(f)?;
-        self.failures(f)?;
-        writeln!(f)?;
-        self.conflicts(f)?;
-        writeln!(f)?;
         self.suites(f)?;
         writeln!(f)?;
         self.tests(f)?;
         writeln!(f)?;
-        self.history(f)?;
+        self.conflicts(f)?;
         writeln!(f)?;
         self.left_out(f)
     }

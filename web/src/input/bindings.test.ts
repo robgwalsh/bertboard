@@ -7,6 +7,8 @@ import {
   keysFor,
   parseBindings,
   serializeBindings,
+  unbindControls,
+  unbindKeys,
   type Bindings,
 } from "./bindings";
 
@@ -56,6 +58,25 @@ describe("bindControl", () => {
     expect(controlsFor(DEFAULT_BINDINGS, "Slower")).toEqual([{ kind: "button", index: 6 }]);
     expect(controlsFor(DEFAULT_BINDINGS, "Faster")).toEqual([{ kind: "button", index: 7 }]);
     expect(controlsFor(DEFAULT_BINDINGS, "Rewind")).toEqual([]);
+  });
+});
+
+describe("unbinding", () => {
+  it("leaves an action with no key, and the other keys alone", () => {
+    const bindings = unbindKeys(DEFAULT_BINDINGS, "SaveState");
+    expect(keysFor(bindings, "SaveState")).toEqual([]);
+    expect(keysFor(bindings, "LoadState")).toEqual(["F4"]);
+  });
+
+  it("leaves an action with no pad control, and the other controls alone", () => {
+    const bindings = unbindControls(DEFAULT_BINDINGS, "SaveState");
+    expect(controlsFor(bindings, "SaveState")).toEqual([]);
+    expect(controlsFor(bindings, "LoadState")).toEqual([{ kind: "button", index: 4 }]);
+  });
+
+  it("is what is stored, so it survives a visit rather than returning to the default", () => {
+    const bindings = unbindControls(unbindKeys(DEFAULT_BINDINGS, "SaveState"), "SaveState");
+    expect(parseBindings(serializeBindings(bindings))).toEqual(bindings);
   });
 });
 

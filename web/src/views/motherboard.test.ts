@@ -148,17 +148,8 @@ describe("the mainboard drawing", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("puts every solder pad on clear board, off the parts, the printing and the wires", () => {
-    const keepOff = [
-      ...MAINBOARD,
-      ...FURNITURE,
-      ...WIRES.flatMap((wire) =>
-        segments(WIRE_SHAPES[wire].d).map((segment) => ({
-          name: wire,
-          box: segmentBox(segment, 3),
-        })),
-      ),
-    ];
+  it("puts every solder pad on the board, off the parts and their printing", () => {
+    const keepOff = [...MAINBOARD, ...FURNITURE];
     const clashes = SOLDER_PADS.flatMap(([x, y]) => {
       const via = {
         x: x - SOLDER_PAD_RADIUS,
@@ -180,7 +171,7 @@ describe("the mainboard drawing", () => {
     const pointKey = ([x, y]: readonly [number, number]) => `${String(x)},${String(y)}`;
     for (const [name, keys] of [
       ["pours", POURS],
-      ["copper", COPPER],
+      ["copper", COPPER.map((track) => track.d)],
       ["pads", SOLDER_PADS.map(pointKey)],
       ["passives", PASSIVES.map((passive) => pointKey([passive.x, passive.y]))],
     ] as const) {

@@ -26,6 +26,7 @@ from . import config as configs
 from . import font, ocr
 from .masks import ink, region_board
 from .pads import solder
+from .photo import photograph
 from .silk import off_solder
 from .words import letters, words
 
@@ -132,7 +133,7 @@ def main(argv: list[str]) -> None:
     command = argv[1] if len(argv) > 1 else ""
     if command == "propose" and len(argv) == 5:
         config = configs.load(Path(argv[2]))
-        image = cv2.imread(argv[3])
+        image = photograph(config, argv[3])
         if image is None:
             sys.exit(f"label-board: cannot read {argv[3]}")
         work = Path(argv[4])

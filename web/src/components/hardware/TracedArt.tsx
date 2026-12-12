@@ -136,6 +136,8 @@ function PartBody({ passive }: { readonly passive: Passive }) {
       );
     case "ferrite":
       return <rect {...body} rx={2} className="mobo__ferrite" />;
+    case "resonator":
+      return <rect {...body} rx={1} className="mobo__resonator" />;
     case "inductor":
       return (
         <g className="mobo__inductor">
@@ -146,12 +148,23 @@ function PartBody({ passive }: { readonly passive: Passive }) {
   }
 }
 
-/** A part where the board has it, turned upright if it stands up and down the board. */
+/**
+ * A part where the board has it, turned upright if it stands up and down the
+ * board, over its legs: each a wire from under its body to its solder joint.
+ */
 export function PassivePart({ passive }: { readonly passive: Passive }) {
-  const turn = passive.vertical ? " rotate(-90)" : "";
+  const turn = passive.vertical ? "rotate(-90)" : undefined;
   return (
-    <g transform={`translate(${String(passive.x)} ${String(passive.y)})${turn}`}>
-      <PartBody passive={passive} />
+    <g transform={`translate(${String(passive.x)} ${String(passive.y)})`}>
+      {passive.joints.map(([x, y]) => (
+        <g key={`${String(x)},${String(y)}`}>
+          <circle cx={x} cy={y} r={passive.jointRadius} className="mobo__pad" />
+          <path d={`M0 0L${String(x)} ${String(y)}`} className="mobo__leg" />
+        </g>
+      ))}
+      <g transform={turn}>
+        <PartBody passive={passive} />
+      </g>
     </g>
   );
 }
@@ -246,9 +259,9 @@ export const TracedArt = memo(function TracedArt({
           <path key={d} d={d} />
         ))}
       </g>
-      <g className="mobo__copper" strokeWidth={drawing.trackWidth}>
-        {drawing.copper.map((d) => (
-          <path key={d} d={d} />
+      <g className="mobo__copper">
+        {drawing.copper.map(({ d, width }) => (
+          <path key={d} d={d} strokeWidth={width} />
         ))}
       </g>
       <g className="mobo__plating" filter={`url(#${brushedId})`}>
@@ -270,6 +283,11 @@ export const TracedArt = memo(function TracedArt({
           className="mobo__pad"
         />
       ))}
+      <g className="mobo__patches">
+        {drawing.patches.map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </g>
       <path className="mobo__ink" d={drawing.silk} strokeWidth={drawing.silkWidth} />
       <g className="mobo__labels">
         {drawing.labels.map((label) => (

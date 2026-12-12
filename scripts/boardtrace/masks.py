@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 from scipy.ndimage import binary_fill_holes
 from skimage.morphology import reconstruction, remove_small_objects
+from .geometry import squared_ring
 
 Box = tuple[int, int, int, int]
 
@@ -64,31 +65,88 @@ def edge(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> np.ndarr
     return outline.reshape(-1, 2) + np.array([x, y])
 
 
+def squared_edge(outline: np.ndarray, t: dict[str, Any]) -> np.ndarray:
+    """A board's traced edge with its legs made square, as a pour's are
+    (edge_snap, edge_merge, edge_corner, edge_bump), in a photograph already
+    set upright: a board is cut along straight lines, and what stands a
+    little out of one, or bites a little into it, is a part overhanging the
+    edge or its shadow."""
+    if len(outline) < 3:
+        return outline
+    squared = squared_ring(outline.astype(float), t["edge_simplify"], t["edge_snap"], t["edge_merge"], t["edge_corner"], t["edge_bump"])
+    return np.round(squared).astype(np.int32)
+
+
 def region_board(
     lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]
 ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
     """A region's board mask, its traced edge where the region asks for one,
     and its bare metal (`plating`). The metal is drawn as metal, so the
     board where copper, pads and printing are traced is the rest."""
-    outline = edge(lab, region, t) if region.get("outline", False) is not False else None
+    outline = squared_edge(edge(lab, region, t), t) if region.get("outline", False) is not False else None
     metal = plating(lab, region, outline, t)
     return board_mask(lab.shape, region, outline) & ~metal, outline, metal
 
 
 def copper_raw(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
     """Every pixel coloured like copper under soldermask, as it is: what the
-    tracing is measured against (boardtrace.review)."""
+    tracing is measured against (scripts/review-board.py)."""
     light, green, yellow = (lab[..., i].astype(int) for i in range(3))
     return (yellow > t["copper_b"]) & (light > t["copper_l"]) & (green < t["copper_a"]) & board
 
 
-def copper_mask(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
-    """The copper under soldermask, cleaned of specks and pinholes. The
-    closing is small, as the channels between a bus's tracks are narrow."""
-    raw = copper_raw(lab, board, t)
+def copper_mask(raw: np.ndarray) -> np.ndarray:
+    """Copper cleaned of specks and pinholes. The closing is small, as the
+    channels between a bus's tracks are narrow."""
     opened = cv2.morphologyEx(raw.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     return remove_small_objects(closed.astype(bool), max_size=150)
+
+
+def hidden(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
+    """Where something lies over the board, so that the photograph does not
+    show whether there is copper: a part, its legs, solder, the printing.
+    None of them is green, as the board is under its soldermask, copper or
+    not, in shade as well as in light; the printing is also lighter than any
+    board, and a thin stroke of it, tinted by the board round it, is still
+    ink's colour (`white`). Their soft edges, hidden_margin pixels round them, are hidden as
+    well; and within hidden_halo pixels of them, where each lies in its own
+    shadow and its blurred edge, only copper is taken as seen: board that
+    looks bare there may be copper in the dark."""
+    light, green = lab[..., 0].astype(int), lab[..., 1].astype(int)
+    over = ((green > t["board_a"]) | (light > t["print_l"])) & board | white(lab, board, t)
+    over = cv2.morphologyEx(over.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+    def within(distance: int) -> np.ndarray:
+        disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * distance + 1,) * 2)
+        return cv2.dilate(over, disc).astype(bool)
+
+    return (within(t["hidden_margin"]) | (within(t["hidden_halo"]) & ~copper_raw(lab, board, t))) & board
+
+
+def patches(lab: np.ndarray, board: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> np.ndarray:
+    """The printing that is a filled shape and not a line, in the places or
+    boxes the region's `patches` names: what is coloured as ink there and
+    thicker than a stroke, out to its own edge, so its corners stay sharp.
+    Elsewhere white that thick is a part's body, and only the config can
+    say which a photograph shows."""
+    named = boxes_mask(lab.shape, region, region.get("patches", []))
+    if not named.any():
+        return named
+    ink_there = (white(lab, board, t) & named).astype(np.uint8)
+    size = 2 * t["silk_stroke"] + 1
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
+    thick = cv2.dilate(cv2.morphologyEx(ink_there, cv2.MORPH_OPEN, disc), disc)
+    return (thick & ink_there).astype(bool)
+
+
+def bodies(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
+    """The bodies of the parts on the board: what is not green, nor ink, and
+    thicker than any stroke of ink or a part's leg."""
+    over = (lab[..., 1].astype(int) > t["board_a"]) & board & ~white(lab, board, t)
+    size = 2 * t["silk_stroke"] + 1
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
+    return cv2.morphologyEx(over.astype(np.uint8), cv2.MORPH_OPEN, disc).astype(bool)
 
 
 def plating(lab: np.ndarray, region: dict[str, Any], outline: np.ndarray | None, t: dict[str, Any]) -> np.ndarray:

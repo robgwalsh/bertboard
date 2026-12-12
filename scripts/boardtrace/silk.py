@@ -41,6 +41,21 @@ def off_solder(ink_mask: np.ndarray, solder_mask: np.ndarray, reach: int, narrow
     return ink_mask.astype(np.uint8) & (1 - near)
 
 
+def off_parts(ink_mask: np.ndarray, bodies: np.ndarray, reach: int, shortest: int) -> np.ndarray:
+    """The ink, less the scraps a part leaves of what is printed under it: a
+    piece of ink within `reach` pixels of a part's body and under `shortest`
+    pixels long and tall is the end of a symbol or an outline that the part
+    hides the rest of, and drawn alone it is a stray mark beside the part.
+    A longer piece is an outline that shows for most of its length, kept."""
+    near = cv2.dilate(bodies.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1,) * 2))
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(ink_mask.astype(np.uint8), connectivity=8)
+    touches = np.zeros(count, bool)
+    touches[np.unique(labels[near.astype(bool)])] = True
+    scrap = touches & (np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) < shortest)
+    scrap[0] = False
+    return (ink_mask.astype(bool) & ~scrap[labels]).astype(ink_mask.dtype)
+
+
 def _centrelines(ink_mask: np.ndarray, t: dict[str, Any]) -> list[Points]:
     """The ink's centrelines as polylines: whole pieces, loops and dots, but
     not the spurs thinning leaves at a stroke's corners, short pieces with a

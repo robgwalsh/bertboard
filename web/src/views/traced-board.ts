@@ -55,6 +55,13 @@ export interface Passive {
   readonly length: number | undefined;
   /** Whether its body is blue, where its kind's are usually not. */
   readonly blue: boolean;
+  /**
+   * Where its legs are soldered to the board, from its centre, so they move
+   * with it: none where the photograph shows no joints. With the joints'
+   * radius.
+   */
+  readonly joints: readonly Point[];
+  readonly jointRadius: number;
 }
 
 /**
@@ -75,6 +82,7 @@ const PART_SIZE: Readonly<Record<PassiveKind, readonly [number, number]>> = {
   axial: [18, 7],
   ferrite: [22, 15],
   inductor: [22, 9],
+  resonator: [38, 18],
 };
 
 /** The type size of the value printed on an empty footprint, and the padding round it in its box. */
@@ -133,6 +141,12 @@ const isPassive = (part: TracedPart): part is TracedPart & { readonly kind: Pass
   part.kind !== "smd";
 
 /** A printed label as drawn: its strokes in our stroke font, as one path, and their width. */
+/** A track as drawn: its centreline's path and how wide the photograph shows it. */
+export interface DrawnTrack {
+  readonly d: string;
+  readonly width: number;
+}
+
 export interface DrawnLabel {
   readonly text: string;
   readonly d: string;
@@ -155,11 +169,12 @@ export interface TracedDrawing {
   readonly contacts: readonly string[];
   /** The bare metal, each area its outline and then its holes, filled even-odd. */
   readonly plating: readonly string[];
+  /** The printing's filled shapes, each its outline and then its holes, filled even-odd. */
+  readonly patches: readonly string[];
   /** The copper's broad pours, each its outline and then its holes, filled even-odd. */
   readonly pours: readonly string[];
   /** The copper's tracks, routed at 0°, 45° and 90°, no speck and nothing off the board. */
-  readonly copper: readonly string[];
-  readonly trackWidth: number;
+  readonly copper: readonly DrawnTrack[];
   /** Every solder pad the photograph shows, and their radius. */
   readonly pads: readonly Point[];
   readonly padRadius: number;
@@ -243,12 +258,15 @@ export function drawTraced(
     edge: board.outline.length > 0 ? pathOf(board.outline.map(at), true) : undefined,
     contacts: board.contacts.map((quad) => pathOf(quad.map(at), true)),
     plating: board.plating.map(areaOf),
+    patches: board.patches.map(areaOf),
     pours: board.pours.map(areaOf),
-    copper: board.traces.flatMap((trace) => {
+    copper: board.traces.flatMap((trace, index) => {
       const points = octilinear(trace, PHOTO_CORNER_REACH).map(at);
-      return lengthOf(points) >= SHORTEST_TRACK && points.every(isInside) ? [pathOf(points)] : [];
+      const width = tenth((board.traceWidths[index] ?? board.trackWidth) * scale);
+      return lengthOf(points) >= SHORTEST_TRACK && points.every(isInside)
+        ? [{ d: pathOf(points), width }]
+        : [];
     }),
-    trackWidth: tenth(board.trackWidth * scale),
     pads: board.pads.map(at),
     padRadius: tenth(board.padRadius * scale),
     silk: board.silk.map((line) => pathOf(line.map(at))).join(""),
@@ -281,6 +299,11 @@ export function drawTraced(
           label: part.label,
           length: part.length === undefined ? undefined : Math.round(part.length * scale),
           blue: part.blue ?? false,
+          joints: (part.legs ?? []).map((leg) => {
+            const [legX, legY] = toBoard(leg);
+            return tenths([legX - Math.round(x), legY - Math.round(y)]);
+          }),
+          jointRadius: tenth(board.padRadius * scale),
         },
       };
     }),

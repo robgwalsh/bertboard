@@ -21,26 +21,101 @@ def solder(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
     return mask
 
 
+def _round_blobs(mask: np.ndarray, whole: np.ndarray | None, t: dict[str, Any]) -> list[tuple[float, float, float]]:
+    """The centre and radius of each blob of `mask` a pad's size and round
+    enough; with `whole`, a mask these blobs were cut from, only those that
+    are at least six tenths of the blob of it they were cut from."""
+    count, labels, stats, centres = cv2.connectedComponentsWithStats(mask)
+    least = np.zeros(count)
+    if whole is not None:
+        _, parents, parent_stats, _ = cv2.connectedComponentsWithStats(whole)
+        # Each blob lies in one parent: the parent's label anywhere in it.
+        parent = np.zeros(count, int)
+        parent[labels.ravel()] = parents.ravel()
+        least = 0.6 * parent_stats[parent, cv2.CC_STAT_AREA]
+    low, high = t["pad_area"]
+    found = []
+    for index in range(1, count):
+        width, height, area = stats[index, 2], stats[index, 3], stats[index, 4]
+        if not low <= area <= high or area < least[index]:
+            continue
+        span = max(width, height)
+        if min(width, height) / span >= t["pad_roundness"] and area / (np.pi * (span / 2) ** 2) >= t["pad_roundness"]:
+            found.append((float(centres[index][0]), float(centres[index][1]), float(np.sqrt(area / np.pi))))
+    return found
+
+
 def pads(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> tuple[list[tuple[int, int]], float]:
     """The centres of round blobs of solder a pad's size (vias, and the pads
     beside parts), and their median radius, in pixels."""
     solder_mask = cv2.morphologyEx(solder(lab, board, t).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     # A via whose hole is open shows as a ring of solder: fill it to a disc.
-    solder_mask = binary_fill_holes(solder_mask).astype(np.uint8)
-    count, _, stats, centres = cv2.connectedComponentsWithStats(solder_mask)
-    found = []
-    radii = []
-    low, high = t["pad_area"]
-    for index in range(1, count):
-        width, height, area = stats[index, 2], stats[index, 3], stats[index, 4]
-        if not low <= area <= high:
+    filled = binary_fill_holes(solder_mask).astype(np.uint8)
+    blobs = _round_blobs(filled, None, t)
+    # Solder runs a little way down the track a joint is on, and a printed
+    # line can touch it: neither is as thick as a joint (solder_open), so
+    # an opening leaves the joint's own disc. Only where that disc is most
+    # of the blob: a letter's loop, once filled, is as round, but the lesser
+    # part of its letter.
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (t["solder_open"],) * 2)
+    for x, y, radius in _round_blobs(cv2.morphologyEx(filled, cv2.MORPH_OPEN, disc), filled, t):
+        if all(np.hypot(x - ox, y - oy) > radius + other for ox, oy, other in blobs):
+            blobs.append((x, y, radius))
+    found = sorted((int(round(x)), int(round(y))) for x, y, _ in blobs)
+    radii = [radius for _, _, radius in blobs]
+    return found, round(float(np.median(radii)), 1) if radii else 0.0
+
+
+# The parts whose legs come down to the board beyond their bodies, one at each end.
+LEGGED = ("resistor", "ceramic", "axial", "inductor", "ferrite")
+
+
+def legs(lab: np.ndarray, board: np.ndarray, parts: list[dict[str, Any]], t: dict[str, Any]) -> list[list[tuple[int, int]]]:
+    """Where each part's legs are soldered to the board, for the parts that
+    lie along it with a leg at each end (`LEGGED`); none for the others. A
+    joint half under its part, or run together with the leg, is no round
+    blob, so `pads` misses it: but it is solder thicker than ink or a leg
+    (solder_open). A part's joints are the two such blobs, from leg_near to
+    leg_reach pixels from its middle, that it lies between: the line from
+    one to the other runs within 30 degrees of the part's own, passes
+    within leg_across pixels of its middle (a part's body leans off its
+    footprint), and has the middle in its middle third. Of several such
+    pairs the one the part sits most squarely between is taken, as glare on
+    a part's body is solder-coloured too, and the parts take their pairs in
+    that order, squarest first, no joint being two parts'. A part has both
+    its joints or none."""
+    size = t["solder_open"]
+    thick = cv2.morphologyEx(solder(lab, board, t).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    thick = cv2.morphologyEx(thick, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
+    count, _, stats, centres = cv2.connectedComponentsWithStats(thick)
+    joints = centres[1:][stats[1:, cv2.CC_STAT_AREA] >= t["pad_area"][0]]
+    near, reach, across = t["leg_near"], t["leg_reach"], t["leg_across"]
+    pairs = []
+    for index, part in enumerate(parts):
+        if part["kind"] not in LEGGED or not len(joints):
             continue
-        span = max(width, height)
-        if min(width, height) / span >= t["pad_roundness"] and area / (np.pi * (span / 2) ** 2) >= t["pad_roundness"]:
-            x, y = centres[index]
-            found.append((int(round(x)), int(round(y))))
-            radii.append(float(np.sqrt(area / np.pi)))
-    return sorted(found), round(float(np.median(radii)), 1) if radii else 0.0
+        middle = np.array(part["at"], float)
+        along = np.array((0.0, 1.0) if part.get("vertical", False) else (1.0, 0.0))
+        away = np.hypot(*(joints - middle).T)
+        close = np.flatnonzero((away >= near) & (away <= reach))
+        for at, first in enumerate(close):
+            for second in close[at + 1 :]:
+                start, span = joints[first], joints[second] - joints[first]
+                length = float(np.hypot(*span))
+                if length < 2 * near or abs(float(span[0] * along[1] - span[1] * along[0])) > 0.5 * length:
+                    continue
+                offset = middle - start
+                place = float(offset @ span) / length**2
+                aside = abs(float(span[0] * offset[1] - span[1] * offset[0])) / length
+                if 1 / 3 <= place <= 2 / 3 and aside <= across:
+                    pairs.append((aside + abs(place - 0.5) * length, index, int(first), int(second)))
+    found: list[list[tuple[int, int]]] = [[] for _ in parts]
+    used: set[int] = set()
+    for _, index, first, second in sorted(pairs):
+        if not found[index] and first not in used and second not in used:
+            used.update((first, second))
+            found[index] = [(int(round(x)), int(round(y))) for x, y in (joints[first], joints[second])]
+    return found
 
 
 def contacts(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> list[list[list[float]]]:

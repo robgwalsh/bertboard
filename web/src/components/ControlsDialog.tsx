@@ -80,21 +80,46 @@ interface BindingProps {
   /** What is bound now: one chip for each key or control. */
   readonly chips: readonly ReactNode[];
   readonly onChoose: () => void;
+  /** Leaves the action with nothing bound; offered only while something is. */
+  readonly onClear: () => void;
 }
 
 /** A cell of the bindings table: what is bound, and a click to bind another. */
-function Binding({ name, choosing, prompt, disabled = false, chips, onChoose }: BindingProps) {
+function Binding({
+  name,
+  choosing,
+  prompt,
+  disabled = false,
+  chips,
+  onChoose,
+  onClear,
+}: BindingProps) {
   return (
-    <button
-      type="button"
-      className="controls__binding"
-      aria-pressed={choosing}
-      aria-label={name}
-      disabled={disabled}
-      onClick={onChoose}
-    >
-      {choosing ? prompt : chips.length === 0 ? "—" : chips}
-    </button>
+    <div className="controls__cell">
+      <button
+        type="button"
+        className="controls__binding"
+        aria-pressed={choosing}
+        aria-label={name}
+        disabled={disabled}
+        onClick={onChoose}
+      >
+        {choosing ? prompt : chips.length === 0 ? "—" : chips}
+      </button>
+      {chips.length > 0 && (
+        <button
+          type="button"
+          className="controls__clear"
+          aria-label={`Clear ${name}`}
+          title="Leave unset"
+          onClick={onClear}
+        >
+          <svg viewBox="0 0 10 10" aria-hidden="true">
+            <path d="M2 2l6 6M8 2l-6 6" />
+          </svg>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -329,7 +354,8 @@ export function ControlsDialog() {
         )}
 
         <p className="controls__status" role="status">
-          {status ?? "Click a binding, then press the key or control to use instead."}
+          {status ??
+            "Click a binding, then press the key or control to use instead; × leaves it unset."}
         </p>
         <table className="controls__table">
           <thead>
@@ -367,6 +393,10 @@ export function ControlsDialog() {
                         onChoose={() => {
                           choose({ kind: "key", action });
                         }}
+                        onClear={() => {
+                          choose(undefined);
+                          session.unbindKeys(action);
+                        }}
                       />
                     </td>
                     <td>
@@ -382,6 +412,10 @@ export function ControlsDialog() {
                         ))}
                         onChoose={() => {
                           chooseControl(action);
+                        }}
+                        onClear={() => {
+                          choose(undefined);
+                          session.unbindControls(action);
                         }}
                       />
                     </td>

@@ -1,0 +1,17 @@
+{
+  "nes-cpu-07": {
+    "copper": 0.99,
+    "square": 0.86,
+    "printing": 0.934
+  },
+  "nes-serom-03": {
+    "copper": 0.958,
+    "square": 0.788,
+    "printing": 0.769
+  },
+  "nesn-cpu-01": {
+    "copper": 0.979,
+    "square": 0.736,
+    "printing": 0.914
+  }
+}

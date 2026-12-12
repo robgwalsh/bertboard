@@ -96,6 +96,20 @@ describe("ControlsDialog", () => {
     expect(within(dialog).getByRole("status").textContent).toMatch(/^Click a binding/);
   });
 
+  it("leaves an action unset with its clear button", () => {
+    const { session, dialog } = opened();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Clear Save state on the keyboard: F2" }),
+    );
+    expect(keysFor(session.getState().bindings, "SaveState")).toEqual([]);
+    expect(
+      within(dialog).getByRole("button", { name: "Save state on the keyboard: no key" }),
+    ).toBeDefined();
+    expect(
+      within(dialog).queryByRole("button", { name: /^Clear Save state on the keyboard/ }),
+    ).toBeNull();
+  });
+
   it("refuses the keys that move between controls, and cancels with Escape without closing", () => {
     const { session, dialog } = opened();
     const cell = within(dialog).getByRole("button", { name: "Start on the keyboard: Enter" });

@@ -82,6 +82,9 @@ class Window:
         self.to_ink = cv2.distanceTransform(1 - self.ink, cv2.DIST_L2, 5)
         # The deepest the ink is near each pixel: a stroke's half width, near its middle.
         self.depth = cv2.dilate(cv2.distanceTransform(filled, cv2.DIST_L2, 5), np.ones((3, 3), np.uint8))
+        # The reviewed box: all the ink in it is the label's.
+        self.boxed = np.zeros(self.ink.shape, bool)
+        self.boxed[y - self.top : y - self.top + height, x - self.left : x - self.left + width] = True
 
     def local(self, points: np.ndarray) -> np.ndarray:
         return points - np.array([self.left, self.top], np.float32)
@@ -95,14 +98,16 @@ class Window:
         to_ink = np.full(len(model), cap, np.float32)
         cells = model[inside].astype(int)
         to_ink[inside] = np.minimum(self.to_ink[cells[:, 1], cells[:, 0]], cap)
-        # The ink this text should account for: what lies within its own outline.
+        # The ink this text should account for: what lies within its own
+        # outline, and all of its box's, or letters set closer than the
+        # ink's would answer for less of it and fit the better for that.
         drawn = np.zeros(self.ink.shape, np.uint8)
         for line in lines:
             points = np.round(self.local(np.array(line, np.float32)) * 4).astype(np.int32).reshape(-1, 1, 2)
             cv2.polylines(drawn, [points], False, 1, 1, cv2.LINE_8, shift=2)
         reach = cv2.dilate(drawn, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(cap) + 1,) * 2))
         to_model = cv2.distanceTransform(1 - drawn, cv2.DIST_L2, 5)
-        near = self.ink.astype(bool) & reach.astype(bool)
+        near = self.ink.astype(bool) & (reach.astype(bool) | self.boxed)
         missed = float(np.minimum(to_model[near], cap).mean()) if near.any() else cap
         return (float(to_ink.mean()) + missed) / size
 

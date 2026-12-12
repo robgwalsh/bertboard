@@ -1,14 +1,9 @@
 # Sourced by trace-board.sh and review-board.sh, with $root, $config, $work
 # and $board set: fetches the board's photograph into $work, checked against
-# the SHA-256 in its config, and a Python environment with the libraries
-# pinned in scripts/trace-board.requirements.txt. Sets $photo and $venv_python.
+# the SHA-256 in its config, and makes the Python environment
+# (scripts/board-venv.sh). Sets $photo and $venv_python.
 
-# The Python to build the environment with: python3 where it is, python otherwise.
-if command -v python3 >/dev/null && python3 -c '' 2>/dev/null; then
-    python=python3
-else
-    python=python
-fi
+. "$root/scripts/board-venv.sh"
 
 # sha256 FILE: the file's SHA-256, with whichever tool this system has.
 sha256() {
@@ -38,23 +33,4 @@ actual=$(sha256 "$photo")
 if [ "$actual" != "$sum" ]; then
     echo "trace-board: $photo has SHA-256 $actual, expected $sum" >&2
     exit 1
-fi
-
-# A virtual environment with the pinned libraries, rebuilt when the pins change.
-venv="$work/venv"
-pins="$root/scripts/trace-board.requirements.txt"
-if [ -x "$venv/bin/python" ]; then
-    venv_python="$venv/bin/python"
-else
-    venv_python="$venv/Scripts/python"
-fi
-if [ ! -x "$venv_python" ] || ! cmp -s "$pins" "$venv/requirements.txt"; then
-    "$python" -m venv "$venv"
-    if [ -x "$venv/bin/python" ]; then
-        venv_python="$venv/bin/python"
-    else
-        venv_python="$venv/Scripts/python"
-    fi
-    "$venv_python" -m pip install --quiet --disable-pip-version-check --no-deps --requirement "$pins"
-    cp "$pins" "$venv/requirements.txt"
 fi

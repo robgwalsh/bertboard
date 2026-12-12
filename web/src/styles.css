@@ -680,13 +680,34 @@ kbd {
   padding-top: 8px;
 }
 
+.controls__cell {
+  display: flex;
+  gap: 4px;
+}
+
+.controls__clear {
+  flex: none;
+  width: 28px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.controls__clear svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
 .controls__binding {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   box-sizing: border-box;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 28px;
   padding: 2px 8px;
   color: var(--muted);
@@ -2171,6 +2192,14 @@ kbd {
   stroke-width: 0.8;
 }
 
+/* A part's leg: tinned wire from its body to its solder joint. */
+.mobo__leg {
+  fill: none;
+  stroke: #d3d9d5;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
 /* Tinned copper, silver in the photograph, darkened like the board: a
    flat grey, which TracedArt's filter gives a brushed sheen. */
 .mobo__plating path {
@@ -2212,6 +2241,12 @@ kbd {
 }
 
 /* The board's white printing, traced from the photograph. */
+/* Printing that is a filled shape: the ink's own colour. */
+.mobo__patches path {
+  fill: #e4ece7;
+  fill-rule: evenodd;
+}
+
 .mobo__ink {
   fill: none;
   stroke: #e4ece7;
@@ -2355,6 +2390,12 @@ kbd {
   stroke: #4a504d;
 }
 
+/* A ceramic resonator: a white block standing on three legs. */
+.mobo__resonator {
+  fill: #e8e9e4;
+  stroke: #b9bcb4;
+}
+
 /* A footprint the board leaves empty: its pads, and its value in a white box. */
 .mobo__empty circle {
   fill: #b9c2bd;
@@ -2371,16 +2412,16 @@ kbd {
   text-anchor: middle;
 }
 
+/* The board's number, as the board has it: a window of bare board in the
+   pour, the digits left in copper. */
 .mobo__board-number rect {
-  fill: none;
-  stroke: #cfe3d6;
-  opacity: 0.75;
+  fill: #225241;
 }
 
 .mobo__board-number text {
-  fill: #cfe3d6;
-  font-size: 10px;
-  opacity: 0.75;
+  fill: #69955f;
+  font-size: 13px;
+  font-weight: 600;
   text-anchor: middle;
 }
 
@@ -3637,36 +3678,77 @@ kbd {
   color: var(--text);
 }
 
-/* A tooltip over the whole page; `Tooltip` places it and then shows it. */
+/* A tooltip over the whole page: a drawer out of the window's bottom edge, or
+   its top (`data-edge`), edged in the colour of the part it explains, with a
+   tab naming the part facing the drawing. `Tooltip` sets its width and
+   `--part-tone`, places it, and then shows it. */
 .tooltip {
+  --part-tone: var(--text);
+
   position: fixed;
   top: 0;
   left: 0;
   z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   box-sizing: border-box;
-  width: min(340px, calc(100vw - 16px));
-  padding: 10px 12px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--panel);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 60%);
   font-size: 13px;
   line-height: 18px;
   pointer-events: none;
   visibility: hidden;
 }
 
+.tooltip[data-edge="top"] {
+  flex-direction: column-reverse;
+}
+
 .tooltip p {
   margin: 0;
 }
 
-.tooltip__name {
-  font-weight: 700;
+.tooltip .tooltip__tab {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 14px;
+  border-radius: 8px 8px 0 0;
+  background: var(--part-tone);
+  color: var(--ground);
+  font: 700 12px/28px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tooltip__part {
-  color: var(--amber);
-  font: 11px var(--mono);
+.tooltip[data-edge="top"] .tooltip__tab {
+  border-radius: 0 0 8px 8px;
+}
+
+.tooltip__drawer {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  align-self: stretch;
+  padding: 16px 20px 18px;
+  border: 2px solid var(--part-tone);
+  border-bottom-width: 0;
+  border-radius: 0 10px 0 0;
+  background: var(--panel);
+  box-shadow: 0 -16px 44px rgb(0 0 0 / 85%);
+}
+
+.tooltip[data-edge="top"] .tooltip__drawer {
+  border-width: 0 2px 2px;
+  border-radius: 0 0 10px;
+  box-shadow: 0 16px 44px rgb(0 0 0 / 85%);
+}
+
+.tooltip__about {
+  flex: 1;
+  min-width: 0;
+}
+
+.tooltip__name {
+  font-weight: 700;
 }
 
 .tooltip .tooltip__text {
@@ -3674,13 +3756,16 @@ kbd {
   color: var(--muted);
 }
 
+/* The facts in a column beside the words. */
 .tooltip__facts {
   display: grid;
+  flex: 0 1 auto;
   grid-template-columns: auto 1fr;
   gap: 2px 10px;
-  margin: 10px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  max-width: 45%;
+  margin: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
   font-size: 12px;
 }
 
@@ -3696,26 +3781,31 @@ kbd {
   margin: 0;
 }
 
-/* Docked across the drawing (its width set by `Tooltip`): wide and short,
-   the facts in a column beside the words. */
-.tooltip--docked {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
+/* The drawer slides out of its edge. */
+.tooltip[data-edge="bottom"] {
+  animation: tooltip-from-bottom 120ms ease-out;
 }
 
-.tooltip--docked .tooltip__about {
-  flex: 1;
-  min-width: 0;
+.tooltip[data-edge="top"] {
+  animation: tooltip-from-top 120ms ease-out;
 }
 
-.tooltip--docked .tooltip__facts {
-  flex: 0 1 auto;
-  max-width: 45%;
-  margin: 0;
-  padding: 0 0 0 16px;
-  border-top: 0;
-  border-left: 1px solid var(--line);
+@keyframes tooltip-from-bottom {
+  from {
+    transform: translateY(24px);
+  }
+}
+
+@keyframes tooltip-from-top {
+  from {
+    transform: translateY(-24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip[data-edge] {
+    animation: none;
+  }
 }
 
 /* The trace: view 09, the Source-Linked Terminal, beside the source */

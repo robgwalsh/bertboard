@@ -50,12 +50,20 @@ export function placeTooltip(anchor: Box, size: Size, viewport: Size, side: Side
   };
 }
 
-/** The widest a docked tooltip grows: wide and short, so it covers little of the drawing's height. */
-export const DOCKED_WIDTH = 720;
+/** The widest a drawer grows: wide and short, so it covers little of the drawing's height. */
+export const DRAWER_WIDTH = 800;
 
-/** How wide a tooltip docked in `frame` is: `DOCKED_WIDTH`, or the frame's width less a gap each side. */
-export function dockedWidth(frame: Box): number {
-  return Math.max(0, Math.min(DOCKED_WIDTH, frame.width - 2 * TOOLTIP_GAP));
+/** How wide a drawer centred on `frame` is: `DRAWER_WIDTH`, or the frame's width less a gap each side. */
+export function drawerWidth(frame: Box): number {
+  return Math.max(0, Math.min(DRAWER_WIDTH, frame.width - 2 * TOOLTIP_GAP));
+}
+
+/** The edge of the window a drawer comes out of. */
+export type Edge = "top" | "bottom";
+
+/** Where a drawer goes, and which edge it comes out of. */
+export interface DrawerPlace extends Point {
+  readonly edge: Edge;
 }
 
 const covers = (a: Box, b: Box) =>
@@ -65,29 +73,25 @@ const covers = (a: Box, b: Box) =>
   b.top < a.top + a.height;
 
 /**
- * Where a tooltip of `size` docks in `frame`, whatever it describes: centred
- * across it at its foot, over it, or at its head when the foot would cover
- * `anchor`, the part it explains; each as near as the window shows of the
- * frame, and kept inside `viewport` as far as its size allows.
+ * Where a drawer of `size` goes for something at `anchor`: against the
+ * window's bottom edge, or its top when the bottom would cover `anchor`, the
+ * part it explains, and the top would not; centred across `frame`, and kept
+ * inside `viewport` as far as its size allows.
  */
-export function dockTooltip(frame: Box, anchor: Box, size: Size, viewport: Size): Point {
+export function placeDrawer(frame: Box, anchor: Box, size: Size, viewport: Size): DrawerPlace {
   const left = clamp(
     frame.left + frame.width / 2 - size.width / 2,
     TOOLTIP_GAP,
     viewport.width - TOOLTIP_GAP - size.width,
   );
-  const at = (top: number) => ({
-    left,
-    top: clamp(top, TOOLTIP_GAP, viewport.height - TOOLTIP_GAP - size.height),
-  });
-  const foot = at(Math.min(frame.top + frame.height, viewport.height) - TOOLTIP_GAP - size.height);
-  const head = at(Math.max(frame.top, 0) + TOOLTIP_GAP);
-  // A gap's width round the tooltip counts as covering, so it never touches the part.
+  const bottom = { left, top: Math.max(0, viewport.height - size.height), edge: "bottom" } as const;
+  const top = { left, top: 0, edge: "top" } as const;
+  // A gap's width round the drawer counts as covering, so it never touches the part.
   const reach = (place: Point) => ({
     left: place.left - TOOLTIP_GAP,
     top: place.top - TOOLTIP_GAP,
     width: size.width + 2 * TOOLTIP_GAP,
     height: size.height + 2 * TOOLTIP_GAP,
   });
-  return covers(reach(foot), anchor) && !covers(reach(head), anchor) ? head : foot;
+  return covers(reach(bottom), anchor) && !covers(reach(top), anchor) ? top : bottom;
 }

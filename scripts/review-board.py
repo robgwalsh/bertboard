@@ -3,7 +3,7 @@
 Run by scripts/review-board.sh, which traces the board, snapshots the
 drawing and fetches the photograph and the libraries first:
 
-    python review-board.py CONFIG PHOTO SNAPSHOT.json STYLES.css OUT_DIR
+    python review-board.py CONFIG PHOTO SNAPSHOT.json STYLES.css OUT_DIR SCORES.json [--accept]
 
 The photograph is scaled into the drawing's frame by the drawing's own
 scale (from the snapshot written by web/src/views/board-snapshot.test.ts),
@@ -19,15 +19,11 @@ so the two can be laid over each other. Writes in OUT_DIR:
     report.md      the scores, and the tiles from worst to best
     history.jsonl  one line of scores for each review, to see a change help
 
-Copper is scored where both show bare board: under a chip's outline it is
-hidden in the drawing and the photograph alike, and under the white
-printing the photograph hides it. Recall is how much of the
-photograph's copper the drawing has; precision, how much of the drawing's
-copper the photograph has; each with a tolerance of TOLERANCE units, half
-a unit, as copper is narrow and a looser one credits a thin line with the
-broad copper round it. IoU is their overlap with no tolerance at all. The
-photograph's copper is every copper-coloured pixel (copper_raw), before any
-of the tracer's own steps, so what those lose counts against them.
+SCORES.json (scripts/boards/scores.json) keeps each board's accepted F1
+scores (boardtrace.scores): a review that scores lower fails, after writing
+everything. With --accept the scores of this review become the accepted
+ones: for a new board, for a better score, or for a fall that was looked at
+and is right (a measure made stricter, say).
 """
 
 import json
@@ -43,8 +39,8 @@ from typing import Any
 import cv2
 import numpy as np
 
-# Pixels per drawing unit.
-SCALE = 2
+# Pixels per drawing unit: about the photograph's own, so a close look shows what a zoomed-in reader sees.
+SCALE = 4
 # How far, in the drawing's units, copper may sit from where the other has it.
 TOLERANCE = 0.5
 # The board is scored in this many tiles across and down.
@@ -58,14 +54,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from boardtrace import config as configs  # noqa: E402
 from boardtrace import masks  # noqa: E402
 from boardtrace.pads import solder  # noqa: E402
-from boardtrace.silk import off_solder  # noqa: E402
+from boardtrace.photo import photograph  # noqa: E402
+from boardtrace.scores import judge  # noqa: E402
+from boardtrace.silk import off_parts, off_solder  # noqa: E402
 
 
 def browser() -> str:
-    """A Chromium-based browser to render the drawing with: $BROWSER, or one installed in the usual place."""
+    """Chrome, to render the drawing with: $BROWSER, or the one installed in the usual place."""
     candidates = [
         os.environ.get("BROWSER", ""),
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -75,7 +72,7 @@ def browser() -> str:
     for candidate in candidates:
         if candidate and Path(candidate).exists():
             return candidate
-    sys.exit("review-board: no Chromium-based browser found; set BROWSER to one")
+    sys.exit("review-board: Chrome was not found; set BROWSER to it")
 
 
 def render(svg: str, view: tuple[float, float, float, float], css: str, extra_css: str, width: int, height: int,
@@ -93,7 +90,9 @@ html,body{{margin:0;padding:0;background:#000;overflow:hidden}}{extra_css}</styl
     shot = work / "drawing.png"
     shot.unlink(missing_ok=True)
     subprocess.run(
-        [browser(), "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={work / 'profile'}",
+        # Started by an administrator, Chrome would otherwise start itself again without those rights and
+        # exit, leaving a browser that this neither waits for nor stops.
+        [browser(), "--headless=new", "--do-not-de-elevate", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={work / 'profile'}",
          "--force-device-scale-factor=1", f"--window-size={width},{height}", f"--screenshot={shot}", page.as_uri()],
         capture_output=True, timeout=120, check=False,
     )
@@ -136,9 +135,24 @@ def scores(photo: np.ndarray, drawn: np.ndarray, where: np.ndarray, tolerance: n
             "iou": round(float(iou), 3)}
 
 
+def squareness(mask: np.ndarray, where: np.ndarray) -> float:
+    """The share of a mask's edge, in `where`, that runs within 6 degrees of
+    level, upright or 45 degrees, as a board's copper is laid out: 0.27 for
+    edges that run every way, towards 1 for a drawing office's. Ragged
+    copper scores low however well it covers the photograph's."""
+    soft = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), 2)
+    across, down = cv2.Sobel(soft, cv2.CV_32F, 1, 0), cv2.Sobel(soft, cv2.CV_32F, 0, 1)
+    edge = (np.hypot(across, down) > 1) & where
+    off = np.degrees(np.arctan2(down[edge], across[edge])) % 45
+    return round(float((np.minimum(off, 45 - off) <= 6).mean()), 3) if edge.any() else 0.0
+
+
 def main() -> None:
-    config = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    image = cv2.imread(sys.argv[2])
+    try:
+        config = configs.load(Path(sys.argv[1]))
+    except configs.ConfigError as error:
+        sys.exit(f"review-board: {sys.argv[1]}: {error}")
+    image = photograph(config, sys.argv[2])
     if image is None:
         sys.exit(f"review-board: cannot read {sys.argv[2]}")
     snapshot = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
@@ -170,8 +184,9 @@ def main() -> None:
     # Measured against every copper-coloured pixel, not the tracer's cleaned
     # mask, so that what the tracer's own steps lose counts against it.
     copper = masks.copper_raw(lab, board, t)
-    # Under the white printing the copper is hidden: neither scored for nor against.
-    hidden = masks.printing(lab, board, [], t)
+    # Under a part, solder or the printing the copper is hidden: the drawing
+    # carries it on there, and it is neither scored for nor against.
+    hidden = masks.hidden(lab, board, t)
     photo = cv2.remap(image, mx, my, cv2.INTER_LINEAR, borderValue=(0, 0, 0))
     scaled = lambda mask: cv2.remap(mask.astype(np.uint8), mx, my, cv2.INTER_NEAREST, borderValue=0).astype(bool)
     photo_copper = scaled(copper) & regions["main"]
@@ -191,8 +206,11 @@ svg *{visibility:hidden}
 .mobo__ink,.mobo__label,.mobo__label *{visibility:visible;stroke:#fff!important}
 .mobo__pcb{visibility:visible;fill:#000!important;stroke:none!important}"""
     drawn_ink = render(snapshot["art"], view, css, print_only, width, height, out / "render")[..., 1] > 127
-    # The photograph's ink, less the solder's shine, which is as white.
+    # The photograph's ink, less the solder's shine, which is as white, and the scraps parts leave showing of what is not a label.
     printed_ink = off_solder(masks.ink(lab, board, main_region, t), solder(lab, board, t), t["silk_pad"], t["solder_open"], t["solder_hole"])
+    labels = masks.labelled(lab.shape, main_region)
+    printed_ink = (printed_ink.astype(bool) & labels) | off_parts(
+        printed_ink.astype(bool) & ~labels, masks.bodies(lab, board, t), t["silk_pad"], t["silk_cut"])
     photo_ink = scaled(printed_ink) & regions["main"]
 
     # Copper is scored on bare board: inside the main region, off the chips.
@@ -201,6 +219,12 @@ svg *{visibility:hidden}
         scored &= ~inside(gx, gy, chip)
     tolerance = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(TOLERANCE * SCALE) + 1,) * 2)
     overall = scores(photo_copper, drawn_copper, scored, tolerance)
+    # How square the drawn copper's edges are, hidden or not, off the chips; and the photograph's where it shows.
+    drawn_board = scored | (regions["main"] & photo_board & photo_hidden)
+    for chip in snapshot["chips"]:
+        drawn_board &= ~inside(gx, gy, chip)
+    square = squareness(drawn_copper, drawn_board)
+    photo_square = squareness(photo_copper, scored)
     # The printing is scored wherever there is board, as nothing is drawn over it here.
     printed = scores(photo_ink, drawn_ink, regions["main"] & photo_board, tolerance)
 
@@ -239,19 +263,31 @@ svg *{visibility:hidden}
         strip = np.hstack([photo[crop], drawing[crop], compare[crop]])
         cv2.imwrite(str(out / "tiles" / f"{rank}-{tile['tile']}.png"), strip)
 
+    # A side with no printing has no score for it.
+    has_printing = bool(photo_ink.any() or drawn_ink.any())
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    record = {"at": stamp, "board": config["name"], "copper": overall, "printing": printed, "tiles": {tile["tile"]: tile["f1"] for tile in tiles}}
+    record = {"at": stamp, "board": config["name"], "copper": overall, "square": square, "tiles": {tile["tile"]: tile["f1"] for tile in tiles}}
+    if has_printing:
+        record["printing"] = printed
     with (out / "history.jsonl").open("a", encoding="utf-8") as history:
         history.write(json.dumps(record) + "\n")
+    printing_line = (
+        f"Printing: recall {printed['recall']}, precision {printed['precision']}, F1 {printed['f1']}, IoU {printed['iou']}"
+        f" (no tolerance), against the photograph's ink outside what the config leaves unprinted, less solder's shine."
+        if has_printing else "Printing: none, in the photograph or the drawing."
+    )
     lines = [
         f"# Review of {config['name']}, {stamp}",
         "",
         f"Copper on bare board: recall {overall['recall']}, precision {overall['precision']}, F1 {overall['f1']},"
         f" IoU {overall['iou']} (no tolerance)",
-        f"(tolerance {TOLERANCE} units). In copper.png, red is copper only the photograph has, cyan only the drawing.",
+        f"(tolerance {TOLERANCE} units), where the board shows: under parts, solder and printing it is not scored.",
+        "In copper.png, red is copper only the photograph has, cyan only the drawing.",
         "",
-        f"Printing: recall {printed['recall']}, precision {printed['precision']}, F1 {printed['f1']}, IoU {printed['iou']}"
-        f" (no tolerance), against the photograph's ink outside what the config leaves unprinted, less solder's shine.",
+        f"Copper's edges that run level, upright or at 45 degrees: {square} of the drawing's ({photo_square} of the"
+        f" photograph's own, where it shows). Ragged copper scores low here however well it covers.",
+        "",
+        printing_line,
         "",
         "| Tile | Box (x, y, w, h) | Recall | Precision | F1 |",
         "|---|---|---|---|---|",
@@ -260,9 +296,13 @@ svg *{visibility:hidden}
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"review-board: {config['name']} copper recall {overall['recall']}, precision {overall['precision']},"
           f" F1 {overall['f1']}, IoU {overall['iou']}")
-    print(f"review-board: {config['name']} printing recall {printed['recall']}, precision {printed['precision']},"
-          f" F1 {printed['f1']}, IoU {printed['iou']}")
+    if has_printing:
+        print(f"review-board: {config['name']} printing recall {printed['recall']}, precision {printed['precision']},"
+              f" F1 {printed['f1']}, IoU {printed['iou']}")
+    print(f"review-board: {config['name']} copper edges square {square} (the photograph's {photo_square})")
     print("review-board: worst tiles " + ", ".join(f"{t['tile']} {t['f1']}" for t in tiles[:WORST_TILES]))
+    found = {"copper": overall["f1"], "square": square} | ({"printing": printed["f1"]} if has_printing else {})
+    sys.exit(judge(Path(sys.argv[6]), config["name"], found, "--accept" in sys.argv[7:]))
 
 
 if __name__ == "__main__":

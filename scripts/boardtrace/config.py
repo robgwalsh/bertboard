@@ -19,16 +19,41 @@ DEFAULTS: dict[str, Any] = {
     "copper_b": 140,
     "copper_l": 70,
     "copper_a": 118,
+    # What lies over the board hides it: parts, their legs, solder and ink
+    # are not green (Lab a above board_a, which bare board in deep shade
+    # still is not), nor is anything within hidden_margin pixels of them
+    # seen clearly, nor bare board within hidden_halo pixels, in their
+    # shadow. Copper is carried under them from the copper seen
+    # round them, at most hidden_reach pixels in; further in it is not
+    # guessed at.
+    "board_a": 123,
+    "hidden_margin": 2,
+    "hidden_halo": 6,
+    "hidden_reach": 60,
+    # A patch of carried copper is kept if at least this share of the board
+    # seen right beside it is copper.
+    "hidden_bordered": 0.5,
     # Copper wider than this (pixels), wider than any track, is drawn as an
     # area with its own outline; one smaller than min_pour (square pixels)
-    # is a speck.
+    # is a speck. A tooth or a nick in its edge narrower than pour_smooth
+    # is smoothed away.
     "pour_width": 13,
+    "pour_smooth": 7,
     "min_pour": 300,
     # A centreline shorter than this (pixels) is a speck, not a track.
     "min_trace": 12,
     # How far a simplified track or pour outline may stray (pixels).
     "simplify": 3.0,
     "pour_simplify": 2.5,
+    # A pour's outline is a drawing office's: legs within pour_snap degrees
+    # of 0, 45 or 90 are made so, runs of them within pour_merge pixels of
+    # one line become that line, legs meet at corners at most pour_corner
+    # pixels from where they were, and a bump or notch at most pour_bump
+    # pixels deep in a straight edge is left out.
+    "pour_snap": 15,
+    "pour_merge": 4,
+    "pour_corner": 8,
+    "pour_bump": 5,
     # Solder: Lab a and b ranges, and the least L, of its neutral grey; a pad
     # is a blob of it with an area in pad_area and at least this round.
     "solder_a": [121, 136],
@@ -36,6 +61,12 @@ DEFAULTS: dict[str, Any] = {
     "solder_l": 70,
     "pad_area": [110, 1800],
     "pad_roundness": 0.7,
+    # A part's legs are soldered at the two blobs of solder it lies
+    # between, each from leg_near to leg_reach pixels from its middle, the
+    # line through them within leg_across pixels of it.
+    "leg_near": 20,
+    "leg_reach": 125,
+    "leg_across": 40,
     # The biggest hole in solder that is filled before the printing is kept
     # clear of it, in pixels: where a pad's ring of solder (gold, on a
     # cartridge) would otherwise read as a letter. None by default.
@@ -54,9 +85,14 @@ DEFAULTS: dict[str, Any] = {
     "contact_fill": 0.85,
     # A board's edge, where a region asks for it (outline): how far in Lab
     # from the background (the box's corners) a pixel must be to be board,
-    # and how far the traced edge may stray from the photograph's.
+    # and how far the traced edge may stray from the photograph's. Its legs
+    # are squared as a pour's are, by its own snap, merge, corner and bump.
     "edge_distance": 12,
     "edge_simplify": 4,
+    "edge_snap": 12,
+    "edge_merge": 5,
+    "edge_corner": 8,
+    "edge_bump": 25,
     # Bare metal, where a region asks for it (plating): tinned copper, a
     # neutral grey (Lab a at least metal_a, b at most metal_b, L in metal_l;
     # a board's mask, even at its edge, is greener), none of it within
@@ -126,6 +162,10 @@ DEFAULTS: dict[str, Any] = {
     # from where they were.
     "silk_pad": 4,
     "silk_scrap": 10,
+    # A piece of printing within silk_pad pixels of a part's body and under
+    # silk_cut pixels long is what the part leaves showing of a symbol
+    # printed under it, left out.
+    "silk_cut": 45,
     "silk_round": 0.9,
     "silk_radius": [4, 120],
     "silk_arc": 60,
@@ -136,6 +176,19 @@ DEFAULTS: dict[str, Any] = {
     # (dots, hyphens) join the words they sit in.
     "text_height": [12, 90],
 }
+
+# The thresholds that are lengths in pixels, and those that are areas in
+# square pixels. The defaults suit the NES-CPU-07's photograph; a config's
+# `scale` says how many times bigger its photograph shows the same things
+# (boardtrace.start measures it from the solder pads), and these follow it,
+# lengths by the scale and areas by its square.
+LENGTHS = (
+    "pour_width", "leg_near", "leg_reach", "leg_across", "pour_smooth", "pour_merge", "pour_corner", "pour_bump", "hidden_margin", "hidden_halo", "hidden_reach", "min_trace", "simplify", "pour_simplify", "solder_open", "edge_simplify", "edge_merge", "edge_corner", "edge_bump", "metal_edge",
+    "metal_close", "metal_simplify", "metal_ring", "metal_merge", "metal_corner", "metal_bump", "max_bridge",
+    "silk_stroke", "silk_simplify", "silk_spur", "unprinted_margin", "edge_margin", "silk_contrast_reach",
+    "label_margin", "silk_pad", "silk_scrap", "silk_cut", "silk_radius", "silk_corner", "text_height",
+)
+AREAS = ("min_pour", "pad_area", "solder_hole", "contact_area", "min_metal", "min_silk")
 
 # Each region field the tracer reads, and what it must be.
 _REGION_FIELDS: dict[str, str] = {
@@ -150,6 +203,7 @@ _REGION_FIELDS: dict[str, str] = {
     "marks": "named points",
     "unprinted": "places or boxes",
     "erased": "places or boxes",
+    "patches": "places or boxes",
     "holes": "points",
     "screws": "circles",
     "parts": "list",
@@ -195,6 +249,31 @@ def check(config: dict[str, Any]) -> None:
     for field in ("url", "sha256", "page", "author", "licence"):
         if not isinstance(config["photo"].get(field), str):
             raise ConfigError(f"photo.{field} must be text")
+    photo = config["photo"]
+    turn = photo.get("turn", 0)
+    if isinstance(turn, bool) or not isinstance(turn, (int, float)) or abs(turn) > 45:
+        raise ConfigError("photo.turn must be degrees, at most 45 either way")
+    if "square" in photo:
+        if "turn" in photo:
+            raise ConfigError("photo has both turn and square; square turns it too")
+        if not (isinstance(photo["square"], list) and len(photo["square"]) == 4 and all(_numbers(p, 2) for p in photo["square"])):
+            raise ConfigError("photo.square must be four points, clockwise from the top left")
+        (ax, ay), (bx, by), (cx, cy), (dx, dy) = photo["square"]
+        turns = [(bx - ax) * (cy - by) - (by - ay) * (cx - bx), (cx - bx) * (dy - cy) - (cy - by) * (dx - cx),
+                 (dx - cx) * (ay - dy) - (dy - cy) * (ax - dx), (ax - dx) * (by - ay) - (ay - dy) * (bx - ax)]
+        if min(turns) <= 0 or bx <= ax or cy <= by:
+            raise ConfigError("photo.square must be four points, clockwise from the top left")
+    aspect = photo.get("aspect", 1)
+    if "aspect" in photo and "square" not in photo:
+        raise ConfigError("photo.aspect is the shape of photo.square, which is missing")
+    if isinstance(aspect, bool) or not isinstance(aspect, (int, float)) or aspect <= 0:
+        raise ConfigError("photo.aspect must be a number above 0")
+    unknown = set(photo) - {"url", "sha256", "page", "author", "licence", "turn", "square", "aspect"}
+    if unknown:
+        raise ConfigError(f"photo has fields the tracer does not know: {', '.join(sorted(unknown))}")
+    scale = config.get("scale", 1)
+    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or scale <= 0:
+        raise ConfigError("scale must be a number above 0")
     if not isinstance(config["regions"], dict) or not config["regions"]:
         raise ConfigError("regions must name at least one region")
     for name, region in config["regions"].items():
@@ -252,6 +331,29 @@ def load(path: Path) -> dict[str, Any]:
     return config
 
 
+def _scaled(value: Any, factor: float) -> Any:
+    """A threshold times `factor`: a whole number stays whole and at least 1
+    (0 stays 0, as it switches a step off), a range is scaled end by end."""
+    if isinstance(value, list):
+        return [_scaled(entry, factor) for entry in value]
+    if isinstance(value, int):
+        return max(1, round(value * factor)) if value else 0
+    return round(value * factor, 2)
+
+
+def scaled(scale: float) -> dict[str, Any]:
+    """The default thresholds for a photograph that shows everything `scale`
+    times as big as the one they were tuned on."""
+    sized = dict(DEFAULTS)
+    if scale != 1:
+        for key in LENGTHS:
+            sized[key] = _scaled(DEFAULTS[key], scale)
+        for key in AREAS:
+            sized[key] = _scaled(DEFAULTS[key], scale * scale)
+    return sized
+
+
 def thresholds(config: dict[str, Any], region: dict[str, Any]) -> dict[str, Any]:
-    """The thresholds for `region`: the defaults, then the board's, then the region's own."""
-    return DEFAULTS | config.get("thresholds", {}) | region.get("thresholds", {})
+    """The thresholds for `region`: the defaults at the config's `scale`,
+    then the board's, then the region's own."""
+    return scaled(config.get("scale", 1)) | config.get("thresholds", {}) | region.get("thresholds", {})

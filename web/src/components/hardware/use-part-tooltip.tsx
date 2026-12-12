@@ -7,36 +7,61 @@ import { Tooltip } from "../Tooltip";
 export function PartDetails({ info }: { readonly info: PartInfo }) {
   return (
     <>
-      <div className="tooltip__about">
-        <p className="tooltip__name">{info.name}</p>
-        <p className="tooltip__part">{info.part}</p>
-        {info.paragraphs.map((paragraph) => (
-          <p key={paragraph} className="tooltip__text">
-            {paragraph}
-          </p>
-        ))}
-      </div>
-      {info.facts.length > 0 && (
-        <dl className="tooltip__facts">
-          {info.facts.map((fact) => (
-            <div key={fact.label}>
-              <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
-            </div>
+      <p className="tooltip__tab">{info.part}</p>
+      <div className="tooltip__drawer">
+        <div className="tooltip__about">
+          <p className="tooltip__name">{info.name}</p>
+          {info.paragraphs.map((paragraph) => (
+            <p key={paragraph} className="tooltip__text">
+              {paragraph}
+            </p>
           ))}
-        </dl>
-      )}
+        </div>
+        {info.facts.length > 0 && (
+          <dl className="tooltip__facts">
+            {info.facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
     </>
   );
 }
 
-/** The part the pointer or focus is on, its element, where that was on the page, and the frame its tooltip docks in, if it docks. */
+/** The part the pointer or focus is on, its element, where that was on the page, the frame its drawer is centred across, and its colour. */
 interface Hovered {
   readonly key: string;
   readonly info: PartInfo;
   readonly element: Element;
   readonly anchor: Box;
-  readonly dock: Box | undefined;
+  readonly frame: Box;
+  readonly tone: string | undefined;
+}
+
+/**
+ * The box of the panel `element` is drawn in, the nearest element marked
+ * `data-tooltip-frame`, or of the whole window outside one.
+ */
+function frameOf(element: Element): Box {
+  const panel = element.closest("[data-tooltip-frame]");
+  return (
+    panel?.getBoundingClientRect() ?? {
+      left: 0,
+      top: 0,
+      width: document.documentElement.clientWidth,
+      height: window.innerHeight,
+    }
+  );
+}
+
+/** A part's colour: its `--tone`, which the `tone--*` classes set, if it has one. */
+function toneOf(element: Element): string | undefined {
+  const tone = getComputedStyle(element).getPropertyValue("--tone").trim();
+  return tone === "" ? undefined : tone;
 }
 
 /** What makes an SVG group a part: explained on hover and focus. */
@@ -55,13 +80,14 @@ export interface PartTooltip {
 
 /**
  * One tooltip shared by every part of a drawing, shown only while a part is
- * pointed at or focused. It goes beside the part, or, where `dockIn` gives
- * an element, across that element's foot (its head for a part down there),
- * over it, so it never covers the part it explains or those round it. It stays where it was
- * put, so a scroll that moves the part closes it (other panes scroll as the
- * console runs), and so does Escape.
+ * pointed at or focused: a drawer out of the window's bottom edge (its top
+ * for a part down there), centred across the panel marked
+ * `data-tooltip-frame` that the part is in, so it never covers the part it explains or those
+ * round it, edged in the part's colour. It stays where it was put, so a
+ * scroll that moves the part closes it (other panes scroll as the console
+ * runs), and so does Escape.
  */
-export function usePartTooltip(dockIn?: () => Element | null): PartTooltip {
+export function usePartTooltip(): PartTooltip {
   const [hovered, setHovered] = useState<Hovered>();
   const id = useId();
 
@@ -94,7 +120,8 @@ export function usePartTooltip(dockIn?: () => Element | null): PartTooltip {
       info,
       element: target,
       anchor: target.getBoundingClientRect(),
-      dock: dockIn?.()?.getBoundingClientRect(),
+      frame: frameOf(target),
+      tone: toneOf(target),
     });
   };
   const hide = () => {
@@ -120,7 +147,7 @@ export function usePartTooltip(dockIn?: () => Element | null): PartTooltip {
       return open;
     },
     tooltip: hovered !== undefined && (
-      <Tooltip id={id} anchor={hovered.anchor} dock={hovered.dock}>
+      <Tooltip id={id} anchor={hovered.anchor} frame={hovered.frame} tone={hovered.tone}>
         <PartDetails info={hovered.info} />
       </Tooltip>
     ),

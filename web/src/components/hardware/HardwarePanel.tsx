@@ -116,11 +116,7 @@ export function HardwarePanel({
   const [controllers, toggleControllers] = useSwitch(LAYOUT_KEYS.controllers, false);
   const pageRef = useRef<HTMLElement>(null);
   const open = path.at(-1);
-  // On the board, a part's tooltip docks across the drawing's foot (or head),
-  // clear of the parts around it; inside a part, it goes beside what it explains.
-  const { hovered, partProps, dismiss, tooltip } = usePartTooltip(() =>
-    open === undefined ? zoomRef.current : null,
-  );
+  const { hovered, partProps, dismiss, tooltip } = usePartTooltip();
   const index = selected ?? snapshot.events.count - 1;
 
   const reading = useMemo(
@@ -211,7 +207,7 @@ export function HardwarePanel({
         } as CSSProperties);
 
   return (
-    <section className="panel xray" aria-label="Hardware" onKeyDown={onKeyDown}>
+    <section className="panel xray" aria-label="Hardware" onKeyDown={onKeyDown} data-tooltip-frame>
       {pages !== undefined && page !== undefined && (
         <section ref={pageRef} className="xray__page" aria-label="Board Library" tabIndex={-1}>
           <CloseButton label="Close the Board Library" onClose={pages.close} />

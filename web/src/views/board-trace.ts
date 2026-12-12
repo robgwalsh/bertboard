@@ -30,6 +30,7 @@ export type TracedKind =
   | "axial"
   | "ferrite"
   | "inductor"
+  | "resonator"
   | "smd";
 
 /** The colours of the tiny parts mounted on a board's solder side. */
@@ -49,6 +50,8 @@ export interface TracedPart {
   /** A resistor network's length, in the photograph's pixels. */
   readonly length?: number;
   readonly blue?: boolean;
+  /** Where its two legs are soldered to the board, where the photograph shows both joints. */
+  readonly legs?: readonly Point[];
   /** A tiny solder-side part's colour. */
   readonly colour?: SmdColour;
 }
@@ -97,11 +100,15 @@ export interface TracedBoard {
   readonly contacts: readonly (readonly Point[])[];
   /** Bare metal, tinned copper where a shield is soldered on: each area's outline, then its holes. */
   readonly plating: readonly (readonly (readonly Point[])[])[];
+  /** Printing that is a filled shape, not a line: each one's outline, then its holes. */
+  readonly patches: readonly (readonly (readonly Point[])[])[];
   /** Broad copper: each pour's outline, then its holes. */
   readonly pours: readonly (readonly (readonly Point[])[])[];
   /** Narrow copper: each track's centreline. */
   readonly traces: readonly (readonly Point[])[];
-  /** How wide the tracks are, in the photograph's pixels. */
+  /** How wide each track is, in the photograph's pixels, in the order of `traces`. */
+  readonly traceWidths: readonly number[];
+  /** How wide the tracks usually are (their median), in the photograph's pixels. */
   readonly trackWidth: number;
   /** Solder pads: vias, and the pads beside parts. */
   readonly pads: readonly Point[];

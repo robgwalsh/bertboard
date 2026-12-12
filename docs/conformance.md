@@ -2,13 +2,10 @@
 
 <!-- Written by `nes conformance run --write` from crates/nes-conformance/scoreboard.json. Do not edit it by hand. -->
 
-Every test ROM that judges an NES emulator by itself, run on this emulator's core. A test passes or fails on what the ROM reports, with no one looking at the picture or listening to the sound.
 
 **540 of 540 tests pass (100.0%)** across 29 suites, as of 2026-12-11.
 
 2 more tests run but are not counted: each [conflicts with another](#conflicting-tests), so no emulator can pass both.
-
-## By part of the console
 
 | | Part | Passed | Share |
 |---|---|--:|--:|
@@ -17,43 +14,6 @@ Every test ROM that judges an NES emulator by itself, run on this emulator's cor
 | ✅ | APU | 34 / 34 | 100.0% |
 | ✅ | DMA | 18 / 18 | 100.0% |
 | ✅ | Cartridge | 45 / 45 | 100.0% |
-
-## What fails
-
-Nothing: every test counted passes.
-
-## Conflicting tests
-
-Consoles differ: chips changed between revisions, and some behaviour depends on the chip or even its temperature. Tests written on different consoles can therefore contradict each other, so that passing one means failing another. These tests still run and their results are kept, but they are not counted in the score. Each is listed with the test it contradicts and why both cannot pass.
-
-### instr_test v5: `03-immediate`
-
-Conflicts with **SingleStepTests nes6502 › $AB *LAX #imm**.
-
-`ATX #n` (opcode `$AB`, also called `LAX #imm` or `LXA`) ORs A with a "magic" constant before ANDing it with the operand, and that constant differs from one CPU to another, even with its temperature. SingleStepTests recorded `$EE` from a real console, in 10,000 cases, and the core uses it; this test was written on a CPU whose constant was different. No one constant passes both.
-
-Here it fails:
-
-```text
-failed #1
-AB ATX #n
-03-immediate
-Failed
-```
-
-### sprite_overflow_tests: `5.Emulator`
-
-Conflicts with **AccuracyCoin › Sprite Evaluation › OAM Corruption**.
-
-Switching rendering off in the middle of a line and on again corrupts a row of sprite memory on the PPUs that AccuracyCoin and NESdev's errata describe, and AccuracyCoin checks it. Check #3 of this test switches rendering off at line 126, dot 17, which on those PPUs overwrites sprites 16 and 17, two of the sprites it then waits on to overflow. NESdev says the corruption depends on the PPU's revision and on how the CPU and PPU line up at power-on, so the console this test was written on in 2005 evidently did not show it.
-
-Here it fails:
-
-```text
-failed #3
-SPRITE OVERFLOW EMULATION
-FAILED: #3
-```
 
 ## Suites
 
@@ -876,15 +836,38 @@ FAILED: #3
 
 </details>
 
-## History
+## Conflicting tests
 
-The score on each day it changed. The total moves when tests are added, or set aside as conflicting.
+Consoles differ: chips changed between revisions, and some behaviour depends on the chip or even its temperature. Tests written on different consoles can therefore contradict each other, so that passing one means failing another. These tests still run and their results are kept, but they are not counted in the score. Each is listed with the test it contradicts and why both cannot pass.
 
-| Date | Passed | Share |
-|---|--:|--:|
-| 2026-12-09 | 493 / 542 | 90.9% |
-| 2026-12-10 | 540 / 542 | 99.6% |
-| 2026-12-11 | 540 / 540 | 100.0% |
+### instr_test v5: `03-immediate`
+
+Conflicts with **SingleStepTests nes6502 › $AB *LAX #imm**.
+
+`ATX #n` (opcode `$AB`, also called `LAX #imm` or `LXA`) ORs A with a "magic" constant before ANDing it with the operand, and that constant differs from one CPU to another, even with its temperature. SingleStepTests recorded `$EE` from a real console, in 10,000 cases, and the core uses it; this test was written on a CPU whose constant was different. No one constant passes both.
+
+Here it fails:
+
+```text
+failed #1
+AB ATX #n
+03-immediate
+Failed
+```
+
+### sprite_overflow_tests: `5.Emulator`
+
+Conflicts with **AccuracyCoin › Sprite Evaluation › OAM Corruption**.
+
+Switching rendering off in the middle of a line and on again corrupts a row of sprite memory on the PPUs that AccuracyCoin and NESdev's errata describe, and AccuracyCoin checks it. Check #3 of this test switches rendering off at line 126, dot 17, which on those PPUs overwrites sprites 16 and 17, two of the sprites it then waits on to overflow. NESdev says the corruption depends on the PPU's revision and on how the CPU and PPU line up at power-on, so the console this test was written on in 2005 evidently did not show it.
+
+Here it fails:
+
+```text
+failed #3
+SPRITE OVERFLOW EMULATION
+FAILED: #3
+```
 
 ## Left out
 

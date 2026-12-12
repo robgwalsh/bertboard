@@ -15,7 +15,13 @@ import type { BoardFrame } from "./board-diagram";
 import type { Box, Tone } from "./dies/die";
 import { MAX_NOTES, MAX_LINES } from "./pads-view";
 import { pathOf, tenths, type Point, type SmdColour, type TracedBlob } from "./board-trace";
-import { drawTraced, passiveBox, type DrawnLabel, type Passive } from "./traced-board";
+import {
+  drawTraced,
+  passiveBox,
+  type DrawnLabel,
+  type DrawnTrack,
+  type Passive,
+} from "./traced-board";
 import { MAIN_TRACED, RF_TRACED } from "./traced/nes-cpu-07";
 import { WIRES, type BoardChip, type Wire } from "./xray-model";
 
@@ -797,7 +803,6 @@ const NUDGES: Readonly<Record<string, Point>> = {
   R9: [-12, 0],
   R7: [0, 1],
   R14: [0, 14],
-  Q1: [0, 3],
   C38: [10, 0],
   "ceramic@3121,416": [-16, 0],
   "ceramic@3623,773": [0, 3],
@@ -834,6 +839,15 @@ export const PASSIVES: readonly Passive[] = TRACED_PASSIVES.map(({ key, passive 
  */
 export function fixedBoxes(): Box[] {
   return [
+    ...solidBoxes(),
+    ...WIRES.flatMap((wire) => segments(WIRE_SHAPES[wire].d).map((run) => segmentBox(run, 3))),
+    ...WIRES.map(wireLabelBox),
+  ];
+}
+
+/** The parts drawn as boxes, which cover the board under them. */
+function solidBoxes(): Box[] {
+  return [
     ...MAINBOARD_CHIPS.map((chip) => footprintOf(CHIP_SHAPES[chip])),
     ...LOGIC_CHIPS.map(footprintOf),
     CRYSTAL,
@@ -848,14 +862,16 @@ export function fixedBoxes(): Box[] {
     BOARD_NUMBER,
     ...PLUGS,
     ...DIODE_ARRAYS,
-    ...WIRES.flatMap((wire) => segments(WIRE_SHAPES[wire].d).map((run) => segmentBox(run, 3))),
-    ...WIRES.map(wireLabelBox),
   ];
 }
 
-/** Everything a pad may not sit on: everything fixed, and the small parts. */
-function occupied(): Box[] {
-  return [...fixedBoxes(), ...PASSIVES.map(passiveBox)];
+/**
+ * Everything that covers a pad: the parts drawn as boxes and the small
+ * parts. A wire and its count do not: they lie over pads as they do over
+ * the copper, and the board shows round them.
+ */
+function covering(): Box[] {
+  return [...solidBoxes(), ...PASSIVES.map(passiveBox)];
 }
 
 /** The board inside its edge, where copper may run. */
@@ -863,16 +879,13 @@ const INSIDE: Box = { x: PCB.x + 2, y: PCB.y + 2, width: PCB.width - 4, height: 
 const isInside = ([x, y]: Point) =>
   x >= INSIDE.x && x <= INSIDE.x + INSIDE.width && y >= INSIDE.y && y <= INSIDE.y + INSIDE.height;
 
-/** How wide the top copper's tracks are drawn: as wide as the photograph's, scaled. */
-export const TRACK_WIDTH = TRACED.trackWidth;
-
-/** The top copper's tracks, routed at 0°, 45° and 90° as the board's are. */
-export const COPPER: readonly string[] = TRACED.copper;
+/** The top copper's tracks, routed at 0°, 45° and 90° as the board's are, each as wide as the photograph's. */
+export const COPPER: readonly DrawnTrack[] = TRACED.copper;
 
 /** The top copper's broad pours, each its outline and then its holes, filled even-odd. */
 export const POURS: readonly string[] = TRACED.pours;
 
-/** A solder pad's radius, and the clearance it keeps from anything else on the board. */
+/** A solder pad's radius, and the clearance it keeps from the parts drawn over the board. */
 export const SOLDER_PAD_RADIUS = 2.6;
 const PAD_CLEARANCE = 1;
 
@@ -882,21 +895,17 @@ function padBox([x, y]: Point): Box {
 }
 
 /**
- * The solder pads the photograph shows, vias and the pads beside parts, on
- * clear board: one a part or its printing or a wire would cover is left
- * out, as are those under the chips, which are their pins.
+ * The solder pads the photograph shows, vias and the pads beside parts:
+ * one a part would cover is left out, as are those under
+ * the chips, which are their pins. Pads in a row stand as near each other
+ * as the photograph has them.
  */
 export const SOLDER_PADS: readonly Point[] = (() => {
-  const taken = occupied();
-  const kept: Point[] = [];
-  for (const pad of TRACED.pads) {
+  const covered = covering();
+  return TRACED.pads.filter((pad) => {
     const box = padBox(pad);
-    if (isInside(pad) && !taken.some((other) => overlaps(other, box))) {
-      kept.push(pad);
-      taken.push(box);
-    }
-  }
-  return kept;
+    return isInside(pad) && !covered.some((other) => overlaps(other, box));
+  });
 })();
 
 /** A small part on the RF board's solder side: its centre, direction and colour. */
