@@ -56,13 +56,6 @@ export interface TracedPart {
   readonly colour?: SmdColour;
 }
 
-/** A broad fill of solder: its centre and size, in the photograph's pixels. */
-export interface TracedBlob {
-  readonly at: Point;
-  readonly width: number;
-  readonly height: number;
-}
-
 /**
  * A printed label, its text confirmed by review and its place fitted to the
  * photograph's printing: drawn in our stroke font (`stroke-font.ts`).
@@ -100,6 +93,8 @@ export interface TracedBoard {
   readonly contacts: readonly (readonly Point[])[];
   /** Bare metal, tinned copper where a shield is soldered on: each area's outline, then its holes. */
   readonly plating: readonly (readonly (readonly Point[])[])[];
+  /** The bare metal a board is mounted in, beside it (a can's walls, its brackets, its jacks' barrels): each piece's outline, then its holes. */
+  readonly frame: readonly (readonly (readonly Point[])[])[];
   /** Printing that is a filled shape, not a line: each one's outline, then its holes. */
   readonly patches: readonly (readonly (readonly Point[])[])[];
   /** Broad copper: each pour's outline, then its holes. */
@@ -114,14 +109,15 @@ export interface TracedBoard {
   readonly pads: readonly Point[];
   /** The traced pads' median radius. */
   readonly padRadius: number;
+  /** Whether the copper's edges are curves, as on a board laid out by hand, and not legs at 0°, 45° and 90°. */
+  readonly curved: boolean;
+  /** A solder side's joints and fills of solder, each one's outline; none where the solder is pads. */
+  readonly solder: readonly (readonly Point[])[];
   /** The white printing that is not a label, as its strokes' centrelines; none where the board is drawn over it or leaves it out. */
   readonly silk: readonly (readonly Point[])[];
   /** How wide the printing's strokes are. */
   readonly silkWidth: number;
   readonly labels: readonly TracedLabel[];
-  readonly blobs: readonly TracedBlob[];
-  /** Gaps between the copper areas of a board's solder side. */
-  readonly gaps: readonly (readonly Point[])[];
 }
 
 /** One of the eight directions a board's tracks run in, as a unit vector. */
@@ -230,6 +226,38 @@ export function lengthOf(points: readonly Point[]): number {
 
 /** Rounds a point to tenths, so the generated paths stay short. */
 export const tenths = ([x, y]: Point): Point => [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+
+/**
+ * `points` as a path with its corners rounded: each leg runs straight, and
+ * each corner is a curve from `radius` before it to `radius` after it, or
+ * from the middles of its legs where they are shorter, so a run of short
+ * legs is one smooth curve and a long edge stays straight. Closed into a
+ * ring, or open with its ends as given.
+ */
+export function curveOf(points: readonly Point[], radius: number, closed = false): string {
+  const count = points.length;
+  if (count < 3) {
+    return pathOf(points, closed);
+  }
+  const text = ([x, y]: Point) =>
+    `${String(Math.round(x * 10) / 10)} ${String(Math.round(y * 10) / 10)}`;
+  const at = (index: number): Point => points[(index + count) % count] ?? [0, 0];
+  /** The point on the leg from `from` towards `to`, `radius` along it or at its middle. */
+  const along = (from: Point, to: Point): Point => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const share = length === 0 ? 0 : Math.min(radius / length, 0.5);
+    return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+  };
+  const corners = closed
+    ? points.map((_, index) => index)
+    : points.slice(1, -1).map((_, index) => index + 1);
+  const start = closed ? along(at(0), at(-1)) : at(0);
+  const curves = corners.map(
+    (index) =>
+      `L${text(along(at(index), at(index - 1)))}Q${text(at(index))} ${text(along(at(index), at(index + 1)))}`,
+  );
+  return `M${text(start)}${curves.join("")}${closed ? "Z" : `L${text(at(count - 1))}`}`;
+}
 
 /** A polyline as a path: moves and lines. */
 export function pathOf(points: readonly Point[], closed = false): string {

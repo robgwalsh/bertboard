@@ -1,16 +1,23 @@
 /**
- * The Game Browser's store: the games made in this repository and the
- * user's library, and opening either. React reads it with
+ * The Play dialog's store: the games made in this repository and the user's
+ * library, with when its games were played and their saved states, and
+ * opening either. React reads it with
  * `useSyncExternalStore`, as with the session and the workbench.
  */
 import type { OpenedFile } from "../files";
 import { type BuiltinGame, type ByteLoader, gameFiles } from "../games/catalogue";
+import type { StateInfo, StateStore } from "../states";
 import type { LibraryStore } from "./browser-library";
-import { type LibraryEntry, entriesFromFiles, entryFiles } from "./library";
+import { type LibraryEntry, type Play, entriesFromFiles, entryFiles } from "./library";
+import type { GameRunner } from "./runner";
 
 export interface LibraryState {
   /** The library, by name. */
   readonly entries: readonly LibraryEntry[];
+  /** The last time each entry that has been played was, by its id. */
+  readonly plays: ReadonlyMap<string, Play>;
+  /** The saved states of each entry that has any, newest first, by its id, as {@link Library.refresh} last read them. */
+  readonly states: ReadonlyMap<string, readonly StateInfo[]>;
   /** Whether the library has been read from storage yet. */
   readonly loaded: boolean;
   /** Whether files are being added or a game fetched. */
@@ -19,10 +26,28 @@ export interface LibraryState {
   readonly message: string | undefined;
 }
 
-const INITIAL: LibraryState = { entries: [], loaded: false, busy: false, message: undefined };
+const INITIAL: LibraryState = {
+  entries: [],
+  plays: new Map(),
+  states: new Map(),
+  loaded: false,
+  busy: false,
+  message: undefined,
+};
 
-/** Opens files as if the user had dropped them: `Workbench.open` in the app. */
-export type Opener = (files: readonly OpenedFile[]) => Promise<void>;
+/** What a library works with. */
+export interface LibraryParts {
+  /** Where the library is kept. */
+  readonly store: LibraryStore;
+  /** Where the games' saved states are kept. */
+  readonly states: Pick<StateStore, "list">;
+  /** How a game is opened. */
+  readonly runner: GameRunner;
+  /** How a bundled game's files are fetched. */
+  readonly load: ByteLoader;
+  /** The clock that dates what is added and played. */
+  readonly now?: () => number;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -34,21 +59,17 @@ function byName(a: LibraryEntry, b: LibraryEntry): number {
 
 export class Library {
   readonly #store: LibraryStore;
-  readonly #open: Opener;
+  readonly #states: Pick<StateStore, "list">;
+  readonly #runner: GameRunner;
   readonly #load: ByteLoader;
   readonly #now: () => number;
   readonly #listeners = new Set<() => void>();
   #state = INITIAL;
 
-  /**
-   * @param store where the library is kept
-   * @param open how a game is opened
-   * @param load how a bundled game's files are fetched
-   * @param now the clock that dates what is added
-   */
-  constructor(store: LibraryStore, open: Opener, load: ByteLoader, now: () => number = Date.now) {
+  constructor({ store, states, runner, load, now = Date.now }: LibraryParts) {
     this.#store = store;
-    this.#open = open;
+    this.#states = states;
+    this.#runner = runner;
     this.#load = load;
     this.#now = now;
   }
@@ -66,12 +87,45 @@ export class Library {
   async load(): Promise<void> {
     try {
       const entries = await this.#store.list();
-      this.#update({ entries: entries.sort(byName), loaded: true });
+      const plays = await this.#store.plays();
+      this.#update({ entries: entries.sort(byName), plays, loaded: true });
     } catch (error) {
       this.#update({
         loaded: true,
         message: `The library could not be read: ${errorMessage(error)}`,
       });
+    }
+  }
+
+  /** Reads the saved states of every game in the library. */
+  async refresh(): Promise<void> {
+    try {
+      const listed = await Promise.all(
+        this.#state.entries.map(async ({ id }) => {
+          const rom = this.romOf(id);
+          return [id, rom === undefined ? [] : await this.#states.list(rom)] as const;
+        }),
+      );
+      this.#update({ states: new Map(listed.filter(([, states]) => states.length > 0)) });
+    } catch (error) {
+      this.#update({ message: `The saved states could not be read: ${errorMessage(error)}` });
+    }
+  }
+
+  /**
+   * The SHA-256 of the ROM the entry `id` runs: a ROM's own, or the one a
+   * project built when it was last played, undefined if it never was.
+   */
+  romOf(id: string): string | undefined {
+    const entry = this.#state.entries.find((candidate) => candidate.id === id);
+    return entry?.kind === "rom" ? id : this.#state.plays.get(id)?.rom;
+  }
+
+  /** Notes that the ROM `rom` (its SHA-256) was played just now, if it is the library's. */
+  async played(rom: string): Promise<void> {
+    const entry = this.#state.entries.find((candidate) => this.romOf(candidate.id) === rom);
+    if (entry !== undefined) {
+      await this.#record(entry.id, rom);
     }
   }
 
@@ -100,6 +154,8 @@ export class Library {
         entries: [...this.#state.entries, ...added].sort(byName),
         message: added.length === 0 ? "Those are already in the library." : undefined,
       });
+      // A game may have been played, and saved, before it was added.
+      await this.refresh();
     } catch (error) {
       this.#update({ busy: false, message: `Not added: ${errorMessage(error)}` });
     }
@@ -108,19 +164,34 @@ export class Library {
   async remove(id: string): Promise<void> {
     try {
       await this.#store.remove(id);
-      this.#update({ entries: this.#state.entries.filter((entry) => entry.id !== id) });
+      const plays = new Map(this.#state.plays);
+      plays.delete(id);
+      this.#update({ entries: this.#state.entries.filter((entry) => entry.id !== id), plays });
     } catch (error) {
       this.#update({ message: `Not removed: ${errorMessage(error)}` });
     }
   }
 
-  /** Opens a game from the library. */
-  async open(id: string): Promise<void> {
+  /**
+   * Opens a game from the library, at its saved state `state` if given. The
+   * state is loaded only into the ROM it was listed under: if the game does
+   * not open, another is still running.
+   */
+  async open(id: string, state?: number): Promise<void> {
     const entry = this.#state.entries.find((candidate) => candidate.id === id);
-    if (entry !== undefined) {
-      this.#update({ message: undefined });
-      await this.#open(entryFiles(entry));
+    if (entry === undefined) {
+      return;
     }
+    const listedUnder = this.romOf(id);
+    this.#update({ message: undefined });
+    const started = await this.#runner.open(entryFiles(entry));
+    if (started === undefined) {
+      return;
+    }
+    if (state !== undefined && started === listedUnder) {
+      await this.#runner.loadState(state);
+    }
+    await this.#record(id, started);
   }
 
   /** Opens one of the games made here, as a project. */
@@ -137,7 +208,20 @@ export class Library {
       return;
     }
     this.#update({ busy: false });
-    await this.#open(files);
+    await this.#runner.open(files);
+  }
+
+  /** Keeps that the entry `id` was played just now, as the ROM `rom`. */
+  async #record(id: string, rom: string): Promise<void> {
+    const play = { playedAt: this.#now(), rom };
+    this.#update({ plays: new Map([...this.#state.plays, [id, play]]) });
+    try {
+      await this.#store.putPlay(id, play);
+    } catch (error) {
+      this.#update({
+        message: `When the game was played could not be kept: ${errorMessage(error)}`,
+      });
+    }
   }
 
   #update(change: Partial<LibraryState>): void {

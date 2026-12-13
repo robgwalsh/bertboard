@@ -117,22 +117,21 @@ kbd {
 }
 
 /* The bar: no bar at all, but its controls floating over the pegboard:
-   the Play and Build menus, the one that holds what is open joined to its
+   the Play and Build buttons, the one that what is open belongs to joined to its
    name, its actions and a close button; the battery save, the keys and the
    credits; and, once something is open, at the right one strip of
    switches for the panes. Every control is a 34px button in spaced
    capitals, coloured by its strip's tone: outlined, or filled while on. */
 
 .app-bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 6px 12px;
   padding: 8px 12px;
 }
 
-/* Buttons in the menus' panels and dialogs. */
+/* Buttons in the bar's dialogs. */
 .app-bar button,
 .app-bar .button {
   min-height: 28px;
@@ -145,6 +144,70 @@ kbd {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
+}
+
+/* The centre column holds Play, Build, Controls, Download and Tools; the switches
+   stay at the right edge. */
+.app-bar__group--centre {
+  grid-column: 2;
+  justify-content: center;
+}
+
+.app-bar__group--end {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+
+.bar-menu {
+  position: relative;
+}
+
+.app-bar .strip--menu .bar-menu__button {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+}
+
+.bar-menu__button[data-active="true"] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+
+.bar-menu__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+.app-bar .bar-menu__list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: 600 12px var(--sans);
+  white-space: nowrap;
+}
+
+.app-bar .bar-menu__list button:hover:not(:disabled),
+.app-bar .bar-menu__list button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--cyan) 20%, transparent);
+}
+
+.app-bar .bar-menu__list button:disabled {
+  color: var(--faint);
 }
 
 /* Controls joined into one: each overlaps the border of the one before it,
@@ -164,7 +227,7 @@ kbd {
   --tone: var(--cyan);
 }
 
-.strip > :is(button, a, span, .dropdown) {
+.strip > :is(button, a, span) {
   margin-left: -1px;
   border-radius: 0;
 }
@@ -244,7 +307,7 @@ kbd {
   fill: currentcolor;
 }
 
-/* The cartridge's battery: a control of what is open, but of neither menu. */
+/* The cartridge's battery: a control of what is open, but of neither button. */
 .app-bar .battery {
   --tone: var(--muted);
 
@@ -261,16 +324,12 @@ kbd {
 }
 
 /* The bar's two big buttons, Play (amber) and Build (cyan), each opening a
-   panel beneath it. The panel grows to fit what it holds, down to the
-   page's bottom and no further (--room, measured when it opens); past that, the
-   library's list scrolls. */
-.dropdown {
+   dialog. */
+.launch--play {
   --tone: var(--amber);
-
-  position: relative;
 }
 
-.dropdown--build {
+.launch--build {
   --tone: var(--cyan);
 }
 
@@ -279,7 +338,7 @@ kbd {
   align-items: center;
   gap: 8px;
   min-height: 34px;
-  padding: 0 14px 0 18px;
+  padding: 0 18px;
   border: 1px solid var(--tone);
   border-radius: 5px;
   background: var(--tone);
@@ -294,82 +353,6 @@ kbd {
 
 .app-bar .launch:hover:not(:disabled) {
   border-color: var(--white);
-}
-
-.launch__caret {
-  width: 10px;
-  height: 6px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.8;
-  transition: transform 0.15s;
-}
-
-.launch[aria-expanded="true"] .launch__caret {
-  transform: rotate(180deg);
-}
-
-.dropdown__panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 30;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(340px, 100vw - 24px);
-  max-height: var(--room, calc(100vh - 80px));
-  padding: 8px;
-  overflow-y: auto;
-  border: 1px solid var(--line-strong);
-  border-top: 2px solid var(--tone);
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: 0 18px 48px rgb(0 0 0 / 70%);
-  font-size: 14px;
-}
-
-.dropdown__panel[hidden] {
-  display: none;
-}
-
-.dropdown--play .dropdown__panel {
-  width: min(620px, 100vw - 24px);
-}
-
-.dropdown__panel .menu-item {
-  display: grid;
-  flex: none;
-  gap: 2px;
-  width: 100%;
-  min-height: 0;
-  padding: 8px 12px;
-  border-color: transparent;
-  border-radius: 6px;
-  background: transparent;
-  text-align: left;
-}
-
-.dropdown__panel .menu-item:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: #121a17;
-}
-
-.menu-item__title {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.menu-item:hover .menu-item__title {
-  color: var(--tone);
-}
-
-.menu-item__detail {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
 }
 
 /* Joined to what is open, Play or Build squares its right side. */
@@ -392,12 +375,11 @@ kbd {
   --tone: var(--green);
 }
 
-/* Pixel Provenance: a tool, not a pane, so a strip of its own. */
-.app-bar .toggle--pixel {
+.strip--menu {
   --tone: var(--cyan);
 }
 
-.toggle__icon {
+.bar-menu__icon {
   width: 14px;
   height: 14px;
   fill: none;
@@ -554,64 +536,72 @@ kbd {
   gap: 8px;
 }
 
-/* The controls: the device each player plays with, in two cards, then one
-   table of every action with its key and its pad control side by side,
-   the console's buttons above the emulator's own. */
+/* The controls: the device each player plays with along the top, then every
+   action by group with its key and its gamepad control, in as many columns
+   as fit, and along the foot what to do and the buttons that do it all. Only
+   the groups scroll, if the window is too low for them. */
 .controls {
-  width: min(720px, 100vw - 32px);
+  width: min(960px, 100vw - 32px);
   max-height: calc(100vh - 32px);
-  overflow-y: auto;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.controls[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .controls__count {
   color: var(--faint);
 }
 
+.controls__head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 14px 16px 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.controls__head h2 {
+  margin: 0;
+}
+
 .controls__players {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 20px;
 }
 
 .controls__player {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-
-.controls__player-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-weight: 500;
-}
-
-.controls__player-head select {
-  flex: 1;
-  max-width: 160px;
-}
-
-.controls__device {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 16px;
-  margin: 8px 0 0;
   color: var(--muted);
   font-size: 12px;
+  font-weight: 500;
 }
 
-.controls__device-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.controls__player select {
+  width: 120px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #121a17;
+  color: var(--text);
+  font: 500 12px var(--sans);
 }
 
 /* Lights while any of the pad's controls is held, to tell pads apart. */
 .controls__light {
   flex: none;
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
   border: 1px solid var(--faint);
@@ -623,119 +613,143 @@ kbd {
   background: var(--green);
 }
 
-.controls__status {
-  min-height: 18px;
-  margin: 0 0 8px;
-  color: var(--amber);
-  font-size: 12px;
+.controls__body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 20px;
+  overflow-y: auto;
 }
 
-.controls__table {
+.controls__note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The browser shares the groups out between the columns, so a new action or
+   group needs no layout of its own. */
+.controls__groups {
+  columns: 2 400px;
+  column-gap: 32px;
+}
+
+.controls__group {
   width: 100%;
   margin-bottom: 12px;
   border-collapse: collapse;
+  break-inside: avoid;
   table-layout: fixed;
 }
 
-.controls__table :is(th, td) {
-  padding: 2px 0;
+.controls__group :is(th, td) {
+  padding: 3px 0 3px 8px;
   text-align: left;
 }
 
-/* Keys are short and pad controls long: the controller gets the most room. */
-.controls__table thead th:first-child {
-  width: 24%;
+.controls__group th:first-child {
+  width: 100px;
+  padding-left: 0;
 }
 
-.controls__table thead th:nth-child(2) {
-  width: 28%;
+/* Keys are short and gamepad controls long: those get the most room. */
+.controls__group th:nth-child(2) {
+  width: 96px;
 }
 
-.controls__table th[scope="row"] {
-  font-weight: 500;
-}
-
-.controls__table td + td,
-.controls__table thead th + th {
-  padding-left: 8px;
-}
-
-.controls__table thead th {
-  color: var(--muted);
+.controls__group thead th {
+  color: var(--faint);
   font-size: 12px;
   font-weight: 500;
 }
 
-.controls__table th.controls__group {
-  padding: 12px 0 4px;
-  border-bottom: 1px solid var(--line);
-  color: var(--faint);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.controls__table tfoot td {
-  padding-top: 8px;
-}
-
-.controls__cell {
-  display: flex;
-  gap: 4px;
-}
-
-.controls__clear {
-  flex: none;
-  width: 28px;
-  padding: 0;
+.controls__group thead th:first-child {
   color: var(--muted);
 }
 
-.controls__clear svg {
-  width: 10px;
-  height: 10px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
+.controls__group tbody th {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.controls__binding {
+.controls .controls__binding {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   min-height: 28px;
-  padding: 2px 8px;
-  color: var(--muted);
-  font: 12px var(--mono);
+  padding: 0 6px;
+  overflow: hidden;
+  border-color: var(--line);
+  background: var(--inset);
+  color: var(--text);
   text-align: left;
+  white-space: nowrap;
 }
 
-.controls__binding[aria-pressed="true"] {
+.controls .controls__binding:hover:not(:disabled) {
+  border-color: var(--faint);
+}
+
+.controls .controls__binding--unset {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--faint);
+}
+
+/* The one being chosen has the focus too, and shows it this way. */
+.controls .controls__binding[aria-pressed="true"] {
   border-color: var(--amber);
+  outline: none;
+  background: color-mix(in srgb, var(--amber) 14%, var(--inset));
   color: var(--amber);
 }
 
 .controls__binding:disabled {
-  cursor: default;
   opacity: 0.6;
 }
 
-.controls__chip {
-  padding: 0 4px;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  font-size: 11px;
-  white-space: nowrap;
+.controls__binding kbd {
+  padding: 0 6px;
+  border-color: var(--glue);
+  border-bottom-width: 2px;
+  background: #17211d;
 }
 
-.controls__fixed {
-  margin-bottom: 0;
+.controls__chip {
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.controls__foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.controls__foot .button--quiet {
+  margin-left: 8px;
+}
+
+.controls__status {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--muted);
   font-size: 12px;
+}
+
+.controls__status--on {
+  color: var(--amber);
 }
 
 /* A button that reads as a link, for quiet places. */
@@ -784,164 +798,223 @@ kbd {
   color: var(--amber);
 }
 
-/* The games made here, as cards, in the Play menu above the library,
-   headed as it is. */
-.cool-games {
-  flex: none;
-  padding: 0 12px;
-  text-align: left;
+/* The Play dialog: Open ROM…, the games made here on a carousel, and the
+   user's library, which has the rest of the height and scrolls its list.
+   In a window too short for all three, the whole dialog scrolls. */
+.play {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow-y: auto;
 }
 
-.cool-games h2 {
-  margin: 0 0 8px;
+.play h3 {
+  margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.cool-games__list {
+/* Clear of the close button at the right. */
+.play__header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding-right: 36px;
+}
+
+.play__header h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.play__header p {
+  margin: 0;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.play__open {
+  min-height: 44px;
+  padding: 0 28px;
+  border-color: var(--amber);
+  border-radius: 6px;
+  background: var(--amber);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 22%),
+    0 0 18px color-mix(in srgb, var(--amber) 28%, transparent);
+  color: var(--ground);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.play__open:hover:not(:disabled) {
+  border-color: var(--white);
+}
+
+/* Cards side by side, scrolling sideways to rest at a card. */
+.carousel {
+  flex: none;
+}
+
+.carousel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  margin-bottom: 6px;
+}
+
+.carousel__arrows {
+  display: flex;
+  gap: 6px;
+}
+
+.carousel__arrows button {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  place-items: center;
+  width: 34px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.carousel__arrows button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.carousel__arrows svg {
+  width: 7px;
+  height: 11px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+}
+
+.carousel__strip {
+  display: flex;
   gap: 16px;
   margin: 0;
   padding: 0;
+  overflow-x: auto;
   list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
 
-/* A game: its title over its screenshot, and beside them what it is, its
-   controls and the Play button. The title and the description are trimmed
-   to their capitals, so the two start on one line. */
+@media (prefers-reduced-motion: no-preference) {
+  .carousel__strip {
+    scroll-behavior: smooth;
+  }
+}
+
+/* A game made here: its screenshot, and beside it its name and Play button,
+   what it is and its last word. Two fill the dialog at its widest; on a
+   narrower one the next card shows at the edge. */
 .game-card {
-  display: grid;
-  grid-template-areas:
-    "title body"
-    "screenshot body";
-  grid-template-rows: auto 1fr;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 10px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 0 min(584px, 92%);
+  gap: 16px;
   padding: 12px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--inset);
-}
-
-.game-card__title {
-  grid-area: title;
-  margin: 0;
-  font-size: 16px;
-  text-box: trim-start cap alphabetic;
+  scroll-snap-align: start;
 }
 
 .game-card__screenshot {
-  grid-area: screenshot;
-  width: 160px;
-  height: 150px;
+  flex: none;
+  width: 144px;
+  height: 135px;
   border: 1px solid var(--line);
   image-rendering: pixelated;
 }
 
 .game-card__body {
   display: flex;
-  grid-area: body;
+  flex: 1;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 
-.game-card__body p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
+.game-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.game-card__body p:first-child {
-  text-box: trim-start cap alphabetic;
+.game-card__header h4 {
+  margin: 0;
+  font-size: 17px;
+}
+
+/* Cut short rather than making every card as tall as the wordiest; the whole is its title. */
+.game-card__body p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+
+.game-card__description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-line-clamp: 4;
 }
 
 /* The game's last word, set apart from the description: bold italic
    capitals in a neon amber-to-pink, like Gorlorn's own screen. */
-.game-card__body .game-card__controls {
+.game-card__controls {
   align-self: start;
   background: linear-gradient(90deg, var(--amber), var(--pink));
   background-clip: text;
   color: transparent;
-  font-size: 12px;
+  font-size: 11px;
   font-style: italic;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  line-height: 15px;
   text-transform: uppercase;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pink) 45%, transparent));
+  -webkit-line-clamp: 2;
 }
 
-.game-card__body button {
-  align-self: start;
-  margin-top: auto;
-}
-
-/* Sets the menu's own items apart from what follows them. */
-.dropdown__separator {
-  flex: none;
-  width: 100%;
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--line-strong);
-}
-
-/* The user's library, in the Play menu under Open ROM…: a list that gives
-   up height first, scrolling, so the menu stays on the page. */
+/* The user's library: its tools, then its games, scrolling on their own. */
 .game-library {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 0 260px;
   flex-direction: column;
   min-height: 0;
-  padding: 0 12px;
-  text-align: left;
+  container-type: inline-size;
 }
 
 .game-library__header {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.game-library__header h2 {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.game-library__actions {
-  display: flex;
-  gap: 8px;
-}
-
-.game-library__message {
-  margin: 0 0 12px;
-  color: var(--amber);
-  font-size: 13px;
-}
-
-.game-library__empty {
-  margin: 0 0 8px;
-  color: var(--muted);
-  font-size: 13px;
+  gap: 8px 12px;
+  margin-bottom: 10px;
 }
 
 /* Narrows the list to the games whose names contain what is typed. */
 .game-library__search {
-  flex: none;
   box-sizing: border-box;
-  width: 100%;
-  margin-bottom: 8px;
-  padding: 6px 10px;
+  flex: 0 1 280px;
+  min-width: 120px;
+  height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--inset);
   color: var(--text);
   font: 13px var(--sans);
@@ -956,92 +1029,190 @@ kbd {
   outline: none;
 }
 
-/* One grid for every row, so the columns line up: name, kind, size and
-   the remove button. */
+/* The order: two buttons joined, the one in use lit. */
+.game-library__order {
+  display: flex;
+}
+
+.game-library__order button {
+  border-radius: 4px 0 0 4px;
+}
+
+.game-library__order button + button {
+  margin-left: -1px;
+  border-radius: 0 4px 4px 0;
+}
+
+.game-library__order button[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.game-library__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.game-library__message {
+  margin: 0 0 12px;
+  color: var(--amber);
+  font-size: 13px;
+}
+
+.game-library__empty {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--muted);
+}
+
 .game-library__entries {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-content: start;
-  gap: 2px 0;
-  min-height: 84px;
-  margin: 0 -12px;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
   padding: 0;
   overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--inset);
   list-style: none;
 }
 
-/* A game: the whole row opens it, all but the remove button at its end.
-   Its buttons are named under .game-library to outrank .app-bar button,
-   since the menu sits inside the bar. */
-.library-entry {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+/* A game: all of the row but its saved states and its remove button plays
+   it. Rows out of sight are not laid out. */
+.library-row {
+  display: flex;
   align-items: center;
   padding-right: 12px;
-  border-radius: 6px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 77px;
 }
 
-.library-entry:hover {
+.library-row + .library-row {
+  border-top: 1px solid var(--line);
+}
+
+.library-row:hover {
   background: #121a17;
 }
 
-.game-library .library-entry__open {
-  display: grid;
-  grid-column: 1 / 4;
-  grid-template-columns: subgrid;
+.library-row__open {
+  display: flex;
+  flex: 1;
   align-items: center;
-  column-gap: 16px;
-  min-height: 0;
-  padding: 6px 16px 6px 12px;
+  gap: 16px;
+  min-width: 0;
+  padding: 8px 16px 8px 8px;
   border-color: transparent;
+  border-radius: 8px;
   background: transparent;
-  font-size: 14px;
-  font-weight: 400;
   text-align: left;
 }
 
-.game-library .library-entry__open:hover:not(:disabled) {
+.library-row__open:hover:not(:disabled) {
   border-color: transparent;
 }
 
-.library-entry__name {
+.library-row__picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 60px;
   overflow: hidden;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--faint);
+  font: 10px/12px var(--sans);
+  text-align: center;
+}
+
+.library-row__picture canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.library-row__cartridge {
+  width: 38px;
+  fill: none;
+  stroke: var(--glue);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.library-row__words {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.library-row__name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.library-entry__open:hover .library-entry__name {
+.library-row__open:hover .library-row__name {
   color: var(--amber);
 }
 
-.library-entry__kind {
-  color: var(--cyan);
-  font: 12px var(--mono);
-}
-
-.library-entry__size {
+.library-row__kind {
   color: var(--faint);
   font: 12px var(--mono);
-  text-align: right;
 }
 
-.game-library .library-entry__remove {
+.library-row__played {
+  flex: none;
+  width: 132px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.library-row__played--now {
+  color: var(--green);
+}
+
+/* Its saved states, newest first. */
+.library-row__states {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-row__state {
+  display: block;
+  min-height: 0;
+  padding: 1px;
+  background: transparent;
+}
+
+.library-row__state:is(:hover, :focus-visible):not(:disabled) {
+  border-color: var(--amber);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--amber) 40%, transparent);
+}
+
+.library-row__remove {
   box-sizing: border-box;
   display: grid;
+  flex: none;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  min-height: 0;
+  width: 22px;
+  min-height: 22px;
+  margin-left: 16px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
   background: color-mix(in srgb, var(--red) 16%, transparent);
   color: var(--red);
-  line-height: 0;
 }
 
-.library-entry__remove svg {
+.library-row__remove svg {
   width: 8px;
   height: 8px;
   fill: none;
@@ -1050,9 +1221,82 @@ kbd {
   stroke-linecap: round;
 }
 
-.game-library .library-entry__remove:hover:not(:disabled) {
+.library-row__remove:hover:not(:disabled) {
   background: var(--red);
   color: var(--ground);
+}
+
+/* The same room in every row, states or none, so the dates line up: for a
+   full set, or on a narrow page for the newest two. */
+.game-library__entries {
+  --states: 364px;
+}
+
+.library-row__states {
+  width: var(--states);
+}
+
+.library-row__open:nth-last-child(2) {
+  margin-right: var(--states);
+}
+
+@container (max-width: 800px) {
+  .game-library__entries {
+    --states: 142px;
+  }
+
+  .library-row__states li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+/* The Build dialog: the ways into a project, one under another. */
+.build {
+  --tone: var(--cyan);
+
+  display: grid;
+  gap: 10px;
+  padding: 20px 24px 24px;
+}
+
+.build h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+
+.choice {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.choice:is(:hover, :focus-visible):not(:disabled) {
+  border-color: var(--tone);
+}
+
+.choice--primary {
+  border-color: color-mix(in srgb, var(--tone) 60%, transparent);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+}
+
+.choice__title {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.choice:hover .choice__title,
+.choice--primary .choice__title {
+  color: var(--tone);
+}
+
+.choice__detail {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* The panes: the console, the code when it is on, and the visualizers.
@@ -2141,13 +2385,19 @@ kbd {
   stroke-linejoin: round;
 }
 
-/* The RF modulator's solder side: broad copper parted by dark gaps. */
-.mobo__rf-gaps path {
-  fill: none;
-  stroke: #0b2416;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* The RF modulator's solder side: its copper under a darker mask than the mainboard's. */
+.mobo__rf-copper .mobo__pours path {
+  fill: #1d5c36;
+}
+
+.mobo__rf-copper .mobo__copper path {
+  stroke: #1d5c36;
+}
+
+.mobo__rf-cap {
+  fill: #b9c1bd;
+  stroke: #7c8682;
+  stroke-width: 0.3;
 }
 
 .mobo__rf-part--red {
@@ -2497,35 +2747,28 @@ kbd {
   stroke-width: 0.5;
 }
 
-.mobo__rf {
-  fill: #59625e;
-  stroke: #8b9590;
-  stroke-width: 1.5;
+/* The modulator's can, brackets and jack barrels: bare steel, lighter
+   than the board's darkened plating, with the same brushed sheen. */
+.mobo__frame path {
+  fill: #8d9591;
+  fill-rule: evenodd;
+  stroke: #5d6561;
+  stroke-width: 0.4;
 }
 
 .mobo__rf-board {
-  fill: #1d5c36;
-}
-
-.mobo__rf-name {
-  fill: #1b211e;
-  font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  fill: #0b2416;
 }
 
 .mobo__solder {
-  fill: #9aa39f;
+  fill: #a3aca8;
+  stroke: #717b77;
+  stroke-width: 0.35;
 }
 
 .mobo__jack circle {
   fill: #b3bbb7;
   stroke: #e2e7e4;
-}
-
-.mobo__jack .mobo__jack-barrel {
-  fill: #8f9893;
-  stroke: #c7cecb;
 }
 
 .mobo__jack .mobo__jack-hole {
@@ -2635,21 +2878,6 @@ kbd {
 
 .mobo__part:hover .mobo__hit {
   stroke: var(--text);
-}
-
-/* A page laid over the whole panel (the Board Library), scrolling on its
-   own under its close button. */
-.xray__page {
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-height: min(640px, 80vh);
-  background: var(--ground);
-}
-
-.xray__page:focus {
-  outline: none;
 }
 
 .xray__note {
@@ -3954,7 +4182,7 @@ kbd {
 
 /* A tool's window, floating over the page: at the top right under the bar
    until it is dragged (`ToolWindow` then sets --window-x and --window-y),
-   under the tooltips and menus, and no taller than the viewport below its
+   under the tooltips and dialogs, and no taller than the viewport below its
    top, its body scrolling. */
 .tool-window {
   --window-y: 64px;
@@ -4476,6 +4704,40 @@ kbd {
   background: var(--text);
 }
 
+/* A dialog laid over the page, with a red cross at its top right: the Board
+   Library and Play over most of the screen, what they hold scrolling under
+   the cross; Build only as big as its choices. */
+.page-dialog {
+  box-sizing: border-box;
+  max-width: none;
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.page-dialog--page {
+  width: min(1280px, 100vw - 48px);
+  height: calc(100vh - 48px);
+}
+
+.page-dialog--page[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.page-dialog--card {
+  width: min(580px, 100vw - 32px);
+  overflow-y: auto;
+}
+
+.page-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
 /* The Board Library: every board, a row each, by who made it; each row
    opens the board's page on the NESdev wiki. Over the Hardware panel, so it
    scrolls on its own. */
@@ -4483,19 +4745,49 @@ kbd {
   --tone: var(--pink);
 
   box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The title, shelves and search stay put (clear of the close button at the
+   right); the shelf under them scrolls. */
+.library__top {
+  display: grid;
+  flex: none;
+  gap: 12px;
+  justify-items: center;
+  padding: 16px 64px 12px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.library__top > * {
+  box-sizing: border-box;
+  width: min(1100px, 100%);
+}
+
+.library__body {
+  box-sizing: border-box;
   display: grid;
   flex: 1;
   align-content: start;
   justify-items: center;
   gap: 20px;
   min-height: 0;
-  padding: 24px 24px 48px;
+  padding: 20px 24px 48px;
   overflow: auto;
 }
 
-.library > * {
+.library__body > * {
   box-sizing: border-box;
   width: min(1100px, 100%);
+}
+
+/* A case study's page has no fixed top of its own: its scroll starts below the close button. */
+.library--page {
+  padding-top: 52px;
 }
 
 .library__head {

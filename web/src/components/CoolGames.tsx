@@ -1,5 +1,5 @@
-import { useId } from "react";
 import { type BuiltinGame, GAMES } from "../games/catalogue";
+import { Carousel } from "./Carousel";
 import { useLibrary, useLibraryState } from "./library-context";
 
 interface CoolGamesProps {
@@ -10,33 +10,29 @@ interface CoolGamesProps {
 }
 
 /**
- * The games made in this repository, as cards in the Play menu: each opens
- * as a project, built from its source.
+ * The games made in this repository, as cards on a carousel in the Play
+ * dialog: each opens as a project, built from its source.
  */
 export function CoolGames({ games = GAMES, onPlay }: CoolGamesProps) {
   const library = useLibrary();
   const { busy } = useLibraryState();
-  const headingId = useId();
 
   return (
-    <section className="cool-games" aria-labelledby={headingId}>
-      <h2 id={headingId}>Cool Games</h2>
-      <ul className="cool-games__list">
-        {games.map((game) => (
-          <li key={game.id} className="game-card">
-            <h3 className="game-card__title">{game.title}</h3>
-            {game.screenshot !== undefined && (
-              <img
-                className="game-card__screenshot"
-                src={game.screenshot}
-                alt=""
-                width={256}
-                height={240}
-              />
-            )}
-            <div className="game-card__body">
-              <p>{game.description}</p>
-              <p className="game-card__controls">{game.controls}</p>
+    <Carousel title="Cool Games">
+      {games.map((game) => (
+        <li key={game.id} className="game-card">
+          {game.screenshot !== undefined && (
+            <img
+              className="game-card__screenshot"
+              src={game.screenshot}
+              alt=""
+              width={256}
+              height={240}
+            />
+          )}
+          <div className="game-card__body">
+            <header className="game-card__header">
+              <h4>{game.title}</h4>
               <button
                 type="button"
                 className="button--primary"
@@ -49,10 +45,16 @@ export function CoolGames({ games = GAMES, onPlay }: CoolGamesProps) {
               >
                 Play
               </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+            </header>
+            <p className="game-card__description" title={game.description}>
+              {game.description}
+            </p>
+            <p className="game-card__controls" title={game.controls}>
+              {game.controls}
+            </p>
+          </div>
+        </li>
+      ))}
+    </Carousel>
   );
 }

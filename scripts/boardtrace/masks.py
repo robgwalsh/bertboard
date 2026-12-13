@@ -21,13 +21,13 @@ Box = tuple[int, int, int, int]
 
 def board_mask(shape: tuple[int, ...], region: dict[str, Any], outline: np.ndarray | None = None) -> np.ndarray:
     """Where the photograph shows a region's board: its box, inside its
-    traced edge where it has one, less what is not board."""
+    traced edge where it has one, less what is not board or lies beside it."""
     mask = np.zeros(shape[:2], bool)
     x, y, width, height = region["board"]
     mask[y : y + height, x : x + width] = True
     if outline is not None and len(outline):
         mask &= inside(shape, outline)
-    for x, y, width, height in region.get("not_board", []):
+    for x, y, width, height in region.get("not_board", []) + region.get("beside", []):
         mask[y : y + height, x : x + width] = False
     return mask
 
@@ -49,12 +49,33 @@ def edge(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> np.ndarr
     """The board's edge, as a polygon in the photograph's pixels, for a board
     photographed on a plain background: the biggest piece of the box it is
     traced in (the region's `outline` if that is a box, else its board box)
-    unlike the colour at the box's corners, its holes filled."""
+    unlike the colour at the box's corners, its holes filled, less what the
+    region says lies `beside` the board: something else on the background
+    (a metal can mounted off the board's edge), which is as unlike it. A
+    `mounted` board has no plain background round it (it sits in a can, or
+    on another board): its edge is where its soldermask's green ends, the
+    solder and parts on it closed over, and so are the bites out of it
+    where a tab or a joint lies across it: what a square edge_bump pixels
+    each way closes, in pieces no bigger than half that square, as a wall
+    standing along the edge is longer."""
     x, y, width, height = outline_box(region)
-    box = lab[y : y + height, x : x + width].astype(float)
-    corners = np.array([box[0, 0], box[0, -1], box[-1, 0], box[-1, -1]])
-    background = np.median(corners, axis=0)
-    board = (np.linalg.norm(box - background, axis=2) > t["edge_distance"]).astype(np.uint8)
+    box = lab[y : y + height, x : x + width]
+    mounted = region.get("mounted", False)
+    if mounted:
+        board = (box[..., 1].astype(int) < t["board_a"]).astype(np.uint8)
+    else:
+        board = (np.linalg.norm(box.astype(float) - plain(box), axis=2) > t["edge_distance"]).astype(np.uint8)
+    for left, top, across, down in region.get("beside", []):
+        board[max(top - y, 0) : max(top - y + down, 0), max(left - x, 0) : max(left - x + across, 0)] = 0
+    if mounted:
+        disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (t["metal_close"],) * 2)
+        board = binary_fill_holes(cv2.morphologyEx(board, cv2.MORPH_CLOSE, disc)).astype(np.uint8)
+        reach = 2 * t["edge_bump"] + 1
+        closed = cv2.morphologyEx(np.pad(board, reach), cv2.MORPH_CLOSE, np.ones((reach, reach), np.uint8))
+        bites = closed[reach:-reach, reach:-reach] & (1 - board)
+        count, pieces, stats, _ = cv2.connectedComponentsWithStats(bites)
+        small = np.flatnonzero(stats[:, cv2.CC_STAT_AREA] <= reach * reach / 2)
+        board |= np.isin(pieces, small[small > 0]).astype(np.uint8)
     board = cv2.morphologyEx(board, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(board)
     if count < 2:
@@ -63,6 +84,41 @@ def edge(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> np.ndarr
     contours, _ = cv2.findContours((labels == biggest).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     outline = cv2.approxPolyDP(max(contours, key=cv2.contourArea), t["edge_simplify"], True)
     return outline.reshape(-1, 2) + np.array([x, y])
+
+
+def plain(box: np.ndarray) -> np.ndarray:
+    """The colour of the plain background a box of the photograph stands on: that at its corners."""
+    return np.median(np.array([box[0, 0], box[0, -1], box[-1, 0], box[-1, -1]]).astype(float), axis=0)
+
+
+def frame(lab: np.ndarray, region: dict[str, Any], outline: np.ndarray | None, t: dict[str, Any]) -> np.ndarray:
+    """The bare metal a board is mounted in (a can's walls, its brackets,
+    the barrels of its jacks), in the boxes the region's `frame` names,
+    outside the board's edge: neutral and no darker than metal, as plating
+    is, and unlike the photograph's plain background, which shows through
+    its holes; its specks and seams closed, and so is whatever else is not
+    metal's colour inside it (glare, a stain): a hole is kept only where
+    most of it is the background's colour itself. Nothing where it names
+    none."""
+    mask = boxes_mask(lab.shape, region, region.get("frame", []))
+    if not mask.any():
+        return mask
+    if outline is not None and len(outline):
+        mask &= ~inside(lab.shape, outline)
+    light, green, yellow = (lab[..., i].astype(int) for i in range(3))
+    distance = np.linalg.norm(lab.astype(float) - plain(lab), axis=2)
+    apart = distance > t["edge_distance"]
+    grey = apart & (green >= t["metal_a"]) & (yellow <= t["metal_b"]) & (light >= t["metal_l"][0]) & mask
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (t["metal_close"],) * 2)
+    metal = cv2.morphologyEx(grey.astype(np.uint8), cv2.MORPH_CLOSE, disc)
+    # A can's wall, seen edge on, is narrower than any plating: only specks are opened away.
+    metal = cv2.morphologyEx(metal, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    count, holes, stats, _ = cv2.connectedComponentsWithStats(1 - metal)
+    through = np.bincount(holes[distance <= 1], minlength=count) > stats[:, cv2.CC_STAT_AREA] / 2
+    # What reaches out of the boxes is not a hole in the metal, but what lies round it.
+    through |= np.bincount(holes[~mask], minlength=count) > 0
+    metal = (metal.astype(bool) | ~through[holes]) & mask
+    return remove_small_objects(metal, max_size=t["min_metal"])
 
 
 def squared_edge(outline: np.ndarray, t: dict[str, Any]) -> np.ndarray:
@@ -83,7 +139,8 @@ def region_board(
     """A region's board mask, its traced edge where the region asks for one,
     and its bare metal (`plating`). The metal is drawn as metal, so the
     board where copper, pads and printing are traced is the rest."""
-    outline = squared_edge(edge(lab, region, t), t) if region.get("outline", False) is not False else None
+    traced = region.get("outline", False) is not False or region.get("mounted", False)
+    outline = squared_edge(edge(lab, region, t), t) if traced else None
     metal = plating(lab, region, outline, t)
     return board_mask(lab.shape, region, outline) & ~metal, outline, metal
 

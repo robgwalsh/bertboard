@@ -38,8 +38,9 @@ describe("bindKey", () => {
     expect(bindings.keyboard.has("Space")).toBe(false);
   });
 
-  it("refuses the keys that move between controls", () => {
+  it("refuses the keys the page and its dialogs use", () => {
     expect(bindKey(DEFAULT_BINDINGS, "Tab", "A")).toBeUndefined();
+    expect(bindKey(DEFAULT_BINDINGS, "Delete", "B")).toBeUndefined();
     expect(bindKey(DEFAULT_BINDINGS, "Escape", "Rewind")).toBeUndefined();
   });
 });

@@ -52,6 +52,13 @@ def split(copper: np.ndarray, t: dict[str, Any]) -> tuple[np.ndarray, np.ndarray
     return pour, copper & ~margin
 
 
+def rounded(mask: np.ndarray, size: int) -> np.ndarray:
+    """A mask with its corners and its edge's grain rounded over `size`
+    pixels: what is set in most of the pixels round each one."""
+    soft = 2 * (size // 2) + 1
+    return cv2.GaussianBlur(mask.astype(np.uint8) * 255, (soft, soft), 0) > 127
+
+
 def outlines(mask: np.ndarray, min_hole: float, simplify: float) -> list[list[np.ndarray]]:
     """Each of a mask's areas as its outline and then the holes in it of at
     least min_hole square pixels, simplified to within simplify pixels; an

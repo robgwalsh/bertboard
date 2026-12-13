@@ -169,6 +169,55 @@ export function PassivePart({ passive }: { readonly passive: Passive }) {
   );
 }
 
+/** A traced board's copper: its pours, then its tracks, each as wide as the photograph has it. */
+export function TracedCopper({ drawing }: { readonly drawing: TracedDrawing }) {
+  return (
+    <>
+      <g className="mobo__pours">
+        {drawing.pours.map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </g>
+      <g className="mobo__copper">
+        {drawing.copper.map(({ d, width }) => (
+          <path key={d} d={d} strokeWidth={width} />
+        ))}
+      </g>
+    </>
+  );
+}
+
+/**
+ * The bare metal a traced board is mounted in, beside it: a can's walls,
+ * its brackets and its jacks' barrels, with plating's brushed sheen.
+ */
+export function TracedFrame({ drawing }: { readonly drawing: TracedDrawing }) {
+  const brushedId = useId();
+  return (
+    <>
+      <defs>
+        <BrushedMetal id={brushedId} />
+      </defs>
+      <g className="mobo__frame" filter={`url(#${brushedId})`}>
+        {drawing.frame.map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </g>
+    </>
+  );
+}
+
+/** A solder side's joints and fills of solder, as the photograph has them. */
+export function TracedSolder({ drawing }: { readonly drawing: TracedDrawing }) {
+  return (
+    <g className="mobo__solder">
+      {drawing.solder.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </g>
+  );
+}
+
 interface TracedArtProps {
   readonly drawing: TracedDrawing;
   /** The solder pads to draw (a drawing leaves out those its own parts cover), and their radius. */
@@ -254,16 +303,7 @@ export const TracedArt = memo(function TracedArt({
       ) : (
         <path className="mobo__pcb" d={drawing.edge} />
       )}
-      <g className="mobo__pours">
-        {drawing.pours.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </g>
-      <g className="mobo__copper">
-        {drawing.copper.map(({ d, width }) => (
-          <path key={d} d={d} strokeWidth={width} />
-        ))}
-      </g>
+      <TracedCopper drawing={drawing} />
       <g className="mobo__plating" filter={`url(#${brushedId})`}>
         {drawing.plating.map((d) => (
           <path key={d} d={d} />
@@ -274,6 +314,7 @@ export const TracedArt = memo(function TracedArt({
           <path key={d} d={d} />
         ))}
       </g>
+      <TracedSolder drawing={drawing} />
       {pads.map(([x, y]) => (
         <circle
           key={`${String(x)},${String(y)}`}

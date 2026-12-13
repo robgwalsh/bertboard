@@ -15,7 +15,6 @@ import {
   EXPANSION,
   FRONT_PANEL,
   JACKS,
-  JACK_RADIUS,
   LABELS,
   LOGIC_CHIPS,
   MAINBOARD_CHIPS,
@@ -36,7 +35,6 @@ import {
   WIRE_SHAPES,
   ZONE_WIDTH,
   notchPath,
-  barrelOf,
   CHARACTER_ADVANCE,
   letteringOf,
   footprintOf,
@@ -124,17 +122,10 @@ describe("the mainboard drawing", () => {
       expect(inside(footprintOf(CHIP_SHAPES[chip]), CARTRIDGE), chip).toBe(true);
     }
     expect(inside(SLOT, { ...PCB, height: PCB.height + SLOT.height })).toBe(true);
-    for (const jack of Object.values(JACKS)) {
-      const box = {
-        x: jack.x - JACK_RADIUS,
-        y: jack.y - JACK_RADIUS,
-        width: 2 * JACK_RADIUS,
-        height: 2 * JACK_RADIUS,
-      };
-      // The jacks stand out of the modulator's box on their barrels, as the photograph has them.
-      expect(overlaps(barrelOf(jack), RF)).toBe(true);
-      expect(overlaps(barrelOf(jack), box)).toBe(true);
-    }
+    // The jacks stand out of the modulator's box, as the photograph has them.
+    expect(JACKS.video.x).toBeGreaterThan(RF.x + RF.width);
+    expect(JACKS.audio.x).toBeGreaterThan(RF.x + RF.width);
+    expect(JACKS.rf.y).toBeGreaterThan(RF.y + RF.height);
   });
 
   it("runs no wire over a part that is not its own, small parts aside", () => {

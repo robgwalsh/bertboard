@@ -15,7 +15,7 @@ interface ExplorerProps {
  * The home page: the Hardware panel across the whole page, showing a
  * console just switched on, for learning what each part of it is and does,
  * and the way to everything else: its empty cartridge slot opens the Play
- * menu. No data flows, so there is nothing to pause or select; every part
+ * dialog. No data flows, so there is nothing to pause or select; every part
  * can still be opened.
  */
 export function Explorer({ exhibit, onFillSlot }: ExplorerProps) {

@@ -16,35 +16,55 @@ import cv2
 import numpy as np
 
 from . import config as configs
-from . import font
-from .copper import bridge, carried, founded, outlines, split, traces, widths
+from . import font, paint
+from .copper import bridge, carried, founded, outlines, rounded, split, traces, widths
 from .emit import module
 from .geometry import squared_ring
 from .labels import fit, inside_any, mask_of
-from .masks import bodies, copper_mask, copper_raw, erased, hidden, ink, labelled, patches, printing, region_board
-from .pads import contacts, legs, pads, solder, soldered
+from .masks import bodies, copper_mask, copper_raw, erased, frame, hidden, ink, labelled, patches, printing, region_board
+from .pads import contacts, fills, legs, pads, solder, soldered
 from .photo import photograph
 from .silk import graphics, off_pads, off_parts, off_solder
 from .skeleton import track_width
 
 
-def trace(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> dict[str, Any]:
-    """A region's copper, pads and printing, traced from the photograph; none where it asks for none."""
-    if not region.get("trace", False):
-        return {"outline": [], "contacts": [], "plating": [], "patches": [], "pours": [], "traces": [], "trace_widths": [], "track_width": 0.0, "pads": [], "pad_radius": 0.0,
-                "silk": [], "silk_width": 0.0, "labels": [], "legs": [[] for _ in region.get("parts", [])], "pour_mask": None}
+def reading(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> dict[str, Any]:
+    """How a traced region's photograph is read, before any of it is drawn:
+    its board, its traced edge, its bare metal, its copper, a solder side's
+    fills, and its pads with their radius; as its paint has them, if the
+    board has paint (`paint.painted`)."""
     board, outline, metal = region_board(lab, region, t)
     covered = hidden(lab, board, t)
     # Cleaned after it is carried: a speck of copper seen through a letter
     # is copper, not a speck, once the letter round it is.
     seen = copper_raw(lab, board & ~covered, t)
     copper = copper_mask(founded(carried(seen, covered, board, t["hidden_reach"], t["hidden_bordered"]), seen, covered, t))
-    pour, tracks = split(copper, t)
-    pads_found, pad_radius = pads(lab, board, t)
+    # A region that asks for its solder as shapes has no pads beside them.
+    solder_side = region.get("solder", False)
+    filled = fills(lab, board, t) if solder_side else np.zeros(board.shape, bool)
+    pads_found, pad_radius = ([], 0.0) if solder_side else pads(lab, board, t)
     # Ink can be solder's colour, and a letter's loop as round as a pad: a
     # reviewed label's box holds text, so nothing found in it is a pad.
     text_boxes = labelled(lab.shape, region)
-    pads_found = [(x, y) for x, y in pads_found if not text_boxes[y, x]]
+    read = {"board": board, "outline": outline, "metal": metal, "copper": copper, "filled": filled,
+            "pads": [(x, y) for x, y in pads_found if not text_boxes[y, x]], "pad_radius": pad_radius}
+    return read if region.get("paint") is None else paint.painted(read, region["paint"], t["pad_area"][1], solder_side)
+
+
+def trace(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> dict[str, Any]:
+    """A region's copper, pads and printing, traced from the photograph; none where it asks for none."""
+    if not region.get("trace", False):
+        return {"outline": [], "contacts": [], "plating": [], "frame": [], "patches": [], "pours": [], "traces": [], "trace_widths": [], "track_width": 0.0, "pads": [], "pad_radius": 0.0, "solder": [],
+                "silk": [], "silk_width": 0.0, "labels": [], "legs": [[] for _ in region.get("parts", [])], "pour_mask": None}
+    read = reading(lab, region, t)
+    board, outline, metal, filled = read["board"], read["outline"], read["metal"], read["filled"]
+    pads_found, pad_radius = read["pads"], read["pad_radius"]
+    pour, tracks = split(read["copper"], t)
+    # A board laid out by hand has no square legs to find: its copper's
+    # edges are curves, drawn as the photograph has them, rounded of grain.
+    curved = region.get("curved", False)
+    if curved:
+        pour = rounded(pour, t["pour_smooth"])
     strokes = ink(lab, board, region, t)
     # Erased printing is still ink: the pour runs on under it, closed over
     # its letters, and nothing in it is a pad or a track.
@@ -79,12 +99,17 @@ def trace(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> dict[st
              for ring in shape]
             for shape in outlines(metal, t["metal_close"] ** 2, 0)
         ],
+        "frame": [
+            [squared_ring(ring, t["metal_simplify"], t["metal_snap"], t["metal_merge"], t["metal_corner"], t["metal_bump"])
+             for ring in shape]
+            for shape in outlines(frame(lab, region, outline, t), t["metal_close"] ** 2, 0)
+        ],
         "patches": [
             [squared_ring(ring, t["pour_simplify"], t["pour_snap"], t["pour_merge"], t["pour_corner"], t["pour_bump"])
              for ring in shape]
             for shape in outlines(patches(lab, board, region, t), t["min_silk"], 0)
         ],
-        "pours": [
+        "pours": outlines(pour, t["min_pour"] / 10, t["pour_simplify"]) if curved else [
             rings for rings in (
                 [squared for squared in (
                     squared_ring(ring, t["pour_simplify"], t["pour_snap"], t["pour_merge"], t["pour_corner"], t["pour_bump"])
@@ -98,6 +123,7 @@ def trace(lab: np.ndarray, region: dict[str, Any], t: dict[str, Any]) -> dict[st
         "track_width": usual,
         "pads": pads_found,
         "pad_radius": pad_radius,
+        "solder": [shape[0] for shape in outlines(filled, t["pad_area"][0], t["solder_simplify"])],
         # What is left of a label's ink round its fitted strokes is not graphics.
         "silk": [shape for shape in graphics(drawn, t) if not inside_any(shape, fitted, 0.15)],
         "silk_width": track_width(strokes),
@@ -124,6 +150,7 @@ def board(region: dict[str, Any], traced: dict[str, Any]) -> dict[str, Any]:
         "outline": traced["outline"],
         "contacts": traced["contacts"],
         "plating": [[ring.tolist() for ring in shape] for shape in traced["plating"]],
+        "frame": [[np.round(ring, 1).tolist() for ring in shape] for shape in traced["frame"]],
         "patches": [[np.round(ring, 1).tolist() for ring in shape] for shape in traced["patches"]],
         "pours": [[np.round(ring, 1).tolist() for ring in shape] for shape in traced["pours"]],
         "traces": [line.tolist() for line in traced["traces"]],
@@ -131,11 +158,11 @@ def board(region: dict[str, Any], traced: dict[str, Any]) -> dict[str, Any]:
         "trackWidth": traced["track_width"],
         "pads": [list(pad) for pad in sorted(pads_found)],
         "padRadius": traced["pad_radius"],
+        "curved": region.get("curved", False),
+        "solder": [ring.tolist() for ring in traced["solder"]],
         "silk": [line.tolist() for line in traced["silk"]],
         "silkWidth": traced["silk_width"],
         "labels": [{key: label[key] for key in LABEL_KEYS if key in label} for label in traced["labels"]],
-        "blobs": region.get("blobs", []),
-        "gaps": region.get("gaps", []),
     }
 
 
@@ -144,14 +171,15 @@ def draw_debug(debug: np.ndarray, traced: dict[str, Any]) -> None:
     debug[traced["pour_mask"]] = (40, 110, 40)
     if traced["outline"]:
         cv2.polylines(debug, [np.array(traced["outline"], np.int32).reshape(-1, 1, 2)], True, (255, 160, 60), 3)
-    for shape in traced["plating"]:
+    for shape in traced["plating"] + traced["frame"]:
         cv2.polylines(debug, [np.round(ring).astype(np.int32).reshape(-1, 1, 2) for ring in shape], True, (255, 255, 0), 3)
     for quad in traced["contacts"]:
         cv2.polylines(debug, [np.array(quad, np.int32).reshape(-1, 1, 2)], True, (60, 200, 255), 3)
     for line in traced["traces"]:
         cv2.polylines(debug, [line.reshape(-1, 1, 2)], False, (80, 255, 255), 2)
     for shape in traced["pours"]:
-        cv2.polylines(debug, [ring.reshape(-1, 1, 2) for ring in shape], True, (60, 200, 60), 2)
+        cv2.polylines(debug, [np.round(ring).astype(np.int32).reshape(-1, 1, 2) for ring in shape], True, (60, 200, 60), 2)
+    cv2.polylines(debug, [ring.reshape(-1, 1, 2) for ring in traced["solder"]], True, (255, 80, 255), 2)
     for x, y in traced["pads"]:
         cv2.circle(debug, (x, y), 14, (255, 80, 255), 3)
     for line in traced["silk"]:
@@ -171,6 +199,10 @@ def main(argv: list[str]) -> None:
     image = photograph(config, argv[2])
     if image is None:
         sys.exit(f"trace-board: cannot read {argv[2]}")
+    try:
+        paint.attach(config, image.shape)
+    except paint.PaintError as error:
+        sys.exit(f"trace-board: {error}")
     lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
     debug = image // 3 if len(argv) > 4 else None
     regions = {}

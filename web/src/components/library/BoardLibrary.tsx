@@ -33,9 +33,9 @@ interface BoardLibraryProps {
   readonly onOpen: (entry: string | undefined) => void;
 }
 
-/** The library's two shelves. */
+/** The library's shelves. */
 const SHELVES = [
-  { shelf: "boards", title: "Boards" },
+  { shelf: "boards", title: "Cartridge boards" },
   { shelf: "tricks", title: "Tricks" },
 ] as const;
 
@@ -61,13 +61,15 @@ export const BoardLibrary = memo(function BoardLibrary({
   const study = entry === undefined ? undefined : studyByEntry(entry);
   if (study !== undefined) {
     return (
-      <div className="library" key={study.id}>
-        <CaseStudyPage
-          study={study}
-          onBack={() => {
-            onOpen(undefined);
-          }}
-        />
+      <div className="library library--page" key={study.id}>
+        <div className="library__body">
+          <CaseStudyPage
+            study={study}
+            onBack={() => {
+              onOpen(undefined);
+            }}
+          />
+        </div>
       </div>
     );
   }
@@ -88,28 +90,26 @@ export const BoardLibrary = memo(function BoardLibrary({
   );
   return (
     <div className="library">
-      <header className="library__head">
-        <h2 id="library-title">Board Library</h2>
-        <div className="library__shelves" role="tablist" aria-label="Shelves">
-          {SHELVES.map((choice) => (
-            <button
-              key={choice.shelf}
-              type="button"
-              role="tab"
-              aria-selected={shelf === choice.shelf}
-              onClick={() => {
-                setShelf(choice.shelf);
-              }}
-            >
-              {choice.title}
-            </button>
-          ))}
-        </div>
-      </header>
-      {shelf === "tricks" ? (
-        <TrickShelf onOpen={onOpen} />
-      ) : (
-        <>
+      <div className="library__top">
+        <header className="library__head">
+          <h2 id="library-title">Board Library</h2>
+          <div className="library__shelves" role="tablist" aria-label="Shelves">
+            {SHELVES.map((choice) => (
+              <button
+                key={choice.shelf}
+                type="button"
+                role="tab"
+                aria-selected={shelf === choice.shelf}
+                onClick={() => {
+                  setShelf(choice.shelf);
+                }}
+              >
+                {choice.title}
+              </button>
+            ))}
+          </div>
+        </header>
+        {shelf === "boards" && (
           <div className="library__search">
             <input
               type="search"
@@ -136,36 +136,40 @@ export const BoardLibrary = memo(function BoardLibrary({
                 : `${String(found.length)} of ${String(BOARD_ENTRIES.length)} boards`}
             </span>
           </div>
-          <p className="library__hint">
-            Point at a part to see the addresses it answers, or at an address range to see the parts
-            behind it. A board opens its page on the NESdev wiki.
-          </p>
-          {runningEntry !== undefined && found.includes(runningEntry) && (
-            <section className="library__family" aria-labelledby="family-running">
-              <h3 id="family-running">In the console now</h3>
-              <ol className="board-rows">{row(runningEntry)}</ol>
-            </section>
-          )}
-          {FAMILIES.map((heading) => {
-            const members = found.filter(
-              (member) => member.family === heading.family && member !== runningEntry,
-            );
-            return (
-              members.length > 0 && (
-                <section
-                  key={heading.family}
-                  className="library__family"
-                  aria-labelledby={`family-${heading.family}`}
-                >
-                  <h3 id={`family-${heading.family}`}>{heading.title}</h3>
-                  <ol className="board-rows">{members.map(row)}</ol>
-                </section>
-              )
-            );
-          })}
-          {found.length === 0 && <p className="library__none">No board matches “{query}”.</p>}
-        </>
-      )}
+        )}
+      </div>
+      <div className="library__body">
+        {shelf === "tricks" ? (
+          <TrickShelf onOpen={onOpen} />
+        ) : (
+          <>
+            {runningEntry !== undefined && found.includes(runningEntry) && (
+              <section className="library__family" aria-labelledby="family-running">
+                <h3 id="family-running">In the console now</h3>
+                <ol className="board-rows">{row(runningEntry)}</ol>
+              </section>
+            )}
+            {FAMILIES.map((heading) => {
+              const members = found.filter(
+                (member) => member.family === heading.family && member !== runningEntry,
+              );
+              return (
+                members.length > 0 && (
+                  <section
+                    key={heading.family}
+                    className="library__family"
+                    aria-labelledby={`family-${heading.family}`}
+                  >
+                    <h3 id={`family-${heading.family}`}>{heading.title}</h3>
+                    <ol className="board-rows">{members.map(row)}</ol>
+                  </section>
+                )
+              );
+            })}
+            {found.length === 0 && <p className="library__none">No board matches “{query}”.</p>}
+          </>
+        )}
+      </div>
     </div>
   );
 });

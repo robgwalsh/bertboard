@@ -1,35 +1,46 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
-import { META_ACTIONS, actionLabel, type Action } from "../input/actions";
-import { RESERVED_KEYS, controlsFor, keysFor } from "../input/bindings";
-import { BUTTON_NAMES } from "../input/buttons";
-import { activeControl, anyActive, controlLabel, copyPad, type PadState } from "../input/gamepad";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ACTION_GROUPS, actionLabel, type Action, type ActionGroup } from "../input/actions";
+import { RESERVED_KEYS, controlsFor, keysFor, type Bindings } from "../input/bindings";
+import { ControlListener } from "../input/control-listener";
+import { anyActive, controlLabel, copyPad, type PadState } from "../input/gamepad";
 import { keyLabel } from "../input/keyboard";
-import { KEYBOARD, NO_DEVICE, PLAYERS, type Device, type PadInfo } from "../input/players";
+import {
+  KEYBOARD,
+  NO_DEVICE,
+  PLAYERS,
+  type Device,
+  type PadInfo,
+  type Player,
+} from "../input/players";
 import { useSession, useSessionState } from "./session-context";
+import { useBackdropPress } from "./use-backdrop-press";
 
-/** The rows of the bindings table: the console's buttons, then the emulator's own controls. */
-const GROUPS: readonly { readonly name: string; readonly actions: readonly Action[] }[] = [
-  { name: "Console", actions: BUTTON_NAMES },
-  { name: "Emulator", actions: META_ACTIONS },
-];
+/** Every action, in the order Set keyboard and Set gamepad go through them. */
+const EVERY_ACTION = ACTION_GROUPS.flatMap((group) => group.actions);
 
-/** The binding the user is choosing a key or control for. */
-type Capture =
-  | { readonly kind: "key"; readonly action: Action }
-  | {
-      readonly kind: "control";
-      readonly action: Action;
-      /** Each pad as it was when the choosing began, by index. */
-      readonly resting: ReadonlyMap<number, PadState>;
-    };
+/** What is bound: an action's keys, or its gamepad controls. */
+type Scheme = "keyboard" | "gamepad";
+
+/**
+ * The binding the user is choosing a key or control for, and the ones to
+ * choose after it: none for a binding clicked, the rest of the actions for
+ * Set keyboard and Set gamepad.
+ */
+type Capture = {
+  readonly action: Action;
+  readonly next: readonly Action[];
+  /** How many bindings this goes through from its start to its end. */
+  readonly total: number;
+} & (
+  | { readonly scheme: "keyboard" }
+  | { readonly scheme: "gamepad"; readonly listener: ControlListener }
+);
+
+/** The capture of the binding after `capture`'s; undefined after the last. */
+function following(capture: Capture): Capture | undefined {
+  const [action, ...next] = capture.next;
+  return action === undefined ? undefined : { ...capture, action, next };
+}
 
 function padName(pad: PadInfo): string {
   return `Gamepad ${String(pad.index + 1)}`;
@@ -50,24 +61,48 @@ function deviceOf(value: string): Device {
 }
 
 function captureText(capture: Capture): string {
+  const wanted =
+    capture.scheme === "keyboard" ? "Press a key for" : "Press a control on any gamepad for";
   const action = actionLabel(capture.action);
-  return capture.kind === "key"
-    ? `Press a key for ${action}. Escape cancels.`
-    : `Press a control on any gamepad for ${action}. Escape cancels.`;
+  return capture.total === 1
+    ? `${wanted} ${action}. Escape cancels.`
+    : `${wanted} ${action}, ${String(capture.total - capture.next.length)} of ${String(capture.total)}. Escape stops.`;
 }
 
-/**
- * Whether a mouse event fell on the backdrop: on the dialog itself but
- * outside its box, as the backdrop belongs to the dialog element.
- */
-function onBackdrop(event: MouseEvent<HTMLDialogElement>): boolean {
-  const box = event.currentTarget.getBoundingClientRect();
+interface PlayerDeviceProps {
+  readonly player: Player;
+  readonly device: Device;
+  readonly pads: readonly PadInfo[];
+  /** Whether a control of the player's pad is held, to tell pads apart. */
+  readonly lit: boolean;
+  readonly onChoose: (device: Device) => void;
+}
+
+/** The device a player plays with. */
+function PlayerDevice({ player, device, pads, lit, onChoose }: PlayerDeviceProps) {
+  const pad = device.kind === "pad" ? pads.find((info) => info.index === device.index) : undefined;
   return (
-    event.target === event.currentTarget &&
-    (event.clientX < box.left ||
-      event.clientX > box.right ||
-      event.clientY < box.top ||
-      event.clientY > box.bottom)
+    <label className="controls__player" title={pad?.id}>
+      {pad !== undefined && (
+        <span className={lit ? "controls__light controls__light--on" : "controls__light"} />
+      )}
+      <span>Player {player}</span>
+      <select
+        aria-label={`Player ${String(player)} plays with`}
+        value={deviceValue(device)}
+        onChange={(event) => {
+          onChoose(deviceOf(event.currentTarget.value));
+        }}
+      >
+        <option value="keyboard">Keyboard</option>
+        {pads.map((info) => (
+          <option key={info.index} value={deviceValue({ kind: "pad", index: info.index })}>
+            {padName(info)}
+          </option>
+        ))}
+        <option value="none">Nothing</option>
+      </select>
+    </label>
   );
 }
 
@@ -80,11 +115,11 @@ interface BindingProps {
   /** What is bound now: one chip for each key or control. */
   readonly chips: readonly ReactNode[];
   readonly onChoose: () => void;
-  /** Leaves the action with nothing bound; offered only while something is. */
+  /** Leaves the action with nothing bound. */
   readonly onClear: () => void;
 }
 
-/** A cell of the bindings table: what is bound, and a click to bind another. */
+/** What is bound to an action: a click binds another, and Delete leaves it unset. */
 function Binding({
   name,
   choosing,
@@ -94,48 +129,128 @@ function Binding({
   onChoose,
   onClear,
 }: BindingProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  // Set keyboard and Set gamepad move from binding to binding: the focus goes
+  // along, which brings the one being chosen into view.
+  useEffect(() => {
+    if (choosing) {
+      ref.current?.focus();
+    }
+  }, [choosing]);
+  const unset = chips.length === 0 && !choosing;
   return (
-    <div className="controls__cell">
-      <button
-        type="button"
-        className="controls__binding"
-        aria-pressed={choosing}
-        aria-label={name}
-        disabled={disabled}
-        onClick={onChoose}
-      >
-        {choosing ? prompt : chips.length === 0 ? "—" : chips}
-      </button>
-      {chips.length > 0 && (
-        <button
-          type="button"
-          className="controls__clear"
-          aria-label={`Clear ${name}`}
-          title="Leave unset"
-          onClick={onClear}
-        >
-          <svg viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M2 2l6 6M8 2l-6 6" />
-          </svg>
-        </button>
-      )}
-    </div>
+    <button
+      ref={ref}
+      type="button"
+      className={unset ? "controls__binding controls__binding--unset" : "controls__binding"}
+      aria-pressed={choosing}
+      aria-label={name}
+      disabled={disabled}
+      onClick={onChoose}
+      onKeyDown={(event) => {
+        if (event.code === "Delete" && !choosing) {
+          onClear();
+        }
+      }}
+    >
+      {choosing ? prompt : unset ? "Not set" : chips}
+    </button>
+  );
+}
+
+interface GroupProps {
+  readonly group: ActionGroup;
+  readonly bindings: Bindings;
+  readonly capture: Capture | undefined;
+  readonly hasPads: boolean;
+  readonly onChoose: (scheme: Scheme, action: Action) => void;
+  readonly onClear: (scheme: Scheme, action: Action) => void;
+}
+
+/** A group's actions, each with its keys and its gamepad controls. */
+function Group({ group, bindings, capture, hasPads, onChoose, onClear }: GroupProps) {
+  return (
+    <table className="controls__group">
+      <thead>
+        <tr>
+          <th scope="col">{group.name}</th>
+          <th scope="col">Keyboard</th>
+          <th scope="col">Gamepad</th>
+        </tr>
+      </thead>
+      <tbody>
+        {group.actions.map((action) => {
+          const label = actionLabel(action);
+          // Both Shifts print as "Shift": name each label once.
+          const keys = [...new Set(keysFor(bindings, action).map(keyLabel))];
+          const controls = controlsFor(bindings, action).map((control) =>
+            controlLabel(control, true),
+          );
+          return (
+            <tr key={action}>
+              <th scope="row">{label}</th>
+              <td>
+                <Binding
+                  name={`${label} on the keyboard: ${keys.length === 0 ? "no key" : keys.join(" or ")}`}
+                  choosing={capture?.scheme === "keyboard" && capture.action === action}
+                  prompt="Press a key…"
+                  chips={keys.map((key) => (
+                    <kbd key={key}>{key}</kbd>
+                  ))}
+                  onChoose={() => {
+                    onChoose("keyboard", action);
+                  }}
+                  onClear={() => {
+                    onClear("keyboard", action);
+                  }}
+                />
+              </td>
+              <td>
+                <Binding
+                  name={`${label} on the gamepad: ${controls.length === 0 ? "nothing" : controls.join(" or ")}`}
+                  choosing={capture?.scheme === "gamepad" && capture.action === action}
+                  prompt="Press a control…"
+                  disabled={!hasPads}
+                  chips={controls.map((control) => (
+                    <span key={control} className="controls__chip">
+                      {control}
+                    </span>
+                  ))}
+                  onChoose={() => {
+                    onChoose("gamepad", action);
+                  }}
+                  onClear={() => {
+                    onClear("gamepad", action);
+                  }}
+                />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
 /**
  * The bar's Controls button, and its dialog: the device each player plays
- * with, then the two schemes side by side, the keyboard's and the gamepads',
- * each binding the console's buttons and the emulator's own controls.
- * Choosing a binding waits for the key or control to use instead.
+ * with, then every action by group, in columns, with its key and its gamepad
+ * control. Choosing a binding waits for the key or control to use instead;
+ * Set keyboard and Set gamepad wait for one for every action in turn.
  */
 export function ControlsDialog() {
   const session = useSession();
   const { bindings, pads, devices } = useSessionState();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // The key last pressed for a binding, or to stop choosing, until it comes
+  // up: holding it must not also work the button that has the focus, or
+  // close the dialog.
+  const takenKeyRef = useRef<string | undefined>(undefined);
   // Whether the press that ends in a click began on the backdrop, so a drag
   // from inside the dialog that is let go outside it does not close it.
-  const pressedBackdropRef = useRef(false);
+  const backdrop = useBackdropPress((dialog) => {
+    dialog.close();
+  });
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [capture, setCapture] = useState<Capture | undefined>();
@@ -154,14 +269,12 @@ export function ControlsDialog() {
     };
   }, [open, session]);
 
-  // While the dialog is open, watch the pads: to light the ones in use, and
-  // to take the control pressed when one is being chosen.
+  // While the dialog is open, light the pads in use.
   useEffect(() => {
     if (!open) {
       return undefined;
     }
     const resting = new Map<number, PadState>();
-    let shown: ReadonlySet<number> = new Set();
     let handle = 0;
     const poll = () => {
       const lit = new Set<number>();
@@ -175,16 +288,33 @@ export function ControlsDialog() {
         if (anyActive(pad, rest)) {
           lit.add(info.index);
         }
-        const before = capture?.kind === "control" ? capture.resting.get(info.index) : undefined;
-        const control = before === undefined ? undefined : activeControl(pad, before);
-        if (capture !== undefined && control !== undefined) {
-          session.bindControl(control, capture.action);
-          setCapture(undefined);
-        }
       }
-      if (lit.size !== shown.size || [...lit].some((index) => !shown.has(index))) {
-        shown = lit;
-        setActive(lit);
+      setActive((shown) =>
+        lit.size === shown.size && [...lit].every((index) => shown.has(index)) ? shown : lit,
+      );
+      handle = requestAnimationFrame(poll);
+    };
+    handle = requestAnimationFrame(poll);
+    return () => {
+      cancelAnimationFrame(handle);
+    };
+  }, [open, pads, session]);
+
+  // While a gamepad control is being chosen, take the one pressed.
+  useEffect(() => {
+    if (capture?.scheme !== "gamepad") {
+      return undefined;
+    }
+    let handle = 0;
+    const poll = (now: number) => {
+      for (const info of pads) {
+        const pad = session.readPad(info.index);
+        const control = pad === undefined ? undefined : capture.listener.poll(pad, now);
+        if (control !== undefined) {
+          session.bindControl(control, capture.action);
+          setCapture(following(capture));
+          return;
+        }
       }
       handle = requestAnimationFrame(poll);
     };
@@ -192,46 +322,88 @@ export function ControlsDialog() {
     return () => {
       cancelAnimationFrame(handle);
     };
-  }, [open, pads, capture, session]);
+  }, [pads, capture, session]);
+
+  const clear = (scheme: Scheme, action: Action) => {
+    if (scheme === "keyboard") {
+      session.unbindKeys(action);
+    } else {
+      session.unbindControls(action);
+    }
+  };
+
+  /** Goes on from `capture`'s binding to the next, if there is one. */
+  const goOn = (from: Capture) => {
+    setNotice(undefined);
+    setCapture(following(from));
+  };
+
+  const leaveUnset = (from: Capture) => {
+    clear(from.scheme, from.action);
+    goOn(from);
+  };
+
+  const stop = () => {
+    setNotice(undefined);
+    setCapture(undefined);
+  };
+
+  /** Waits for a key or control for each of `actions` in turn. */
+  const choose = (scheme: Scheme, actions: readonly Action[]) => {
+    const [action, ...next] = actions;
+    if (action === undefined) {
+      return;
+    }
+    const binding = { action, next, total: actions.length };
+    setNotice(undefined);
+    setCapture(
+      scheme === "keyboard"
+        ? { ...binding, scheme }
+        : {
+            ...binding,
+            scheme,
+            listener: new ControlListener(
+              pads.flatMap((info) => session.readPad(info.index) ?? []),
+            ),
+          },
+    );
+  };
 
   const keyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.repeat && event.code === takenKeyRef.current) {
+      event.preventDefault();
+      return;
+    }
     if (capture === undefined) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
+    if (event.repeat) {
+      return;
+    }
+    takenKeyRef.current = event.code;
     if (event.code === "Escape") {
-      setCapture(undefined);
-      return;
-    }
-    if (capture.kind !== "key") {
-      return;
-    }
-    if (RESERVED_KEYS.has(event.code)) {
-      setNotice(`${keyLabel(event.code)} is kept by the page. Choose another key.`);
-    } else if (session.bindKey(event.code, capture.action)) {
-      setCapture(undefined);
-      setNotice(undefined);
-    }
-  };
-
-  const choose = (next: Capture | undefined) => {
-    setNotice(undefined);
-    setCapture(next);
-  };
-
-  const chooseControl = (action: Action) => {
-    const resting = new Map<number, PadState>();
-    for (const info of pads) {
-      const pad = session.readPad(info.index);
-      if (pad !== undefined) {
-        resting.set(info.index, copyPad(pad));
+      stop();
+    } else if (event.code === "Delete") {
+      leaveUnset(capture);
+    } else if (capture.scheme === "keyboard") {
+      if (RESERVED_KEYS.has(event.code)) {
+        setNotice(`${keyLabel(event.code)} is kept by the page. Choose another key.`);
+      } else if (session.bindKey(event.code, capture.action)) {
+        goOn(capture);
       }
     }
-    choose({ kind: "control", action, resting });
   };
 
-  const status = notice ?? (capture === undefined ? undefined : captureText(capture));
+  const keyUp = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.code === takenKeyRef.current) {
+      // Space works a button as it comes up.
+      event.preventDefault();
+      takenKeyRef.current = undefined;
+    }
+  };
+
   const padCount = pads.length === 1 ? "1 pad" : `${String(pads.length)} pads`;
   const unknown = pads.filter((pad) => !pad.standard);
 
@@ -254,29 +426,39 @@ export function ControlsDialog() {
         aria-labelledby={titleId}
         data-own-keys
         onKeyDown={keyDown}
-        onMouseDown={(event) => {
-          pressedBackdropRef.current = onBackdrop(event);
-        }}
-        onClick={(event) => {
-          if (pressedBackdropRef.current && onBackdrop(event)) {
-            event.currentTarget.close();
-          }
-          pressedBackdropRef.current = false;
-        }}
+        onKeyUp={keyUp}
+        onMouseDown={backdrop.onMouseDown}
+        onClick={backdrop.onClick}
         onCancel={(event) => {
           if (capture !== undefined) {
             event.preventDefault();
-            setCapture(undefined);
+            stop();
           }
         }}
         onClose={() => {
           setOpen(false);
-          setCapture(undefined);
-          setNotice(undefined);
+          stop();
         }}
       >
-        <div className="dialog__head">
+        <div className="controls__head">
           <h2 id={titleId}>Controls</h2>
+          <div className="controls__players" role="group" aria-label="Players">
+            {PLAYERS.map((player) => {
+              const device = devices[player];
+              return (
+                <PlayerDevice
+                  key={player}
+                  player={player}
+                  device={device}
+                  pads={pads}
+                  lit={device.kind === "pad" && active.has(device.index)}
+                  onChoose={(chosen) => {
+                    session.setDevice(player, chosen);
+                  }}
+                />
+              );
+            })}
+          </div>
           <button
             type="button"
             className="dialog__close"
@@ -292,172 +474,120 @@ export function ControlsDialog() {
           </button>
         </div>
 
-        <div className="controls__players" role="group" aria-label="Players">
-          {PLAYERS.map((player) => {
-            const device = devices[player];
-            const pad =
-              device.kind === "pad" ? pads.find((info) => info.index === device.index) : undefined;
-            return (
-              <div key={player} className="controls__player">
-                <label className="controls__player-head">
-                  <span>Player {player}</span>
-                  <select
-                    aria-label={`Player ${String(player)} plays with`}
-                    value={deviceValue(device)}
-                    onChange={(event) => {
-                      session.setDevice(player, deviceOf(event.currentTarget.value));
-                    }}
-                  >
-                    <option value="keyboard">Keyboard</option>
-                    {pads.map((info) => (
-                      <option
-                        key={info.index}
-                        value={deviceValue({ kind: "pad", index: info.index })}
-                      >
-                        {padName(info)}
-                      </option>
-                    ))}
-                    <option value="none">Nothing</option>
-                  </select>
-                </label>
-                <p className="controls__device">
-                  {pad !== undefined && (
-                    <span
-                      className={
-                        active.has(pad.index)
-                          ? "controls__light controls__light--on"
-                          : "controls__light"
-                      }
-                      aria-hidden
-                    />
-                  )}
-                  <span className="controls__device-name">
-                    {pad?.id ??
-                      (device.kind === "keyboard" ? "The keyboard scheme" : "Not playing")}
-                  </span>
-                </p>
-              </div>
-            );
-          })}
+        <div className="controls__body">
+          {pads.length === 0 && (
+            <p className="controls__note">
+              No gamepad found. Connect one and press a button on it: browsers only show a gamepad
+              to a page once a button is pressed.
+            </p>
+          )}
+          {unknown.length > 0 && (
+            <p className="controls__note">
+              The browser does not know the layout of {unknown.map(padName).join(" and ")}, so its
+              controls are numbered, not named. Set gamepad goes through them all.
+            </p>
+          )}
+          <div className="controls__groups">
+            {ACTION_GROUPS.map((group) => (
+              <Group
+                key={group.name}
+                group={group}
+                bindings={bindings}
+                capture={capture}
+                hasPads={pads.length > 0}
+                onChoose={(scheme, action) => {
+                  choose(scheme, [action]);
+                }}
+                onClear={clear}
+              />
+            ))}
+          </div>
         </div>
-        {pads.length === 0 && (
-          <p className="dialog__text">
-            No gamepad found. Connect one and press a button on it: browsers only show a gamepad to
-            a page once a button is pressed.
-          </p>
-        )}
-        {unknown.length > 0 && (
-          <p className="dialog__text">
-            The browser does not know the layout of {unknown.map(padName).join(" and ")}, so its
-            controls are numbered, not named, and may need binding.
-          </p>
-        )}
 
-        <p className="controls__status" role="status">
-          {status ??
-            "Click a binding, then press the key or control to use instead; × leaves it unset."}
-        </p>
-        <table className="controls__table">
-          <thead>
-            <tr>
-              <th scope="col">Action</th>
-              <th scope="col">Keyboard</th>
-              <th scope="col">Controller</th>
-            </tr>
-          </thead>
-          {GROUPS.map((group) => (
-            <tbody key={group.name}>
-              <tr>
-                <th scope="rowgroup" colSpan={3} className="controls__group">
-                  {group.name}
-                </th>
-              </tr>
-              {group.actions.map((action) => {
-                const label = actionLabel(action);
-                // Both Shifts print as "Shift": name each label once.
-                const keys = [...new Set(keysFor(bindings, action).map(keyLabel))];
-                const controls = controlsFor(bindings, action).map((control) =>
-                  controlLabel(control, true),
-                );
-                return (
-                  <tr key={action}>
-                    <th scope="row">{label}</th>
-                    <td>
-                      <Binding
-                        name={`${label} on the keyboard: ${keys.length === 0 ? "no key" : keys.join(" or ")}`}
-                        choosing={capture?.kind === "key" && capture.action === action}
-                        prompt="Press a key…"
-                        chips={keys.map((key) => (
-                          <kbd key={key}>{key}</kbd>
-                        ))}
-                        onChoose={() => {
-                          choose({ kind: "key", action });
-                        }}
-                        onClear={() => {
-                          choose(undefined);
-                          session.unbindKeys(action);
-                        }}
-                      />
-                    </td>
-                    <td>
-                      <Binding
-                        name={`${label} on the controller: ${controls.length === 0 ? "nothing" : controls.join(" or ")}`}
-                        choosing={capture?.kind === "control" && capture.action === action}
-                        prompt="Press a control…"
-                        disabled={pads.length === 0}
-                        chips={controls.map((control) => (
-                          <span key={control} className="controls__chip">
-                            {control}
-                          </span>
-                        ))}
-                        onChoose={() => {
-                          chooseControl(action);
-                        }}
-                        onClear={() => {
-                          choose(undefined);
-                          session.unbindControls(action);
-                        }}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          ))}
-          <tfoot>
-            <tr>
-              <td />
-              <td>
+        <div className="controls__foot">
+          <p
+            className={
+              capture === undefined ? "controls__status" : "controls__status controls__status--on"
+            }
+            role="status"
+          >
+            {notice ??
+              (capture === undefined
+                ? "Click a binding to change it. Delete leaves it unset."
+                : captureText(capture))}
+          </p>
+          {capture === undefined ? (
+            <>
+              <button
+                type="button"
+                title="Press a key for every control, one after another"
+                onClick={() => {
+                  choose("keyboard", EVERY_ACTION);
+                }}
+              >
+                Set keyboard
+              </button>
+              <button
+                type="button"
+                title={
+                  pads.length === 0
+                    ? "Connect a gamepad first"
+                    : "Press a gamepad control for every control, one after another"
+                }
+                disabled={pads.length === 0}
+                onClick={() => {
+                  choose("gamepad", EVERY_ACTION);
+                }}
+              >
+                Set gamepad
+              </button>
+              <button
+                type="button"
+                className="button--quiet"
+                onClick={() => {
+                  session.resetKeyboard();
+                }}
+              >
+                Reset keyboard
+              </button>
+              <button
+                type="button"
+                className="button--quiet"
+                onClick={() => {
+                  session.resetController();
+                }}
+              >
+                Reset gamepad
+              </button>
+            </>
+          ) : (
+            <>
+              {capture.total > 1 && (
                 <button
                   type="button"
-                  className="button--quiet"
+                  title="Keep what is bound now, and go on to the next"
                   onClick={() => {
-                    choose(undefined);
-                    session.resetKeyboard();
+                    goOn(capture);
                   }}
                 >
-                  Reset keyboard
+                  Skip
                 </button>
-              </td>
-              <td>
-                <button
-                  type="button"
-                  className="button--quiet"
-                  onClick={() => {
-                    choose(undefined);
-                    session.resetController();
-                  }}
-                >
-                  Reset controller
-                </button>
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-        <p className="dialog__text controls__fixed">
-          Always: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> builds and runs from the editor; <kbd>Tab</kbd>{" "}
-          moves between controls; <kbd>Escape</kbd> closes this.
-        </p>
+              )}
+              <button
+                type="button"
+                title="Bind nothing (Delete)"
+                onClick={() => {
+                  leaveUnset(capture);
+                }}
+              >
+                Leave unset
+              </button>
+              <button type="button" title="Escape" onClick={stop}>
+                {capture.total > 1 ? "Stop" : "Cancel"}
+              </button>
+            </>
+          )}
+        </div>
       </dialog>
     </>
   );

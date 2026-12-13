@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lengthOf, octilinear, pathOf, type Point } from "./board-trace";
+import { curveOf, lengthOf, octilinear, pathOf, type Point } from "./board-trace";
 
 describe("octilinear", () => {
   const angles = (points: readonly Point[]) =>
@@ -55,6 +55,31 @@ describe("octilinear", () => {
     for (const point of routed) {
       expect(point[0]).toBeLessThanOrEqual(20.5);
     }
+  });
+});
+
+describe("curveOf", () => {
+  const square: readonly Point[] = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+  ];
+
+  it("rounds each corner of a ring and leaves its long legs straight", () => {
+    expect(curveOf(square, 2, true)).toBe(
+      "M0 2L0 2Q0 0 2 0L8 0Q10 0 10 2L10 8Q10 10 8 10L2 10Q0 10 0 8Z",
+    );
+  });
+
+  it("turns from the middles of legs shorter than twice the radius", () => {
+    expect(curveOf(square, 20, true)).toBe(
+      "M0 5L0 5Q0 0 5 0L5 0Q10 0 10 5L10 5Q10 10 5 10L5 10Q0 10 0 5Z",
+    );
+  });
+
+  it("keeps an open line's ends where they are", () => {
+    expect(curveOf(square.slice(0, 3), 2)).toBe("M0 0L8 0Q10 0 10 2L10 10");
   });
 });
 

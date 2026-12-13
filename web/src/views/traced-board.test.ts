@@ -13,6 +13,7 @@ function boardWith(parts: readonly TracedPart[]): TracedBoard {
     outline: [],
     contacts: [],
     plating: [],
+    frame: [],
     patches: [],
     pours: [],
     traces: [],
@@ -23,8 +24,8 @@ function boardWith(parts: readonly TracedPart[]): TracedBoard {
     silk: [],
     silkWidth: 3,
     labels: [],
-    blobs: [],
-    gaps: [],
+    curved: false,
+    solder: [],
   };
 }
 

@@ -11,9 +11,10 @@ import type { OpenedFile } from "../files";
 import { Session } from "../session";
 import { indexedDbStore } from "../project/browser-store";
 import { loadTestToolchain } from "../test/cc65";
-import { FakePlatform } from "../test/platform";
+import { FakePlatform, MemoryStateStore } from "../test/platform";
 import { Workbench } from "../workbench";
 import { BACKDROP_PROGRAM, nromImage, padsProgram } from "../test/rom";
+import { gameRunner } from "../library/runner";
 import { Library } from "../library/store";
 import { MemoryLibraryStore } from "../test/library";
 import { EDGE, STEP } from "../views/tool-window";
@@ -135,7 +136,7 @@ function openBoardLibrary(): HTMLElement {
       within(hardware).getByRole("button", { name: "Board Library: every cartridge board" }),
     );
   });
-  return within(hardware).getByRole("region", { name: "Board Library" });
+  return within(hardware).getByRole("dialog", { name: "Board Library" });
 }
 
 /** The library's row for the board called `name`: its link to the board's wiki page. */
@@ -204,11 +205,12 @@ function renderApp(session: Session): Workbench {
     directAssembler(toolchain),
     indexedDbStore(new IDBFactory()),
   );
-  const library = new Library(
-    new MemoryLibraryStore(),
-    (files) => workbench.open(files),
-    () => Promise.reject(new Error("no games are fetched in these tests")),
-  );
+  const library = new Library({
+    store: new MemoryLibraryStore(),
+    states: new MemoryStateStore(),
+    runner: gameRunner(session, workbench),
+    load: () => Promise.reject(new Error("no games are fetched in these tests")),
+  });
   render(
     <SessionContext value={session}>
       <WorkbenchContext value={workbench}>
@@ -234,6 +236,14 @@ async function pausedOnFirstFrame(bare = false): Promise<Session> {
   return session;
 }
 
+/** Opens the Play or the Build dialog from the bar; returns it. */
+function openFromBar(name: "Play" | "Build"): HTMLElement {
+  act(() => {
+    screen.getByRole("button", { name }).click();
+  });
+  return screen.getByRole("dialog", { name });
+}
+
 describe("App", () => {
   it("opens on the Hardware panel, a console with nothing in it, and nothing to switch", () => {
     const session = new Session(wasm, new FakePlatform());
@@ -244,7 +254,7 @@ describe("App", () => {
     expect(screen.queryByRole("region", { name: "Console" })).toBeNull();
     expect(
       screen.queryByRole("heading", { name: "Game Library" }),
-      "the library is in the Play menu",
+      "the library is in the Play dialog",
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "Close" }), "nothing to close").toBeNull();
     expect(screen.queryByRole("button", { name: "Code" }), "nothing to switch").toBeNull();
@@ -263,7 +273,7 @@ describe("App", () => {
     const hardware = screen.getByRole("region", { name: "Hardware" });
     const library = openBoardLibrary();
     expect(within(library).getByRole("heading", { level: 2, name: "Board Library" })).toBeDefined();
-    expect(document.activeElement, "focus goes to the library").toBe(library);
+    expect(library.hasAttribute("open"), "a modal dialog, opened with showModal").toBe(true);
     expect(within(library).queryByText("Running now"), "nothing runs").toBeNull();
     expect(within(library).queryByRole("heading", { name: "In the console now" })).toBeNull();
 
@@ -283,7 +293,7 @@ describe("App", () => {
     act(() => {
       within(library).getByRole("button", { name: "Close the Board Library" }).click();
     });
-    expect(within(hardware).queryByRole("region", { name: "Board Library" })).toBeNull();
+    expect(within(hardware).queryByRole("dialog", { name: "Board Library" })).toBeNull();
     expect(within(hardware).getByText("PLAY A GAME ›")).toBeDefined();
 
     // Escape closes it too.
@@ -291,7 +301,7 @@ describe("App", () => {
     act(() => {
       fireEvent.keyDown(reopened, { key: "Escape" });
     });
-    expect(within(hardware).queryByRole("region", { name: "Board Library" })).toBeNull();
+    expect(within(hardware).queryByRole("dialog", { name: "Board Library" })).toBeNull();
     session.dispose();
   });
 
@@ -306,20 +316,17 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("opens the Play menu from the empty cartridge slot", () => {
+  it("opens the Play dialog from the empty cartridge slot", () => {
     const session = new Session(wasm, new FakePlatform());
     renderApp(session);
     const hardware = screen.getByRole("region", { name: "Hardware" });
     expect(hardware.querySelector('[data-chip="prg"]'), "no cartridge, so no ROM").toBeNull();
-    const play = screen.getByRole("button", { name: "Play" });
-    expect(play.getAttribute("aria-expanded")).toBe("false");
     act(() => {
       fireEvent.click(
         within(hardware).getByRole("button", { name: "Empty cartridge slot: play a game" }),
       );
     });
-    expect(play.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("region", { name: "Play" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Play" })).toBeDefined();
     session.dispose();
   });
 
@@ -333,7 +340,7 @@ describe("App", () => {
     });
     expect(screen.getByRole("main").classList).toContain("explorer");
     expect(
-      screen.queryByRole("region", { name: "Board Library" }),
+      screen.queryByRole("dialog", { name: "Board Library" }),
       "put away with the console it was opened over",
     ).toBeNull();
     session.dispose();
@@ -363,7 +370,7 @@ describe("App", () => {
     act(() => {
       within(library).getByRole("button", { name: "Close the Board Library" }).click();
     });
-    expect(within(hardware).queryByRole("region", { name: "Board Library" })).toBeNull();
+    expect(within(hardware).queryByRole("dialog", { name: "Board Library" })).toBeNull();
 
     // The cartridge's own view opens the library at its board.
     const prg = hardware.querySelector('[data-chip="prg"]');
@@ -378,13 +385,13 @@ describe("App", () => {
         .getByRole("button", { name: "The NROM board in the Board Library ›" })
         .click();
     });
-    const asked = boardRow(within(hardware).getByRole("region", { name: "Board Library" }), "NROM");
+    const asked = boardRow(within(hardware).getByRole("dialog", { name: "Board Library" }), "NROM");
     expect(asked.classList).toContain("board-row--asked");
     expect(scrolledTo).toContain(asked);
 
     // Another game puts it away.
     await act(() => session.open([opened("other.nes", nromImage(BACKDROP_PROGRAM))]));
-    expect(screen.queryByRole("region", { name: "Board Library" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Board Library" })).toBeNull();
     session.dispose();
   });
 
@@ -399,9 +406,7 @@ describe("App", () => {
     act(() => {
       within(alert).getByRole("button", { name: "Read about MMC5 (ExROM) ›" }).click();
     });
-    const library = within(screen.getByRole("region", { name: "Hardware" })).getByRole("region", {
-      name: "Board Library",
-    });
+    const library = screen.getByRole("dialog", { name: "Board Library" });
     const row = boardRow(library, "MMC5 (ExROM)");
     expect(row.classList).toContain("board-row--asked");
     expect(within(row).getByText("Not yet emulated")).toBeDefined();
@@ -566,67 +571,74 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("opens the Play menu: Open ROM…, then the games made here, then the library", async () => {
+  it("opens the Play dialog: Open ROM…, the games made here and the library", async () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
-    const play = screen.getByRole("button", { name: "Play" });
-    expect(play.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("region", { name: "Play" }), "closed").toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Play" }), "closed").toBeNull();
+    const play = openFromBar("Play");
+    expect(play.hasAttribute("open"), "a modal dialog, opened with showModal").toBe(true);
+    expect(within(play).getByRole("button", { name: "Open ROM…" })).toBeDefined();
+    const games = within(play).getByRole("region", { name: "Cool Games" });
+    expect(within(games).getByRole("button", { name: "Play Gorlorn" })).toBeDefined();
+    expect(within(play).getByRole("region", { name: "Game Library" })).toBeDefined();
 
     act(() => {
-      play.click();
+      within(play).getByRole("button", { name: "Close" }).click();
     });
-    expect(play.getAttribute("aria-expanded")).toBe("true");
-    const menu = screen.getByRole("region", { name: "Play" });
-    const openRom = within(menu).getByRole("button", { name: "Open ROM…" });
-    const games = within(menu).getByRole("heading", { name: "Cool Games" });
-    const library = within(menu).getByRole("heading", { name: "Game Library" });
-    expect(follows(games, openRom), "the games made here after Open ROM…").toBe(true);
-    expect(follows(library, games), "then the library").toBe(true);
+    expect(screen.queryByRole("dialog", { name: "Play" })).toBeNull();
 
-    // Escape closes it and gives the focus back to its button.
+    // Escape closes it too, which the browser reports as the dialog's close.
+    const reopened = openFromBar("Play");
     act(() => {
-      fireEvent.keyDown(openRom, { key: "Escape" });
+      fireEvent(reopened, new Event("close"));
     });
-    expect(play.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(play);
-
-    // So does a click anywhere else, and opening the Build menu is one.
-    act(() => {
-      play.click();
-    });
-    const build = screen.getByRole("button", { name: "Build" });
-    act(() => {
-      fireEvent.pointerDown(build);
-      build.click();
-    });
-    expect(play.getAttribute("aria-expanded")).toBe("false");
-    expect(build.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByRole("dialog", { name: "Play" })).toBeNull();
     session.dispose();
   });
 
-  it("starts a blank project from the Build menu, and closes the menu", async () => {
-    const session = await pausedOnFirstFrame();
+  it("opens a ROM picked in the Play dialog, and closes it", async () => {
+    const session = new Session(wasm, new FakePlatform());
     renderApp(session);
+    const play = openFromBar("Play");
+    const rom = new File([nromImage(BACKDROP_PROGRAM)], "backdrop.nes");
+    Object.defineProperty(rom, "webkitRelativePath", { value: "" });
     act(() => {
-      screen.getByRole("button", { name: "Build" }).click();
+      fireEvent.change(within(play).getByLabelText("A ROM to open"), { target: { files: [rom] } });
     });
-    const menu = screen.getByRole("region", { name: "Build" });
-    expect(
-      within(menu)
-        .getAllByRole("button")
-        .map((item) => item.textContent && item.getAttribute("aria-labelledby") && item),
-    ).toHaveLength(3);
-    const create = within(menu).getByRole("button", { name: "New project" });
+    expect(screen.queryByRole("dialog", { name: "Play" })).toBeNull();
+    await waitFor(() => {
+      expect(session.getState().program?.romName).toBe("backdrop.nes");
+    });
+    session.dispose();
+  });
+
+  it("starts a blank project from the Build dialog, and continues it once closed", async () => {
+    const session = await pausedOnFirstFrame();
+    const workbench = renderApp(session);
+    const build = openFromBar("Build");
+    expect(within(build).queryByRole("button", { name: /^Continue/ }), "none is kept").toBeNull();
+    expect(within(build).getByRole("button", { name: "Open project…" })).toBeDefined();
+    expect(within(build).getByRole("button", { name: "Tutorial project" })).toBeDefined();
+    const create = within(build).getByRole("button", { name: "New project" });
     expect(create.getAttribute("aria-describedby")).not.toBeNull();
     act(() => {
       create.click();
     });
-    expect(screen.queryByRole("region", { name: "Build" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Build" })).toBeNull();
     await waitFor(() => {
       expect(session.getState().program?.romName).toBe("game.nes");
     });
     expect(await screen.findByRole("tab", { name: "game.s", selected: true })).toBeDefined();
+    const open = openFromBar("Build");
+    expect(within(open).queryByRole("button", { name: /^Continue/ }), "it is open").toBeNull();
+
+    await act(() => workbench.close());
+    act(() => {
+      within(open).getByRole("button", { name: "Continue game" }).click();
+    });
+    await waitFor(() => {
+      expect(session.getState().program?.romName).toBe("game.nes");
+    });
     session.dispose();
   });
 
@@ -822,16 +834,11 @@ describe("App", () => {
     localStorage.setItem(LAYOUT_KEYS.hardware, "off");
     const session = new Session(wasm, new FakePlatform());
     renderApp(session);
-    const play = screen.getByRole("button", { name: "Play" });
+    const play = openFromBar("Play");
     act(() => {
-      play.click();
+      within(play).getByRole("button", { name: "Play Gorlorn" }).click();
     });
-    act(() => {
-      within(screen.getByRole("region", { name: "Play" }))
-        .getByRole("button", { name: "Play Gorlorn" })
-        .click();
-    });
-    expect(play.getAttribute("aria-expanded"), "the menu closes").toBe("false");
+    expect(screen.queryByRole("dialog", { name: "Play" }), "the dialog closes").toBeNull();
     expect(localStorage.getItem(LAYOUT_KEYS.hardware)).toBe("on");
     expect(
       localStorage.getItem(LAYOUT_KEYS.code),
@@ -844,13 +851,9 @@ describe("App", () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
     showHardware();
+    const play = openFromBar("Play");
     act(() => {
-      screen.getByRole("button", { name: "Play" }).click();
-    });
-    act(() => {
-      within(screen.getByRole("region", { name: "Play" }))
-        .getByRole("button", { name: "Play Gorlorn" })
-        .click();
+      within(play).getByRole("button", { name: "Play Gorlorn" }).click();
     });
     expect(localStorage.getItem(LAYOUT_KEYS.code)).toBe("on");
     expect(localStorage.getItem(LAYOUT_KEYS.hardware)).toBe("off");
@@ -1088,11 +1091,23 @@ describe("App", () => {
 
     // The tool is the bar's, with the Hardware panel hidden; it picks on the console's own screen.
     expect(screen.getByRole("button", { name: "Hardware", pressed: false })).toBeDefined();
-    const tool = screen.getByRole("button", { name: "Pixel Provenance", pressed: false });
-    act(() => {
-      tool.click();
-    });
-    expect(tool.getAttribute("aria-pressed")).toBe("true");
+    const toolOn = () => tool().getAttribute("aria-checked") === "true";
+    const tool = () => {
+      if (screen.queryByRole("menu", { name: "Tools" }) === null) {
+        act(() => {
+          screen.getByRole("button", { name: "Tools" }).click();
+        });
+      }
+      return screen.getByRole("menuitemcheckbox", { name: "Pixel Provenance" });
+    };
+    const pick = () => {
+      const item = tool();
+      act(() => {
+        item.click();
+      });
+    };
+    pick();
+    expect(toolOn()).toBe(true);
     const panel = provenance();
     if (panel === null) {
       throw new Error("Pixel Provenance's window did not open");
@@ -1136,13 +1151,11 @@ describe("App", () => {
     });
     expect(provenance()).toBeNull();
     expect(session.getState().pixel).toBeUndefined();
-    expect(tool.getAttribute("aria-pressed")).toBe("false");
+    expect(toolOn()).toBe(false);
     expect(screen.queryByRole("img", { name: pictureName })).toBeNull();
 
     // So does Escape, from anywhere in the window.
-    act(() => {
-      tool.click();
-    });
+    pick();
     const reopened = provenance();
     if (reopened === null) {
       throw new Error("Pixel Provenance's window did not open again");
@@ -1153,7 +1166,7 @@ describe("App", () => {
       });
     });
     expect(provenance()).toBeNull();
-    expect(tool.getAttribute("aria-pressed")).toBe("false");
+    expect(toolOn()).toBe(false);
     session.dispose();
   });
 
@@ -1161,7 +1174,10 @@ describe("App", () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
     act(() => {
-      screen.getByRole("button", { name: "Pixel Provenance", pressed: false }).click();
+      screen.getByRole("button", { name: "Tools" }).click();
+    });
+    act(() => {
+      screen.getByRole("menuitemcheckbox", { name: "Pixel Provenance" }).click();
     });
     const toolWindow = screen.getByRole("dialog", { name: "Pixel Provenance" });
     const bar = within(toolWindow).getByTitle("Drag to move, or use the arrow keys");

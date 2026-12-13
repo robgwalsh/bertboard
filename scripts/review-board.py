@@ -52,7 +52,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from boardtrace import config as configs  # noqa: E402
-from boardtrace import masks  # noqa: E402
+from boardtrace import masks, paint  # noqa: E402
 from boardtrace.pads import solder, soldered  # noqa: E402
 from boardtrace.photo import photograph  # noqa: E402
 from boardtrace.scores import judge  # noqa: E402
@@ -155,6 +155,10 @@ def main() -> None:
     image = photograph(config, sys.argv[2])
     if image is None:
         sys.exit(f"review-board: cannot read {sys.argv[2]}")
+    try:
+        paint.attach(config, image.shape)
+    except paint.PaintError as error:
+        sys.exit(f"review-board: {error}")
     snapshot = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
     css = Path(sys.argv[4]).read_text(encoding="utf-8")
     out = Path(sys.argv[5])
@@ -184,6 +188,10 @@ def main() -> None:
     # Measured against every copper-coloured pixel, not the tracer's cleaned
     # mask, so that what the tracer's own steps lose counts against it.
     copper = masks.copper_raw(lab, board, t)
+    # What the board's owner painted is what the photograph shows there.
+    kept = main_region.get("paint")
+    if kept is not None:
+        copper = (copper | (kept == paint.COPPER)) & ~(kept == paint.BARE) & board
     # Under a part, solder or the printing the copper is hidden: the drawing
     # carries it on there, and it is neither scored for nor against.
     hidden = masks.hidden(lab, board, t)

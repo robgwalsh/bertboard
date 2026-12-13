@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { OpenedFile } from "../files";
 import type { BuiltinGame } from "../games/catalogue";
-import { MemoryLibraryStore } from "../test/library";
+import { romKey } from "../saves";
+import { STATE_PICTURE_HEIGHT, STATE_PICTURE_WIDTH } from "../states";
+import { FakeRunner, MemoryLibraryStore } from "../test/library";
+import { MemoryStateStore } from "../test/platform";
 import { Library } from "./store";
 
 function opened(path: string, contents: Uint8Array<ArrayBuffer> | string): OpenedFile {
@@ -13,25 +16,42 @@ const ROM = Uint8Array.from([0x4e, 0x45, 0x53, 0x1a, 1]);
 
 /** A library over `store` that records what it opens and fetches. */
 function setUp(store = new MemoryLibraryStore()) {
-  const openedPaths: string[][] = [];
   const fetched: string[] = [];
-  const library = new Library(
+  const runner = new FakeRunner();
+  const states = new MemoryStateStore();
+  const clock = { now: 42 };
+  const library = new Library({
     store,
-    (files) => {
-      openedPaths.push(files.map((file) => file.path));
-      return Promise.resolve();
-    },
-    (url) => {
+    states,
+    runner,
+    now: () => clock.now,
+    load: (url) => {
       fetched.push(url);
       if (url.endsWith("missing")) {
         return Promise.reject(new Error("404 Not Found"));
       }
       return Promise.resolve(new TextEncoder().encode(url));
     },
-    () => 42,
-  );
-  return { library, store, openedPaths, fetched };
+  });
+  return { library, store, states, runner, clock, openedPaths: runner.opened, fetched };
 }
+
+/** Keeps a state of the ROM `key` in `states`, saved at `savedAt`. */
+async function saveState(states: MemoryStateStore, key: string, savedAt: number): Promise<void> {
+  states.now = savedAt;
+  await states.save(key, {
+    romName: "game.nes",
+    state: new Uint8Array(1),
+    frame: 7,
+    picture: new Uint8ClampedArray(STATE_PICTURE_WIDTH * STATE_PICTURE_HEIGHT * 4),
+  });
+}
+
+/** A folder that builds as a project. */
+const PROJECT = [
+  opened("demo/main.s", "main:\n    jmp main\n"),
+  opened("demo/nes.cfg", "MEMORY {}\nSEGMENTS {}\n"),
+];
 
 const GAME: BuiltinGame = {
   id: "shooter",
@@ -86,6 +106,82 @@ describe("Library", () => {
     await library.remove(entry?.id ?? "");
     expect(library.getState().entries).toEqual([]);
     expect(store.entries.size).toBe(0);
+  });
+
+  it("keeps when its games were played, across visits, until they are removed", async () => {
+    const { library, store, runner, clock } = setUp();
+    await library.add([opened("game.nes", ROM)]);
+    const key = await romKey(ROM);
+    runner.starts = key;
+    clock.now = 100;
+    await library.open(key);
+    expect(library.getState().plays.get(key)).toEqual({ playedAt: 100, rom: key });
+
+    // Played some other way: dropped on the page, or left running.
+    clock.now = 200;
+    await library.played(key);
+    await library.played("a ROM that is not in the library");
+    const { library: later } = setUp(store);
+    await later.load();
+    expect([...later.getState().plays]).toEqual([[key, { playedAt: 200, rom: key }]]);
+
+    await later.remove(key);
+    expect(later.getState().plays.size).toBe(0);
+    expect(store.played.size).toBe(0);
+  });
+
+  it("does not count a game that did not open as played", async () => {
+    const { library } = setUp();
+    await library.add([opened("game.nes", ROM)]);
+    await library.open(await romKey(ROM));
+    expect(library.getState().plays.size).toBe(0);
+  });
+
+  it("lists a game's saved states, and opens it at one", async () => {
+    const { library, states, runner } = setUp();
+    const key = await romKey(ROM);
+    await saveState(states, key, 50);
+    await library.add([opened("game.nes", ROM)]);
+    expect(
+      library
+        .getState()
+        .states.get(key)
+        ?.map((state) => state.savedAt),
+    ).toEqual([50]);
+    await saveState(states, key, 60);
+    await library.refresh();
+    expect(
+      library
+        .getState()
+        .states.get(key)
+        ?.map((state) => state.savedAt),
+    ).toEqual([60, 50]);
+
+    await library.open(key, 1);
+    expect(runner.loaded, "it did not open, so another game may be running").toEqual([]);
+    runner.starts = key;
+    await library.open(key, 1);
+    expect(runner.loaded).toEqual([1]);
+  });
+
+  it("finds a project's saved states under the ROM it built", async () => {
+    const { library, states, runner } = setUp();
+    await library.add(PROJECT);
+    const id = library.getState().entries[0]?.id ?? "";
+    await saveState(states, "built", 50);
+    await library.refresh();
+    expect(library.getState().states.size, "it has not been built yet").toBe(0);
+    expect(library.romOf(id)).toBeUndefined();
+
+    runner.starts = "built";
+    await library.open(id);
+    await library.refresh();
+    expect(library.romOf(id)).toBe("built");
+    expect(library.getState().states.get(id)).toHaveLength(1);
+
+    runner.starts = "built differently";
+    await library.open(id, 0);
+    expect(runner.loaded, "the state is of another ROM").toEqual([]);
   });
 
   it("fetches a game made here and opens it as its folder", async () => {

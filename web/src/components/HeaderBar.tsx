@@ -1,14 +1,15 @@
-import { useCallback, useRef, type ReactNode, type RefObject } from "react";
-import { BuildMenu, PlayMenu } from "./BarMenus";
+import { useRef, type ReactNode } from "react";
+import { BarMenu } from "./BarMenu";
 import { BuildActions, BuildStatus } from "./BuildControls";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ControlsDialog } from "./ControlsDialog";
+import { DownloadMenu } from "./DownloadMenu";
 import { SaveControls } from "./SaveControls";
 import { useSessionState } from "./session-context";
 import { useWorkbenchState } from "./workbench-context";
 
-/** The bar's two menus. */
-export type Menu = "play" | "build";
+/** What the bar's two big buttons open: the Play dialog and the Build dialog. */
+export type BarDialog = "play" | "build";
 
 interface HeaderBarProps {
   /**
@@ -16,13 +17,8 @@ interface HeaderBarProps {
    * on the page; with nothing open, the page is the Hardware panel alone.
    */
   readonly working: boolean;
-  /** The page below the bar, which the Play and Build menus open into. */
-  readonly menuBounds: RefObject<HTMLElement | null>;
-  /** The menu that is open, if one is. */
-  readonly menu: Menu | undefined;
-  readonly onMenu: (menu: Menu | undefined) => void;
-  /** Called when a game is played from the Play menu, before it opens: `made` for the games made here. */
-  readonly onPlay: (made: boolean) => void;
+  /** Opens the Play or the Build dialog. */
+  readonly onOpen: (dialog: BarDialog) => void;
   /** Closes the ROM or the project, going back to the home page. */
   readonly onClose: () => void;
   readonly code: boolean;
@@ -35,19 +31,49 @@ interface HeaderBarProps {
   readonly onTogglePixelTool: () => void;
 }
 
+/** A spanner, for the Tools menu. */
+function Spanner() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="bar-menu__icon">
+      <path d="M10.5 2a3.5 3.5 0 0 0-3.3 4.6L2.5 11.3a1.4 1.4 0 0 0 2 2l4.7-4.7A3.5 3.5 0 0 0 13.8 5l-2 2-2-.8-.8-2 2-2.1A3.5 3.5 0 0 0 10.5 2z" />
+    </svg>
+  );
+}
+
 /** A crosshair, for the Pixel Provenance tool. */
 function Crosshair() {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="toggle__icon">
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="bar-menu__icon">
       <circle cx="8" cy="8" r="5" />
       <path d="M8 1v4M8 11v4M1 8h4M11 8h4" />
     </svg>
   );
 }
 
+interface LaunchProps {
+  readonly dialog: BarDialog;
+  readonly onOpen: (dialog: BarDialog) => void;
+}
+
+/** One of the bar's two big buttons, Play or Build, which opens its dialog. */
+function Launch({ dialog, onOpen }: LaunchProps) {
+  return (
+    <button
+      type="button"
+      className={`launch launch--${dialog}`}
+      aria-haspopup="dialog"
+      onClick={() => {
+        onOpen(dialog);
+      }}
+    >
+      {dialog === "play" ? "Play" : "Build"}
+    </button>
+  );
+}
+
 interface OpenedProps {
-  readonly menu: Menu;
-  /** The menu's big button. */
+  readonly dialog: BarDialog;
+  /** The big button it is joined to. */
   readonly button: ReactNode;
   /** The name of the ROM or project. */
   readonly name: string;
@@ -57,17 +83,17 @@ interface OpenedProps {
 }
 
 /**
- * What is open, joined to the menu it belongs to: a ROM to Play, a project
+ * What is open, joined to the button it belongs to: a ROM to Play, a project
  * to Build. Its name, its actions, and a button to close it, which asks
- * first, as closing stops the game and, for a project, loses its edits.
+ * first, as closing stops the game.
  */
-function Opened({ menu, button, name, actions, onClose }: OpenedProps) {
+function Opened({ dialog, button, name, actions, onClose }: OpenedProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const what = menu === "play" ? "the ROM" : "the project";
+  const what = dialog === "play" ? "the ROM" : "the project";
 
   return (
     <>
-      <div className={`strip strip--${menu}`}>
+      <div className={`strip strip--${dialog}`}>
         {button}
         <span className="strip__name">{name}</span>
         {actions}
@@ -89,9 +115,9 @@ function Opened({ menu, button, name, actions, onClose }: OpenedProps) {
         dialogRef={dialogRef}
         title={`Close ${name}?`}
         text={
-          menu === "play"
+          dialog === "play"
             ? "The game stops, and you go back to the home page."
-            : "Edits made here are not written back to its files, so closing it loses them."
+            : "This browser keeps it, edits and all, to continue from Build until you open another. The files it came from are not changed."
         }
         keep="Keep it open"
         confirm={`Close ${what}`}
@@ -103,9 +129,9 @@ function Opened({ menu, button, name, actions, onClose }: OpenedProps) {
 
 /**
  * The controls along the top, floating over the page: the Play and Build
- * menus, the one that holds what is open joined to its name, its actions
- * and a close button; the battery save and the keys; and, once
- * something is open, one strip at the right of switches for the code and
+ * buttons, the one that what is open belongs to joined to its name, its actions
+ * and a close button; the battery save, the keys, and the Download and
+ * Tools menus; and, once something is open, one strip at the right of switches for the code and
  * the Hardware panel. They are as large as Play and Build, and take
  * turns. With nothing open the page is the Hardware panel, so there is
  * nothing to switch. Beside them, the Pixel Provenance tool, whose window
@@ -113,10 +139,7 @@ function Opened({ menu, button, name, actions, onClose }: OpenedProps) {
  */
 export function HeaderBar({
   working,
-  menuBounds,
-  menu,
-  onMenu,
-  onPlay,
+  onOpen,
   onClose,
   code,
   onToggleCode,
@@ -127,36 +150,14 @@ export function HeaderBar({
 }: HeaderBarProps) {
   const { project } = useWorkbenchState();
   const { program } = useSessionState();
-  // Stable, so an open menu does not measure itself again on every frame drawn.
-  const switchPlay = useCallback(
-    (open: boolean) => {
-      onMenu(open ? "play" : undefined);
-    },
-    [onMenu],
-  );
-  const switchBuild = useCallback(
-    (open: boolean) => {
-      onMenu(open ? "build" : undefined);
-    },
-    [onMenu],
-  );
-  const play = (
-    <PlayMenu
-      bounds={menuBounds}
-      open={menu === "play"}
-      onOpenChange={switchPlay}
-      onPlay={onPlay}
-    />
-  );
-  const build = (
-    <BuildMenu bounds={menuBounds} open={menu === "build"} onOpenChange={switchBuild} />
-  );
+  const play = <Launch dialog="play" onOpen={onOpen} />;
+  const build = <Launch dialog="build" onOpen={onOpen} />;
 
   return (
     <header className="app-bar">
-      <div className="app-bar__group">
+      <div className="app-bar__group app-bar__group--centre">
         {project === undefined && program !== undefined ? (
-          <Opened menu="play" button={play} name={program.romName} onClose={onClose} />
+          <Opened dialog="play" button={play} name={program.romName} onClose={onClose} />
         ) : (
           play
         )}
@@ -164,7 +165,7 @@ export function HeaderBar({
           build
         ) : (
           <Opened
-            menu="build"
+            dialog="build"
             button={build}
             name={project.name}
             actions={<BuildActions />}
@@ -176,21 +177,11 @@ export function HeaderBar({
         <div className="strip">
           <ControlsDialog />
         </div>
+        <DownloadMenu key={program?.id} />
+        <ToolsMenu working={working} pixelTool={pixelTool} onTogglePixelTool={onTogglePixelTool} />
       </div>
       {working && (
-        <div className="app-bar__group">
-          <div className="strip">
-            <button
-              type="button"
-              className="toggle toggle--pixel"
-              aria-pressed={pixelTool}
-              title="Explain a pixel: pick one on the console's screen"
-              onClick={onTogglePixelTool}
-            >
-              <Crosshair />
-              Pixel Provenance
-            </button>
-          </div>
+        <div className="app-bar__group app-bar__group--end">
           <div className="strip app-bar__switches">
             <button
               type="button"
@@ -212,5 +203,32 @@ export function HeaderBar({
         </div>
       )}
     </header>
+  );
+}
+
+interface ToolsMenuProps {
+  readonly working: boolean;
+  readonly pixelTool: boolean;
+  readonly onTogglePixelTool: () => void;
+}
+
+/** The square Tools button, and the dropdown of tools it opens. */
+function ToolsMenu({ working, pixelTool, onTogglePixelTool }: ToolsMenuProps) {
+  return (
+    <BarMenu
+      label="Tools"
+      icon={<Spanner />}
+      active={pixelTool}
+      items={[
+        {
+          label: "Pixel Provenance",
+          title: "Explain a pixel: pick one on the console's screen",
+          icon: <Crosshair />,
+          checked: pixelTool,
+          disabled: !working,
+          onSelect: onTogglePixelTool,
+        },
+      ]}
+    />
   );
 }

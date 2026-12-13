@@ -14,7 +14,7 @@
 import type { BoardFrame } from "./board-diagram";
 import type { Box, Tone } from "./dies/die";
 import { MAX_NOTES, MAX_LINES } from "./pads-view";
-import { pathOf, tenths, type Point, type SmdColour, type TracedBlob } from "./board-trace";
+import { tenths, type Point, type SmdColour } from "./board-trace";
 import {
   drawTraced,
   passiveBox,
@@ -30,7 +30,10 @@ import type { BoardChip, Wire } from "./xray-model";
  * top left corner at (16, 16) and 884 units wide. The RF modulator's
  * region shares the photograph, so its places are found as well.
  */
-export const MAINBOARD = drawTraced(MAIN_TRACED, { left: 16, top: 16, width: 884 }, [RF_TRACED]);
+const FRAME = { left: 16, top: 16, width: 884 } as const;
+export const MAINBOARD = drawTraced(MAIN_TRACED, FRAME, [RF_TRACED]);
+/** The RF modulator's board, its solder side up, traced from the same photograph at the same scale. */
+export const MODULATOR_BOARD = drawTraced(RF_TRACED, FRAME, [MAIN_TRACED], "rfBoard");
 const TRACED = MAINBOARD;
 
 /** How many of the drawing's units one of the photograph's pixels is: one factor for everything. */
@@ -588,31 +591,6 @@ export function boardFrame(controllers: boolean): {
   const top = controllers ? BOARD_TOP : 0;
   return { top, height: BOARD_HEIGHT - (top - BOARD_TOP) };
 }
-/** The modulator's board inside the box, seen through it. */
-export const RF_BOARD: Box = placed("rfBoard");
-
-/**
- * A jack's barrel, from inside the modulator's box out to its face: the
- * video and audio jacks stand out of its right side, the RF output out of
- * its foot, as the photograph has them.
- */
-export function barrelOf(jack: { readonly x: number; readonly y: number }): Box {
-  const across = JACK_RADIUS * 1.6;
-  const into = 2;
-  return jack.x > right(RF)
-    ? {
-        x: right(RF) - into,
-        y: jack.y - across / 2,
-        width: jack.x - right(RF) + into,
-        height: across,
-      }
-    : {
-        x: jack.x - across / 2,
-        y: bottom(RF) - into,
-        width: across,
-        height: jack.y - bottom(RF) + into,
-      };
-}
 
 /** The front panel's connector (power and reset), on the right edge. */
 export const FRONT_PANEL: Box = placed("panel");
@@ -905,24 +883,9 @@ export interface RfPart {
   readonly colour: SmdColour;
 }
 
-/*
- * The RF modulator's board as it shows through its box: its solder side,
- * traced by hand from the same photograph. Its copper is a few broad areas
- * parted by gaps, with solder pads, bigger fills of solder, and small parts
- * mounted on this side. The pads and parts are where the photograph has
- * them; the gaps are the main ones, simplified.
- */
-export const RF_PADS: readonly Point[] = RF_TRACED.pads.map((point) => tenths(toBoard(point)));
-export const RF_BLOBS: readonly TracedBlob[] = RF_TRACED.blobs.map((blob) => ({
-  at: tenths(toBoard(blob.at)),
-  width: tenth(blob.width * PHOTO_SCALE),
-  height: tenth(blob.height * PHOTO_SCALE),
-}));
+/** The small parts mounted on the RF modulator's solder side, where the photograph has them. */
 export const RF_PARTS: readonly RfPart[] = RF_TRACED.parts.map((part) => ({
   at: tenths(toBoard(part.at)),
   vertical: part.vertical ?? false,
   colour: part.colour ?? "tan",
 }));
-export const RF_GAPS: readonly string[] = RF_TRACED.gaps.map((gap) =>
-  pathOf(gap.map((point) => tenths(toBoard(point)))),
-);

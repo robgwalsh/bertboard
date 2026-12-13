@@ -44,6 +44,7 @@ import {
   type Devices,
 } from "./input/players";
 import { type NamedFile, matchSources, pickProgram, pickSave } from "./loader";
+import { type ArchiveEntry, packArchive } from "./project/archive";
 import { stem } from "./project/project";
 import { StateHistory } from "./history";
 import { FramePacer } from "./pacer";
@@ -84,6 +85,8 @@ const PORTS: Readonly<Record<Player, ControllerPort>> = {
 export interface Program {
   /** Different for every program loaded, so views can start afresh. */
   readonly id: number;
+  /** The ROM's SHA-256, which its saves and states are kept under. */
+  readonly key: string;
   readonly romName: string;
   readonly cartridge: Cartridge;
   /** The source files the debug information names; empty without it. */
@@ -102,6 +105,12 @@ export interface BuiltProgram {
   readonly debugInfo: string;
   /** The source files it was built from, by path. */
   readonly sources: ReadonlyMap<string, string>;
+}
+
+/** A file for the user to download. */
+export interface ExportedFile {
+  readonly name: string;
+  readonly bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** A file that may be one of a program's sources. */
@@ -235,6 +244,8 @@ export class Session {
   #emulator: Emulator | undefined;
   /** The running game's ROM's SHA-256, which keys its save and its state. */
   #romKey: string | undefined;
+  /** The running game's ROM, to download. */
+  #rom: Uint8Array | undefined;
   /** Opening the sound card, which happens once. */
   #audioOpening: Promise<void> | undefined;
   #audio: AudioOutput | undefined;
@@ -440,6 +451,7 @@ export class Session {
     }
     this.#emulator = emulator;
     this.#romKey = key;
+    this.#rom = rom;
     this.#history.clear();
     this.#parts = { ...parts, save: undefined };
     this.#frameTimes = [];
@@ -454,6 +466,7 @@ export class Session {
       savedStates,
       program: {
         id: this.#nextProgramId++,
+        key,
         romName,
         cartridge,
         files: sourceFiles,
@@ -539,13 +552,59 @@ export class Session {
    * The running game's save as a `.sav` file: its battery-backed RAM byte for
    * byte, the form other emulators keep saves in. Undefined without a battery.
    */
-  saveFile(): { readonly name: string; readonly bytes: Uint8Array<ArrayBuffer> } | undefined {
+  saveFile(): ExportedFile | undefined {
     const ram = this.#emulator?.saveRam();
     const program = this.#state.program;
     if (ram === undefined || program === undefined) {
       return undefined;
     }
     return { name: `${stem(program.romName)}.sav`, bytes: new Uint8Array(ram) };
+  }
+
+  /** The running game's ROM as a `.nes` file; for a project, the one its last good build made. */
+  romFile(): ExportedFile | undefined {
+    const program = this.#state.program;
+    if (this.#rom === undefined || program === undefined) {
+      return undefined;
+    }
+    return { name: `${stem(program.romName)}.nes`, bytes: new Uint8Array(this.#rom) };
+  }
+
+  /**
+   * The running game's saved states, each the core's own bytes: one as a
+   * `.state` file, several as a `.zip` of them, numbered from the oldest
+   * and dated when they were saved. Undefined if none is kept, or if they
+   * cannot be read, which is reported in the state.
+   */
+  async statesFile(): Promise<ExportedFile | undefined> {
+    const key = this.#romKey;
+    const { program, savedStates } = this.#state;
+    if (key === undefined || program === undefined) {
+      return undefined;
+    }
+    const name = stem(program.romName);
+    try {
+      const loaded = await Promise.all(
+        savedStates.map(({ id }) => this.#platform.states.load(key, id)),
+      );
+      const states = loaded.filter((state) => state !== undefined).reverse();
+      const [first] = states;
+      if (first === undefined) {
+        return undefined;
+      }
+      if (states.length === 1) {
+        return { name: `${name}.state`, bytes: new Uint8Array(first.state) };
+      }
+      const entries = states.map(({ state, savedAt }, index): ArchiveEntry => ({
+        path: `${name}-${String(index + 1)}.state`,
+        data: state,
+        modified: savedAt,
+      }));
+      return { name: `${name}-states.zip`, bytes: packArchive(entries) };
+    } catch (error) {
+      this.#update({ error: `The saved states could not be read: ${errorMessage(error)}` });
+      return undefined;
+    }
   }
 
   /**
@@ -560,6 +619,7 @@ export class Session {
     this.#emulator?.free();
     this.#emulator = undefined;
     this.#romKey = undefined;
+    this.#rom = undefined;
     this.#parts = undefined;
     this.#frameTimes = [];
     const { volume, muted, bindings, pads, devices } = this.#state;
@@ -988,6 +1048,7 @@ export class Session {
     this.#emulator?.free();
     this.#emulator = undefined;
     this.#romKey = undefined;
+    this.#rom = undefined;
     this.#audio?.close();
     this.#audio = undefined;
     this.#audioOpening = undefined;

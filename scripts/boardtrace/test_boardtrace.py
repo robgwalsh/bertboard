@@ -11,13 +11,13 @@ import cv2
 import numpy as np
 
 from . import config as configs
-from . import font, start
+from . import font, paint, start
 from .config import DEFAULTS
 from .copper import carried, founded, widths
 from .labels import Window, fit, inside_any, mask_of
 from .geometry import squared_ring
-from .masks import board_mask, edge, erased, hidden, ink, metal_rings, plating, unprinted_boxes
-from .pads import contacts, legs, pads
+from .masks import board_mask, edge, erased, frame, hidden, ink, metal_rings, plating, unprinted_boxes
+from .pads import contacts, fills, legs, pads
 from .photo import squared, turned
 from .scores import judge
 from .propose import accepted, labels_json
@@ -198,6 +198,41 @@ class BoardTest(unittest.TestCase):
         mask = board_mask(image.shape, region, outline)
         self.assertTrue(mask[100, 100])
         self.assertFalse(mask[150, 100] or mask[20, 100])
+
+    def test_what_lies_beside_the_board_is_outside_its_edge(self) -> None:
+        image = np.full((200, 300, 3), 255, np.uint8)
+        cv2.rectangle(image, (20, 20), (200, 180), GREEN, -1)
+        # A metal can against the board's right edge, as unlike the background as the board is.
+        cv2.rectangle(image, (200, 60), (280, 180), TIN, -1)
+        region = {"board": [10, 10, 280, 180], "beside": [[200, 60, 90, 130]]}
+        outline = edge(lab_of(image), region, T)
+        self.assertLess(outline[:, 0].max(), 205)
+        self.assertFalse(board_mask(image.shape, region, outline)[100, 240])
+
+    def test_a_mounted_boards_edge_is_where_its_green_ends(self) -> None:
+        image = np.full((300, 400, 3), TIN, np.uint8)
+        # A board in a metal can, a joint of solder across its bottom edge.
+        cv2.rectangle(image, (60, 50), (340, 250), GREEN, -1)
+        cv2.circle(image, (200, 250), 14, TIN, -1)
+        region = {"board": [0, 0, 400, 300], "mounted": True}
+        outline = edge(lab_of(image), region, T)
+        mask = board_mask(image.shape, region, outline)
+        self.assertTrue(mask[150, 200] and mask[244, 200])
+        self.assertFalse(mask[150, 30] or mask[270, 200])
+
+    def test_traces_the_metal_a_board_is_mounted_in_with_its_holes(self) -> None:
+        image = np.full((300, 400, 3), 255, np.uint8)
+        cv2.rectangle(image, (40, 40), (360, 260), TIN, -1)
+        cv2.rectangle(image, (100, 80), (300, 220), GREEN, -1)
+        # A hole drilled through a bracket shows the background; a stain does not.
+        cv2.circle(image, (65, 150), 12, (255, 255, 255), -1)
+        cv2.circle(image, (330, 150), 12, (40, 90, 140), -1)
+        outline = np.array([[100, 80], [300, 80], [300, 220], [100, 220]])
+        region = {"board": [100, 80, 200, 140], "places": {}, "frame": [[0, 0, 400, 300]]}
+        metal = frame(lab_of(image), region, outline, T | {"min_metal": 1000})
+        self.assertTrue(metal[60, 200] and metal[150, 330])
+        self.assertFalse(metal[150, 200] or metal[150, 65] or metal[20, 200])
+        self.assertFalse(frame(lab_of(image), {"places": {}}, outline, T).any())
 
     def test_traces_bare_metal_only_where_asked_with_its_holes_filled(self) -> None:
         image = np.full((300, 400, 3), GREEN, np.uint8)
@@ -456,6 +491,125 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(trace_region(lab, labelled, T)["pads"], found[1:])
 
 
+class CurvedTest(unittest.TestCase):
+    def test_a_curved_boards_copper_keeps_its_curves_and_a_solder_sides_joints_are_shapes(self) -> None:
+        lab = np.zeros((400, 400, 3), np.uint8)
+        lab[:] = (30, 121, 135)
+        cv2.circle(lab, (200, 200), 120, (80, 105, 146), -1)
+        cv2.circle(lab, (200, 200), 16, (200, 128, 132), -1)
+        region = {"board": [0, 0, 400, 400], "trace": True, "places": {"board": [0, 0, 400, 400]}}
+        squared = trace_region(lab, region, T)
+        self.assertEqual(len(squared["pads"]), 1)
+        self.assertEqual(squared["solder"], [])
+        curved = trace_region(lab, region | {"curved": True, "solder": True}, T)
+        self.assertEqual(curved["pads"], [])
+        self.assertEqual(len(curved["solder"]), 1)
+        (ring,) = curved["pours"][0]
+        self.assertGreater(len(ring), len(squared["pours"][0][0]))
+        distances = np.hypot(*(np.array(ring, float) - (200, 200)).T)
+        self.assertLess(np.ptp(distances), 5)
+
+
+class PaintTest(unittest.TestCase):
+    def photograph(self) -> np.ndarray:
+        """Bare board with a pour of copper, a round joint of solder on the bare half."""
+        lab = np.zeros((400, 400, 3), np.uint8)
+        lab[:] = (30, 121, 135)
+        lab[:, :200] = (80, 105, 146)
+        cv2.circle(lab, (300, 200), 16, (200, 128, 132), -1)
+        return lab
+
+    def region(self, kept: np.ndarray | None = None, width: int = 400) -> dict[str, object]:
+        region = {"board": [0, 0, width, 400], "trace": True, "places": {"board": [0, 0, width, 400]}}
+        return region if kept is None else region | {"paint": kept}
+
+    def test_painted_copper_is_traced_and_painted_bare_board_is_not(self) -> None:
+        kept = np.zeros((400, 400), np.uint8)
+        kept[40:120, 200:360] = paint.COPPER
+        kept[280:400, 0:200] = paint.BARE
+        plain = trace_region(self.photograph(), self.region(), T)["pour_mask"]
+        self.assertTrue(plain[340, 100] and not plain[80, 300])
+        painted = trace_region(self.photograph(), self.region(kept), T)["pour_mask"]
+        self.assertTrue(painted[80, 300] and painted[200, 100])
+        self.assertFalse(painted[340, 100] or painted[200, 380])
+
+    def test_a_pad_painted_over_is_gone_and_a_blob_of_painted_metal_is_a_pad(self) -> None:
+        self.assertEqual(trace_region(self.photograph(), self.region(), T)["pads"], [(300, 200)])
+        kept = np.zeros((400, 400), np.uint8)
+        cv2.circle(kept, (300, 200), 20, paint.BARE, -1)
+        cv2.circle(kept, (320, 80), 9, paint.METAL, -1)
+        self.assertEqual(trace_region(self.photograph(), self.region(kept), T)["pads"], [(320, 80)])
+
+    def test_painted_metal_larger_than_a_pad_is_plating(self) -> None:
+        kept = np.zeros((400, 400), np.uint8)
+        kept[40:140, 240:360] = paint.METAL
+        traced = trace_region(self.photograph(), self.region(kept), T)
+        self.assertEqual(len(traced["pads"]), 1)
+        self.assertEqual(len(traced["plating"]), 1)
+        self.assertEqual(len(trace_region(self.photograph(), self.region(), T)["plating"]), 0)
+
+    def test_an_exported_reading_painted_on_is_kept_and_read_back(self) -> None:
+        image = cv2.cvtColor(self.photograph(), cv2.COLOR_LAB2BGR)
+        config = {"regions": {"main": self.region()}, "paint": None}
+        with tempfile.TemporaryDirectory() as folder:
+            out, kept_at = Path(folder) / "out", Path(folder) / "b.paint.png"
+            paint.export(image, config, out)
+            exported = cv2.imread(str(out / "reading.png"))
+            self.assertEqual(tuple(exported[200, 100]), tuple(paint.PALETTE[paint.COPPER]))
+            self.assertEqual(tuple(exported[200, 300]), tuple(paint.PALETTE[paint.METAL]))
+            self.assertEqual(tuple(exported[80, 300]), tuple(paint.PALETTE[paint.BARE]))
+            # Nothing painted: nothing kept.
+            self.assertEqual(paint.accept(out, kept_at), (0, 0))
+            self.assertFalse(kept_at.exists())
+            # A track painted with a brush whose edge is not quite copper's colour.
+            cv2.rectangle(exported, (200, 60), (360, 70), tuple(int(c) for c in paint.PALETTE[paint.COPPER]), -1)
+            exported[60, 200:361] = paint.PALETTE[paint.COPPER] + 3
+            cv2.imwrite(str(out / "reading.png"), exported)
+            kept, inexact = paint.accept(out, kept_at)
+            self.assertEqual((kept, inexact), (161 * 11, 161))
+            config["paint"] = str(kept_at)
+            paint.attach(config, image.shape)
+            self.assertTrue((config["regions"]["main"]["paint"][60:71, 200:361] == paint.COPPER).all())
+            self.assertEqual(int((config["regions"]["main"]["paint"] != paint.NONE).sum()), 161 * 11)
+            # The reading exported again has the paint in it, and accepting it keeps nothing new.
+            paint.export(image, config, out)
+            self.assertEqual(tuple(cv2.imread(str(out / "reading.png"))[65, 300]), tuple(paint.PALETTE[paint.COPPER]))
+            self.assertEqual(paint.accept(out, kept_at), (0, 0))
+            self.assertEqual(paint.sheet(image, config, out), 1)
+            page = cv2.imread(str(out / "sheet-1.png"))
+            third = page.shape[1] // 3
+            self.assertGreater((page[:, 2 * third :] != page[:, third : 2 * third]).any(axis=2).sum(), 1000)
+
+    def test_paint_of_the_wrong_size_or_where_nothing_is_traced_is_refused(self) -> None:
+        image = cv2.cvtColor(self.photograph(), cv2.COLOR_LAB2BGR)
+        config = {"regions": {"main": self.region(width=300)}, "paint": None}
+        with tempfile.TemporaryDirectory() as folder:
+            out, kept_at = Path(folder) / "out", Path(folder) / "b.paint.png"
+            paint.export(image, config, out)
+            exported = cv2.imread(str(out / "reading.png"))
+            self.assertEqual(tuple(exported[200, 350]), (0, 0, 0))
+            cv2.imwrite(str(out / "reading.png"), exported[:300])
+            with self.assertRaises(paint.PaintError):
+                paint.accept(out, kept_at)
+            exported[100:110, 340:360] = paint.PALETTE[paint.COPPER]
+            cv2.imwrite(str(out / "reading.png"), exported)
+            with self.assertRaises(paint.PaintError):
+                paint.accept(out, kept_at)
+            cv2.imwrite(str(kept_at), exported[:300])
+            with self.assertRaises(paint.PaintError):
+                paint.attach(config | {"paint": str(kept_at)}, image.shape)
+
+    def test_a_config_says_where_its_paint_is_kept(self) -> None:
+        board = {"name": "b", "photo": {"url": "u", "sha256": "0" * 64, "page": "p", "author": "a", "licence": "l"},
+                 "regions": {"main": {"board": [0, 0, 10, 10], "places": {"board": [0, 0, 10, 10]}}}}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "b.json"
+            path.write_text(json.dumps(board), encoding="utf-8")
+            self.assertIsNone(configs.load(path)["paint"])
+            cv2.imwrite(str(configs.paint_path(path)), np.zeros((10, 10, 3), np.uint8))
+            self.assertEqual(configs.load(path)["paint"], str(configs.paint_path(path)))
+
+
 class HiddenCopperTest(unittest.TestCase):
     """Copper under what lies on the board: a pour whose edge runs level
     across the drawing, with a part lying across that edge."""
@@ -626,6 +780,30 @@ class PadsTest(unittest.TestCase):
             self.assertAlmostEqual(x, expected, delta=2)
             self.assertAlmostEqual(y, 100, delta=3)
         self.assertAlmostEqual(radius, 14, delta=2)
+
+
+class SolderFillsTest(unittest.TestCase):
+    def test_joints_run_together_are_one_fill_without_the_lead_or_the_speck_beside_them(self) -> None:
+        lab = np.zeros((200, 300, 3), np.uint8)
+        lab[:] = (80, 105, 146)
+        solder_grey = (200, 128, 132)
+        cv2.circle(lab, (80, 100), 20, solder_grey, -1)
+        cv2.circle(lab, (110, 100), 20, solder_grey, -1)
+        cv2.circle(lab, (80, 100), 5, (30, 124, 134), -1)
+        cv2.line(lab, (110, 100), (220, 100), solder_grey, 3)
+        cv2.circle(lab, (250, 40), 3, solder_grey, -1)
+        filled = fills(lab, np.ones((200, 300), bool), T)
+        count, _, stats, _ = cv2.connectedComponentsWithStats(filled.astype(np.uint8))
+        self.assertEqual(count, 2)
+        self.assertTrue(filled[100, 80])
+        self.assertFalse(filled[100, 180])
+        self.assertAlmostEqual(stats[1, cv2.CC_STAT_WIDTH], 70, delta=4)
+
+    def test_board_ringed_by_joints_is_not_filled(self) -> None:
+        lab = np.zeros((300, 300, 3), np.uint8)
+        lab[:] = (80, 105, 146)
+        cv2.circle(lab, (150, 150), 90, (200, 128, 132), 24)
+        self.assertFalse(fills(lab, np.ones((300, 300), bool), T)[150, 150])
 
 
 class PatchesTest(unittest.TestCase):

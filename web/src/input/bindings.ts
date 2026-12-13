@@ -23,8 +23,11 @@ export interface Bindings {
   readonly controller: readonly ControlBinding[];
 }
 
-/** Keys that move between the page's controls or close a dialog, so they cannot be bound. */
-export const RESERVED_KEYS: ReadonlySet<string> = new Set(["Escape", "Tab"]);
+/**
+ * Keys that cannot be bound, as the page uses them: they move between its
+ * controls, close a dialog, or leave a binding unset.
+ */
+export const RESERVED_KEYS: ReadonlySet<string> = new Set(["Escape", "Tab", "Delete"]);
 
 /**
  * The console on the arrows, X, Z, Enter and Shift; the emulator on Space,

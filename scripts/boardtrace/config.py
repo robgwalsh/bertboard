@@ -78,6 +78,9 @@ DEFAULTS: dict[str, Any] = {
     # soft edge, or a stroke of a legend printed in gold, which is solder's
     # colour; wider than a stroke, narrower than a pad.
     "solder_open": 8,
+    # How far a traced fill of solder's outline may stray (pixels), where a
+    # region asks for its solder as shapes (solder).
+    "solder_simplify": 1.0,
     # Plated contacts, where a region asks for them (contacts): gold, light
     # and yellow, in rectangles of at least contact_area pixels that fill at
     # least contact_fill of the rectangle round them.
@@ -188,7 +191,7 @@ DEFAULTS: dict[str, Any] = {
 # (boardtrace.start measures it from the solder pads), and these follow it,
 # lengths by the scale and areas by its square.
 LENGTHS = (
-    "pour_width", "leg_near", "leg_reach", "leg_across", "leg_disc", "pour_smooth", "pour_merge", "pour_corner", "pour_bump", "hidden_margin", "hidden_halo", "hidden_reach", "min_trace", "simplify", "pour_simplify", "solder_open", "edge_simplify", "edge_merge", "edge_corner", "edge_bump", "metal_edge",
+    "pour_width", "leg_near", "leg_reach", "leg_across", "leg_disc", "pour_smooth", "pour_merge", "pour_corner", "pour_bump", "hidden_margin", "hidden_halo", "hidden_reach", "min_trace", "simplify", "pour_simplify", "solder_open", "solder_simplify", "edge_simplify", "edge_merge", "edge_corner", "edge_bump", "metal_edge",
     "metal_close", "metal_simplify", "metal_ring", "metal_merge", "metal_corner", "metal_bump", "max_bridge",
     "silk_stroke", "silk_simplify", "silk_spur", "unprinted_margin", "edge_margin", "silk_contrast_reach",
     "label_margin", "silk_pad", "silk_scrap", "silk_cut", "silk_gap", "silk_radius", "silk_corner", "text_height",
@@ -199,9 +202,14 @@ AREAS = ("min_pour", "pad_area", "solder_hole", "contact_area", "min_metal", "mi
 _REGION_FIELDS: dict[str, str] = {
     "board": "box",
     "not_board": "boxes",
+    "beside": "boxes",
+    "mounted": "bool",
+    "frame": "boxes",
     "trace": "bool",
     "outline": "bool or box",
     "contacts": "bool",
+    "solder": "bool",
+    "curved": "bool",
     "plating": "places or boxes",
     "thresholds": "dict",
     "places": "named boxes",
@@ -214,8 +222,6 @@ _REGION_FIELDS: dict[str, str] = {
     "parts": "list",
     "labels": "list",
     "pads": "points",
-    "blobs": "list",
-    "gaps": "list",
 }
 
 
@@ -322,21 +328,27 @@ def _check_labels(where: str, labels: Any) -> None:
             raise ConfigError(f"{at} has fields the tracer does not know: {', '.join(sorted(unknown))}")
 
 
+def paint_path(path: Path) -> Path:
+    """Where a board's paint is kept (boardtrace/paint.py): BOARD.paint.png beside BOARD.json."""
+    return path.with_name(f"{path.stem}.paint.png")
+
+
 def load(path: Path) -> dict[str, Any]:
     """The config at `path`, with the reviewed labels beside it added to
-    their regions, checked."""
+    their regions, checked, and where its paint is kept, if it has any."""
     config = json.loads(path.read_text(encoding="utf-8"))
-    labels = labels_path(path)
-    if labels.exists():
-        for name, region_labels in json.loads(labels.read_text(encoding="utf-8")).items():
+    beside = labels_path(path)
+    if beside.exists():
+        for name, entries in json.loads(beside.read_text(encoding="utf-8")).items():
             if name not in config.get("regions", {}):
-                raise ConfigError(f"{labels.name} has labels for {name}, which is not a region")
+                raise ConfigError(f"{beside.name} has labels for {name}, which is not a region")
             if "labels" in config["regions"][name]:
-                raise ConfigError(f"regions.{name} has labels in both the config and {labels.name}")
-            config["regions"][name]["labels"] = region_labels
+                raise ConfigError(f"regions.{name} has labels in both the config and {beside.name}")
+            config["regions"][name]["labels"] = entries
     check(config)
     for name, region in config["regions"].items():
         _check_labels(f"regions.{name}.labels", region.get("labels", []))
+    config["paint"] = str(paint_path(path)) if paint_path(path).exists() else None
     return config
 
 

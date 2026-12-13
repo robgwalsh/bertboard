@@ -1,37 +1,49 @@
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { OpenedFile } from "../files";
-import { entrySize, filterEntries } from "../library/library";
+import { type LibraryEntry, byLastPlayed, filterEntries, lastPlayed } from "../library/library";
+import type { StateInfo } from "../states";
 import { useFilePicker } from "./file-picker";
 import { useLibrary, useLibraryState } from "./library-context";
+import { LibraryRow } from "./LibraryRow";
+import { useSession } from "./session-context";
+import { LAYOUT_KEYS, useSwitch } from "./use-layout";
 
 interface GameLibraryProps {
-  /** Called as a game starts opening, before it opens. */
-  readonly onOpening?: () => void;
-  /** Called once a game has been opened, so the menu holding the library can close. */
-  readonly onOpened?: () => void;
+  /** Called as a game is chosen, before it opens. */
+  readonly onPlay?: () => void;
 }
 
-const SIZE = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+/** One array for every game without saved states, so their rows do not draw again for nothing. */
+const NO_STATES: readonly StateInfo[] = [];
 
-/** A size in bytes, in KB or MB. */
-function formatSize(bytes: number): string {
-  return bytes < 1024 * 1024
-    ? `${SIZE.format(bytes / 1024)} KB`
-    : `${SIZE.format(bytes / (1024 * 1024))} MB`;
+/** The SHA-256 of the ROM in the console; unlike the session's whole state, it does not change with every frame. */
+function useRunningRom(): string | undefined {
+  const session = useSession();
+  return useSyncExternalStore(session.subscribe, () => session.getState().program?.key);
 }
 
 /**
  * The user's own library of ROMs and projects, kept in the browser, in the
- * bar's Play menu: add files or folders, narrow the list by typing part of
- * a name, then open a game by clicking its row, or remove it.
+ * Play dialog: add files or folders, narrow the list by typing part of a
+ * name, put the last played first or go by name, then play a game from the
+ * start or from one of its saved states, or remove it.
  */
-export function GameLibrary({ onOpening, onOpened }: GameLibraryProps) {
+export function GameLibrary({ onPlay }: GameLibraryProps) {
   const library = useLibrary();
-  const { entries, loaded, busy, message } = useLibraryState();
+  const { entries, plays, states, loaded, busy, message } = useLibraryState();
+  const running = useRunningRom();
   const headingId = useId();
   const [filter, setFilter] = useState("");
-  const shown = filterEntries(entries, filter);
+  const [recentFirst, toggleRecentFirst] = useSwitch(LAYOUT_KEYS.libraryRecentFirst);
+  const [now] = useState(() => Date.now());
+
+  // States are saved while the library is out of sight, so they are read each time it comes up.
+  useEffect(() => {
+    if (loaded) {
+      void library.refresh();
+    }
+  }, [library, loaded]);
+
   const add = (files: OpenedFile[]) => {
     void library.add(files);
   };
@@ -41,15 +53,74 @@ export function GameLibrary({ onOpening, onOpened }: GameLibraryProps) {
     onPick: add,
   });
   const folderPicker = useFilePicker({ folder: true, label: "A folder to add", onPick: add });
+  const open = useCallback(
+    (id: string, state?: number) => {
+      onPlay?.();
+      void library.open(id, state);
+    },
+    [library, onPlay],
+  );
+  const remove = useCallback(
+    (id: string) => {
+      void library.remove(id);
+    },
+    [library],
+  );
 
-  const opened = () => {
-    onOpened?.();
-  };
+  const statesOf = (entry: LibraryEntry) => states.get(entry.id) ?? NO_STATES;
+  const playedAt = (entry: LibraryEntry) => lastPlayed(plays.get(entry.id), statesOf(entry));
+  const isPlaying = (entry: LibraryEntry) =>
+    running !== undefined && library.romOf(entry.id) === running;
+  const found = filterEntries(entries, filter);
+  const shown = recentFirst
+    ? byLastPlayed(found, (entry) => (isPlaying(entry) ? Infinity : playedAt(entry)))
+    : found;
 
   return (
     <section className="game-library" aria-labelledby={headingId}>
       <header className="game-library__header">
-        <h2 id={headingId}>Game Library</h2>
+        <h3 id={headingId}>Game Library</h3>
+        {entries.length > 0 && (
+          <>
+            <input
+              type="search"
+              className="game-library__search"
+              aria-label="Search the library"
+              placeholder={`Search ${String(entries.length)} ${entries.length === 1 ? "game" : "games"}`}
+              spellCheck={false}
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value);
+              }}
+            />
+            <div className="game-library__order" role="group" aria-label="Order">
+              <button
+                type="button"
+                aria-pressed={recentFirst}
+                title="The last played first"
+                onClick={() => {
+                  if (!recentFirst) {
+                    toggleRecentFirst();
+                  }
+                }}
+              >
+                Recent
+              </button>
+              <button
+                type="button"
+                aria-pressed={!recentFirst}
+                title="In alphabetical order"
+                onClick={() => {
+                  if (recentFirst) {
+                    toggleRecentFirst();
+                  }
+                }}
+              >
+                Name
+              </button>
+            </div>
+          </>
+        )}
         <div className="game-library__actions">
           <button type="button" disabled={busy} onClick={romsPicker.pick}>
             Add ROMs…
@@ -70,61 +141,23 @@ export function GameLibrary({ onOpening, onOpened }: GameLibraryProps) {
           sources beside it, and a folder of sources that builds is kept as a project. They are
           copied into this browser, so they are here on your next visit.
         </p>
+      ) : shown.length === 0 && entries.length > 0 ? (
+        <p className="game-library__empty">No games match “{filter.trim()}”.</p>
       ) : (
-        <>
-          {entries.length > 0 && (
-            <input
-              type="search"
-              className="game-library__search"
-              aria-label="Search the library"
-              placeholder="Search"
-              spellCheck={false}
-              value={filter}
-              onChange={(event) => {
-                setFilter(event.target.value);
-              }}
+        <ul className="game-library__entries">
+          {shown.map((entry) => (
+            <LibraryRow
+              key={entry.id}
+              entry={entry}
+              states={statesOf(entry)}
+              playedAt={playedAt(entry)}
+              playing={isPlaying(entry)}
+              now={now}
+              onOpen={open}
+              onRemove={remove}
             />
-          )}
-          {shown.length === 0 && entries.length > 0 ? (
-            <p className="game-library__empty">No games match “{filter.trim()}”.</p>
-          ) : (
-            <ul className="game-library__entries">
-              {shown.map((entry) => (
-                <li key={entry.id} className="library-entry">
-                  <button
-                    type="button"
-                    className="library-entry__open"
-                    aria-label={`Open ${entry.name}`}
-                    title={`Added ${DATE.format(entry.added)}`}
-                    onClick={() => {
-                      onOpening?.();
-                      void library.open(entry.id).then(opened);
-                    }}
-                  >
-                    <span className="library-entry__name">{entry.name}</span>
-                    <span className="library-entry__kind">
-                      {entry.kind === "rom" ? "ROM" : "project"}
-                    </span>
-                    <span className="library-entry__size">{formatSize(entrySize(entry))}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="library-entry__remove"
-                    aria-label={`Remove ${entry.name}`}
-                    title="Remove"
-                    onClick={() => {
-                      void library.remove(entry.id);
-                    }}
-                  >
-                    <svg viewBox="0 0 10 10" aria-hidden="true">
-                      <path d="M2 2l6 6M8 2l-6 6" />
-                    </svg>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+          ))}
+        </ul>
       )}
       {romsPicker.input}
       {folderPicker.input}

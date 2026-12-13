@@ -4,27 +4,19 @@ import {
   DIODE_ARRAYS,
   FRONT_PANEL,
   JACKS,
-  barrelOf,
   JACK_RADIUS,
   MAINBOARD,
   PASSIVES,
   isOverChip,
   PLUGS,
-  RF,
-  RF_BOARD,
-  RF_BLOBS,
-  RF_GAPS,
-  RF_PADS,
+  MODULATOR_BOARD,
   RF_PARTS,
   STICKER,
   SOLDER_PADS,
   SOLDER_PAD_RADIUS,
 } from "../../views/motherboard";
 import { isCeramicDisc } from "../../views/traced-board";
-import { TracedArt } from "./TracedArt";
-
-/** A solder pad's radius on the RF modulator's board, and the size of the small parts mounted beside them. */
-const RF_PAD_RADIUS = 2.2;
+import { TracedArt, TracedCopper, TracedFrame, TracedSolder } from "./TracedArt";
 
 /**
  * The front panel's connector, a right-angled header, in fractions of its box
@@ -162,7 +154,8 @@ function ControllerHeader({ header }: { readonly header: Header }) {
     </g>
   );
 }
-const RF_PART = { length: 6, across: 2.6 } as const;
+/** A surface-mount part on the modulator's board: its length over its metal ends, its body's between them, and its width. */
+const RF_PART = { length: 11, body: 5.5, across: 4.6 } as const;
 
 /** The front panel's connector, drawn as the photograph shows it from above. */
 function PanelConnector() {
@@ -235,7 +228,6 @@ function PanelConnector() {
 function Jack({ x, y, name }: { readonly x: number; readonly y: number; readonly name: string }) {
   return (
     <g className="mobo__jack">
-      <rect {...barrelOf({ x, y })} className="mobo__jack-barrel" />
       <circle cx={x} cy={y} r={JACK_RADIUS} />
       <circle cx={x} cy={y} r={5} className="mobo__jack-hole" />
       <circle cx={x} cy={y} r={1.5} className="mobo__jack-pin" />
@@ -298,47 +290,34 @@ export const BoardArt = memo(function BoardArt() {
             <ControllerHeader key={header.facing} header={header} />
           ))}
           <PanelConnector />
-          <rect className="mobo__rf" {...RF} rx={4} />
-          <rect className="mobo__rf-board" {...RF_BOARD} rx={2} />
-          <g className="mobo__rf-gaps">
-            {RF_GAPS.map((d) => (
-              <path key={d} d={d} />
-            ))}
+          <TracedFrame drawing={MODULATOR_BOARD} />
+          <path className="mobo__rf-board" d={MODULATOR_BOARD.edge} />
+          <g className="mobo__rf-copper">
+            <TracedCopper drawing={MODULATOR_BOARD} />
           </g>
-          {RF_BLOBS.map(({ at: [x, y], width, height }) => (
-            <rect
-              key={`${String(x)},${String(y)}`}
-              x={x - width / 2}
-              y={y - height / 2}
-              width={width}
-              height={height}
-              rx={Math.min(width, height) / 2}
-              className="mobo__solder"
-            />
-          ))}
-          {RF_PADS.map(([x, y]) => (
-            <circle
-              key={`${String(x)},${String(y)}`}
-              cx={x}
-              cy={y}
-              r={RF_PAD_RADIUS}
-              className="mobo__solder"
-            />
-          ))}
+          <TracedSolder drawing={MODULATOR_BOARD} />
           {RF_PARTS.map(({ at: [x, y], vertical, colour }) => (
-            <rect
+            <g
               key={`${String(x)},${String(y)}`}
-              x={x - (vertical ? RF_PART.across : RF_PART.length) / 2}
-              y={y - (vertical ? RF_PART.length : RF_PART.across) / 2}
-              width={vertical ? RF_PART.across : RF_PART.length}
-              height={vertical ? RF_PART.length : RF_PART.across}
-              rx={1}
-              className={`mobo__rf-part mobo__rf-part--${colour}`}
-            />
+              transform={`translate(${String(x)} ${String(y)})${vertical ? " rotate(90)" : ""}`}
+            >
+              <rect
+                x={-RF_PART.length / 2}
+                y={-RF_PART.across / 2}
+                width={RF_PART.length}
+                height={RF_PART.across}
+                rx={1.2}
+                className="mobo__rf-cap"
+              />
+              <rect
+                x={-RF_PART.body / 2}
+                y={-RF_PART.across / 2}
+                width={RF_PART.body}
+                height={RF_PART.across}
+                className={`mobo__rf-part mobo__rf-part--${colour}`}
+              />
+            </g>
           ))}
-          <text x={RF.x + 10} y={RF.y + 9} className="mobo__rf-name">
-            RF MODULATOR
-          </text>
           <Jack {...JACKS.video} name="VIDEO" />
           <Jack {...JACKS.audio} name="AUDIO" />
           <Jack {...JACKS.rf} name="RF" />

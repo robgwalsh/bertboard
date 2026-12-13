@@ -11,6 +11,8 @@ import cv2
 import numpy as np
 from scipy.ndimage import binary_fill_holes
 
+from .copper import rounded
+
 
 def solder(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
     """Every pixel coloured like solder: neutral grey, from its shade to its shine."""
@@ -19,6 +21,27 @@ def solder(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
     mask &= (green >= t["solder_a"][0]) & (green <= t["solder_a"][1])
     mask &= (yellow >= t["solder_b"][0]) & (yellow <= t["solder_b"][1])
     return mask
+
+
+def fills(lab: np.ndarray, board: np.ndarray, t: dict[str, Any]) -> np.ndarray:
+    """Every joint and fill of solder as it lies, where a region asks for
+    its solder as shapes (solder): a board's solder side, where a joint is
+    a cone of any size and several run together. Solder's shine reflects
+    dark things, so a hole in it no bigger than a pad is filled (a bigger
+    one is board ringed by joints); what is thinner than solder_open is a
+    part's lead or a glint, not a joint, and less than a pad's least area
+    is a speck. Solder sets round, so the mask's corners are rounded over
+    solder_open pixels."""
+    low, high = t["pad_area"]
+    closed = cv2.morphologyEx(solder(lab, board, t).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    count, holes, stats, _ = cv2.connectedComponentsWithStats(1 - closed)
+    small = np.flatnonzero(stats[:, cv2.CC_STAT_AREA] <= high)
+    filled = closed | np.isin(holes, small).astype(np.uint8)
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (t["solder_open"],) * 2)
+    opened = cv2.morphologyEx(filled, cv2.MORPH_OPEN, disc)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(rounded(opened, t["solder_open"]).astype(np.uint8))
+    kept = np.flatnonzero(stats[:, cv2.CC_STAT_AREA] >= low)
+    return np.isin(labels, kept[kept > 0])
 
 
 def _round_blobs(mask: np.ndarray, whole: np.ndarray | None, t: dict[str, Any]) -> list[tuple[float, float, float]]:

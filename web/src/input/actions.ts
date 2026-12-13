@@ -1,4 +1,4 @@
-import { BUTTON_NAMES, Button, isButtonName, type ButtonName } from "./buttons";
+import { Button, isButtonName, type ButtonName } from "./buttons";
 
 /**
  * What a key or pad control can do besides play a console button: the
@@ -20,8 +20,26 @@ export type MetaAction = (typeof META_ACTIONS)[number];
 /** A console button, by name, or one of the emulator's own controls. */
 export type Action = ButtonName | MetaAction;
 
-/** Every action, the console's buttons first, as the controls list them. */
-export const ACTIONS: readonly Action[] = [...BUTTON_NAMES, ...META_ACTIONS];
+/** Actions shown together under a name. */
+export interface ActionGroup {
+  readonly name: string;
+  readonly actions: readonly Action[];
+}
+
+/**
+ * Every action once, in the order the controls list them and Set keyboard
+ * and Set gamepad go through them: the console's buttons, then the
+ * emulator's own controls by what they act on.
+ */
+export const ACTION_GROUPS: readonly ActionGroup[] = [
+  {
+    name: "Game buttons",
+    actions: ["Up", "Down", "Left", "Right", "A", "B", "Select", "Start"],
+  },
+  { name: "Time", actions: ["Pause", "Rewind", "Slower", "Faster"] },
+  { name: "Saved states", actions: ["SaveState", "LoadState"] },
+  { name: "Sound", actions: ["Mute"] },
+];
 
 const META_LABELS: Readonly<Record<MetaAction, string>> = {
   Pause: "Run or pause",

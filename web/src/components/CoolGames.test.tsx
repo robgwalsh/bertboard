@@ -1,12 +1,23 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import type { OpenedFile } from "../files";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BuiltinGame } from "../games/catalogue";
 import { Library } from "../library/store";
-import { MemoryLibraryStore } from "../test/library";
+import { FakeRunner, MemoryLibraryStore } from "../test/library";
+import { MemoryStateStore } from "../test/platform";
 import { CoolGames } from "./CoolGames";
 import { LibraryContext } from "./library-context";
+
+beforeAll(() => {
+  // jsdom lays nothing out, so there is nothing to observe.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
+});
 
 afterEach(() => {
   cleanup();
@@ -21,19 +32,17 @@ const GAME: BuiltinGame = {
   files: [{ path: "shooter/main.s", url: "/main.s" }],
 };
 
-/** A library whose opener records the paths it is given. */
+/** A library, and the paths of what it opens. */
 async function setUp() {
-  const opened: string[][] = [];
-  const library = new Library(
-    new MemoryLibraryStore(),
-    (files: readonly OpenedFile[]) => {
-      opened.push(files.map((each) => each.path));
-      return Promise.resolve();
-    },
-    () => Promise.resolve(new Uint8Array(1)),
-  );
+  const runner = new FakeRunner();
+  const library = new Library({
+    store: new MemoryLibraryStore(),
+    states: new MemoryStateStore(),
+    runner,
+    load: () => Promise.resolve(new Uint8Array(1)),
+  });
   await library.load();
-  return { library, opened };
+  return { library, opened: runner.opened };
 }
 
 describe("CoolGames", () => {
@@ -50,7 +59,7 @@ describe("CoolGames", () => {
         />
       </LibraryContext>,
     );
-    expect(screen.getByRole("heading", { level: 2, name: "Cool Games" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Cool Games" })).toBeDefined();
     expect(screen.getByRole("heading", { name: "Shooter" })).toBeDefined();
     expect(screen.getByText("Shoot everything.")).toBeDefined();
     act(() => {

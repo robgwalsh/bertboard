@@ -24,6 +24,8 @@ import { WorkbenchContext } from "./components/workbench-context";
 import { EmulatorModule } from "./emulator";
 import { fetchBytes } from "./games/catalogue";
 import { indexedDbLibraryStore } from "./library/browser-library";
+import { logPlays } from "./library/play-log";
+import { gameRunner } from "./library/runner";
 import { Library } from "./library/store";
 import { indexedDbStore } from "./project/browser-store";
 import { Session } from "./session";
@@ -57,13 +59,18 @@ export function starter(
       indexedDbStore(indexedDB),
     );
     void workbench.restore();
-    const library = new Library(
-      indexedDbLibraryStore(indexedDB),
-      (files) => workbench.open(files),
-      fetchBytes,
-    );
+    const library = new Library({
+      store: indexedDbLibraryStore(indexedDB),
+      states: browserPlatform.states,
+      runner: gameRunner(session, workbench),
+      load: fetchBytes,
+    });
     void library.load();
+    const plays = logPlays(session, (rom) => {
+      void library.played(rom);
+    });
     const saveEverything = () => {
+      plays.flush();
       void session.flushSave();
       void workbench.flushSave();
     };

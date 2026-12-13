@@ -20,13 +20,14 @@ export function useRomPicker(onPicked?: () => void): FilePicker {
   });
 }
 
-/** Picks a folder of sources and opens it as a project. */
-export function useProjectPicker(): FilePicker {
+/** Picks a folder of sources and opens it as a project, calling `onPicked` first. */
+export function useProjectPicker(onPicked?: () => void): FilePicker {
   const workbench = useWorkbench();
   return useFilePicker({
     folder: true,
     label: "A project folder to open",
     onPick: (files) => {
+      onPicked?.();
       void workbench.open(files);
     },
   });

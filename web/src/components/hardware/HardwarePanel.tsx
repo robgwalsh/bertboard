@@ -12,8 +12,8 @@ import { cycleAt, dollar } from "../../views/dies/die";
 import { chipOf, viewName, viewOf, type ZoomStart, type ZoomView } from "../../views/hardware-zoom";
 import { FIT, type View } from "../../views/pan-zoom";
 import type { Chip, CycleRoute } from "../../views/xray-model";
-import { CloseButton } from "../CloseButton";
-import { BoardLibrary, type RunningBoard } from "../library/BoardLibrary";
+import type { RunningBoard } from "../library/BoardLibrary";
+import { LibraryDialog } from "../library/LibraryDialog";
 import { usePanelPages } from "../panel-pages";
 import { LAYOUT_KEYS, useSwitch } from "../use-layout";
 import { ApuView } from "./ApuView";
@@ -114,7 +114,6 @@ export function HardwarePanel({
   const zoomRef = useRef<HTMLDivElement>(null);
   const [boardView, setBoardView] = useState<View>(FIT);
   const [controllers, toggleControllers] = useSwitch(LAYOUT_KEYS.controllers, false);
-  const pageRef = useRef<HTMLElement>(null);
   const open = path.at(-1);
   const { hovered, partProps, dismiss, tooltip } = usePartTooltip();
   const index = selected ?? snapshot.events.count - 1;
@@ -136,12 +135,6 @@ export function HardwarePanel({
   }, [key]);
 
   const pageOpen = page !== undefined;
-  useEffect(() => {
-    if (pageOpen) {
-      pageRef.current?.focus();
-    }
-  }, [pageOpen]);
-
   // The running board, for the library to mark, and its banks while the
   // library is open (only its row draws again as they change).
   const runningName = idle ? undefined : cartridge.board;
@@ -209,15 +202,13 @@ export function HardwarePanel({
   return (
     <section className="panel xray" aria-label="Hardware" onKeyDown={onKeyDown} data-tooltip-frame>
       {pages !== undefined && page !== undefined && (
-        <section ref={pageRef} className="xray__page" aria-label="Board Library" tabIndex={-1}>
-          <CloseButton label="Close the Board Library" onClose={pages.close} />
-          <BoardLibrary
-            supported={pages.boards}
-            running={running}
-            entry={page.entry}
-            onOpen={pages.openBoard}
-          />
-        </section>
+        <LibraryDialog
+          supported={pages.boards}
+          running={running}
+          entry={page.entry}
+          onOpen={pages.openBoard}
+          onClose={pages.close}
+        />
       )}
       {open !== undefined && (
         <nav aria-label="Zoom" className="xray__crumbs" hidden={pageOpen}>

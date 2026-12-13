@@ -12,6 +12,7 @@
 import type { Box } from "./dies/die";
 import {
   lengthOf,
+  curveOf,
   octilinear,
   pathOf,
   tenths,
@@ -168,6 +169,8 @@ export interface TracedDrawing {
   readonly contacts: readonly string[];
   /** The bare metal, each area its outline and then its holes, filled even-odd. */
   readonly plating: readonly string[];
+  /** The bare metal the board is mounted in, each piece its outline and then its holes, filled even-odd. */
+  readonly frame: readonly string[];
   /** The printing's filled shapes, each its outline and then its holes, filled even-odd. */
   readonly patches: readonly string[];
   /** The copper's broad pours, each its outline and then its holes, filled even-odd. */
@@ -177,6 +180,8 @@ export interface TracedDrawing {
   /** Every solder pad the photograph shows, and their radius. */
   readonly pads: readonly Point[];
   readonly padRadius: number;
+  /** A solder side's joints and fills of solder. */
+  readonly solder: readonly string[];
   /** The printing that is not a label, as one path of its strokes' centrelines, and their width. */
   readonly silk: string;
   readonly silkWidth: number;
@@ -199,16 +204,22 @@ const SHORTEST_TRACK = 2;
 /** How far, in the photograph's pixels, a track's corner may move from the bend it squares. */
 const PHOTO_CORNER_REACH = 18;
 
+/** How far from a corner, in the drawing's units, a curved board's copper and a fill of solder start to turn. */
+const CURVE_RADIUS = 1.5;
+
 const tenth = (value: number) => Math.round(value * 10) / 10;
 
 /**
  * `board` drawn into `frame`. Places are looked up in `board` and then in
  * `others`, the same photograph's other regions, which share its scale.
+ * Its copper may run anywhere in the place named `within`: a region that is
+ * not the photograph's main board names its own.
  */
 export function drawTraced(
   board: TracedBoard,
   frame: BoardFrame,
   others: readonly TracedBoard[] = [],
+  within = "board",
 ): TracedDrawing {
   const photoPlace = (name: string): PhotoBox => {
     const box = [board, ...others].map((region) => region.places[name]).find(Boolean);
@@ -226,6 +237,8 @@ export function drawTraced(
   const at = (point: Point) => tenths(toBoard(point));
   const areaOf = (shape: readonly (readonly Point[])[]) =>
     shape.map((ring) => pathOf(ring.map(at), true)).join("");
+  const curvedAreaOf = (shape: readonly (readonly Point[])[]) =>
+    shape.map((ring) => curveOf(ring.map(at), CURVE_RADIUS, true)).join("");
   const pointOf = (point: Point) => {
     const [x, y] = at(point);
     return { x, y };
@@ -249,7 +262,7 @@ export function drawTraced(
   };
 
   // The board's box inside its edge, where copper may run.
-  const box = placed("board");
+  const box = placed(within);
   const isInside = ([x, y]: Point) =>
     x >= box.x + 2 && x <= box.x + box.width - 2 && y >= box.y + 2 && y <= box.y + box.height - 2;
 
@@ -261,17 +274,19 @@ export function drawTraced(
     edge: board.outline.length > 0 ? pathOf(board.outline.map(at), true) : undefined,
     contacts: board.contacts.map((quad) => pathOf(quad.map(at), true)),
     plating: board.plating.map(areaOf),
+    frame: board.frame.map(areaOf),
     patches: board.patches.map(areaOf),
-    pours: board.pours.map(areaOf),
+    pours: board.pours.map(board.curved ? curvedAreaOf : areaOf),
     copper: board.traces.flatMap((trace, index) => {
-      const points = octilinear(trace, PHOTO_CORNER_REACH).map(at);
+      const points = (board.curved ? trace : octilinear(trace, PHOTO_CORNER_REACH)).map(at);
       const width = tenth((board.traceWidths[index] ?? board.trackWidth) * scale);
       return lengthOf(points) >= SHORTEST_TRACK && points.every(isInside)
-        ? [{ d: pathOf(points), width }]
+        ? [{ d: board.curved ? curveOf(points, CURVE_RADIUS) : pathOf(points), width }]
         : [];
     }),
     pads: board.pads.map(at),
     padRadius: tenth(board.padRadius * scale),
+    solder: board.solder.map((ring) => curveOf(ring.map(at), CURVE_RADIUS, true)),
     silk: board.silk.map((line) => pathOf(line.map(at))).join(""),
     silkWidth: tenth(board.silkWidth * scale),
     labels: board.labels.map((label) => ({

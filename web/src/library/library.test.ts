@@ -5,14 +5,18 @@ import type { OpenedFile } from "../files";
 import { indexedDbStore } from "../project/browser-store";
 import { encodeText } from "../project/project";
 import { romKey } from "../saves";
+import type { StateInfo } from "../states";
 import { indexedDbLibraryStore } from "./browser-library";
 import {
   type LibraryEntry,
+  byLastPlayed,
   entriesFromFiles,
   entryFiles,
   entrySize,
   filterEntries,
   isLibraryEntry,
+  isPlay,
+  lastPlayed,
 } from "./library";
 
 function opened(path: string, contents: Uint8Array<ArrayBuffer> | string): OpenedFile {
@@ -128,6 +132,51 @@ describe("filterEntries", () => {
   });
 });
 
+describe("lastPlayed", () => {
+  const saved = (savedAt: number | undefined): StateInfo => ({
+    id: 0,
+    frame: 1,
+    savedAt,
+    picture: undefined,
+  });
+
+  it("is when the game last ran, or its newest state if that is later", () => {
+    const play = { playedAt: 100, rom: "abc" };
+    expect(lastPlayed(undefined, [])).toBeUndefined();
+    expect(lastPlayed(play, [])).toBe(100);
+    expect(lastPlayed(play, [saved(90)])).toBe(100);
+    expect(lastPlayed(undefined, [saved(90), saved(80)]), "saved before plays were kept").toBe(90);
+    expect(lastPlayed(undefined, [saved(undefined)])).toBeUndefined();
+  });
+});
+
+describe("byLastPlayed", () => {
+  it("puts the last played first, and the rest after in the order they came", () => {
+    const entry = (name: string): LibraryEntry => ({
+      id: name,
+      name,
+      kind: "rom",
+      added: 0,
+      files: [],
+    });
+    const times = new Map([
+      ["b", 10],
+      ["d", 20],
+    ]);
+    const sorted = byLastPlayed(["a", "b", "c", "d"].map(entry), ({ id }) => times.get(id));
+    expect(sorted.map(({ name }) => name)).toEqual(["d", "b", "a", "c"]);
+  });
+});
+
+describe("isPlay", () => {
+  it("accepts what was kept and nothing else", () => {
+    expect(isPlay({ playedAt: 1, rom: "abc" })).toBe(true);
+    expect(isPlay({ playedAt: "today", rom: "abc" })).toBe(false);
+    expect(isPlay({ playedAt: 1 })).toBe(false);
+    expect(isPlay(null)).toBe(false);
+  });
+});
+
 describe("isLibraryEntry", () => {
   it("accepts entries and refuses anything else", () => {
     const entry: LibraryEntry = {
@@ -161,6 +210,22 @@ describe("indexedDbLibraryStore", () => {
     expect(await store.list()).toEqual([{ ...entry, id: "def", name: "second" }]);
   });
 
+  it("keeps when each entry was last played, until it is removed", async () => {
+    const store = indexedDbLibraryStore(new IDBFactory());
+    expect(await store.plays()).toEqual(new Map());
+    await store.putPlay("abc", { playedAt: 1, rom: "abc" });
+    await store.putPlay("def", { playedAt: 2, rom: "123" });
+    await store.putPlay("abc", { playedAt: 3, rom: "abc" });
+    expect(await store.plays()).toEqual(
+      new Map([
+        ["abc", { playedAt: 3, rom: "abc" }],
+        ["def", { playedAt: 2, rom: "123" }],
+      ]),
+    );
+    await store.remove("abc");
+    expect([...(await store.plays()).keys()]).toEqual(["def"]);
+  });
+
   it("adds the library to a database from before it, keeping its project", async () => {
     const factory = new IDBFactory();
     await new Promise<void>((resolve, reject) => {
@@ -185,5 +250,6 @@ describe("indexedDbLibraryStore", () => {
     expect((await indexedDbStore(factory).load())?.name).toBe("kept");
     const library = indexedDbLibraryStore(factory);
     expect(await library.list()).toEqual([]);
+    expect(await library.plays()).toEqual(new Map());
   });
 });

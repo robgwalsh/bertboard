@@ -1,12 +1,12 @@
 /**
  * The page's IndexedDB database, which keeps what should outlast a visit:
- * the project being edited, the games' saves and their saved states, and
- * the user's library of games.
+ * the project being edited, the games' saves and their saved states, the
+ * user's library of games, and when each was last played.
  */
 
 const DATABASE = "nes";
-/** Version 1 kept projects; version 2 added saves; version 3, states; version 4, the library. */
-const VERSION = 4;
+/** Version 1 kept projects; version 2 added saves; version 3, states; version 4, the library; version 5, plays. */
+const VERSION = 5;
 
 /** The database's object stores. */
 export const STORES = {
@@ -14,6 +14,7 @@ export const STORES = {
   saves: "saves",
   states: "states",
   library: "library",
+  plays: "plays",
 } as const;
 
 /** Resolves with what an IndexedDB request returns. */

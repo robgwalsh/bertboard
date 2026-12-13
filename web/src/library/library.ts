@@ -15,6 +15,7 @@ import {
   stem,
 } from "../project/project";
 import { romKey } from "../saves";
+import type { StateInfo } from "../states";
 
 export type LibraryKind = "rom" | "project";
 
@@ -32,6 +33,17 @@ export interface LibraryEntry {
    * opens with its folder's name.
    */
   readonly files: readonly ProjectFile[];
+}
+
+/** The last time an entry was played. */
+export interface Play {
+  /** In milliseconds since 1970. */
+  readonly playedAt: number;
+  /**
+   * The SHA-256 of the ROM that ran, which its saved states are kept under:
+   * a ROM's own id, or the ROM a project built.
+   */
+  readonly rom: string;
 }
 
 /** Files that travel with a ROM: its debug information and what it was built from. */
@@ -157,6 +169,40 @@ export function filterEntries(
   return wanted === ""
     ? entries
     : entries.filter((entry) => entry.name.toLocaleLowerCase().includes(wanted));
+}
+
+/**
+ * When an entry was last played: when it last ran, or when the newest of
+ * its saved `states` (newest first) was saved, whichever is later, as states
+ * were kept before plays were. Undefined if it has not been played.
+ */
+export function lastPlayed(
+  play: Play | undefined,
+  states: readonly StateInfo[],
+): number | undefined {
+  const times = [play?.playedAt, states[0]?.savedAt].filter((time) => time !== undefined);
+  return times.length === 0 ? undefined : Math.max(...times);
+}
+
+/** `entries` with the last played first, and those `playedAt` has no time for after them, in the order they came. */
+export function byLastPlayed(
+  entries: readonly LibraryEntry[],
+  playedAt: (entry: LibraryEntry) => number | undefined,
+): readonly LibraryEntry[] {
+  const times = new Map(entries.map((entry) => [entry, playedAt(entry) ?? 0]));
+  return [...entries].sort((a, b) => (times.get(b) ?? 0) - (times.get(a) ?? 0));
+}
+
+/** Whether a value read back from storage is a play this version can use. */
+export function isPlay(value: unknown): value is Play {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "playedAt" in value &&
+    typeof value.playedAt === "number" &&
+    "rom" in value &&
+    typeof value.rom === "string"
+  );
 }
 
 /** Whether a value read back from storage is an entry this version can use. */

@@ -104,6 +104,10 @@ Never edit the file by hand.
     "main": {                                // named as the generated MAIN_TRACED
       "board": [x, y, width, height],        // the region's box in the photograph
       "not_board": [[x, y, width, height]],  // what in the box is not board
+      "beside": [[x, y, width, height]],     // what lies beside the board, outside its traced edge
+      "mounted": true,                       // a board in a can or on another board: trace its edge
+                                             // where its soldermask's green ends
+      "frame": [[x, y, width, height]],      // where to trace the bare metal it is mounted in
       "outline": true,                       // trace the edge against a plain background,
                                              // in the board box, or in [x, y, w, h] if given
       "trace": true,                         // trace copper, pads and printing
@@ -118,7 +122,9 @@ Never edit the file by hand.
       "holes": [[x, y]],                     // plated holes
       "screws": [[x, y, r]],                 // bare screw holes, r to their bevel's middle
       "parts": [{ "kind": "resistor", "ref": "R1", "at": [x, y], "vertical": true, "ohms": 1000 }],
-      "pads": [[x, y]], "blobs": [], "gaps": []  // traced by hand, for a region not traced; in a traced one, pads the tracer misses (dull solder)
+      "solder": true,                        // a solder side: trace each joint and fill of solder as its own shape, in place of pads
+      "curved": true,                        // a board laid out by hand: copper edges kept as curves, not squared to 0°, 45° and 90°
+      "pads": [[x, y]]                       // pads the tracer misses (dull solder)
     }
   }
 }
@@ -190,6 +196,63 @@ every threshold with what it means. The ones a new board most often needs:
 way the text reads (0, 90, 180 or 270, clockwise; 270 reads upwards). The
 trace fits each label's place, size, pitch and fine turn to the ink.
 
+`BOARD.paint.png` holds the board's paint: its owner's corrections to how
+the tracer reads the photograph, made in an image editor. Colour cannot
+tell tracks under lettering from a pour, a shadow from bare board, nor a
+letter's bowl from a pad; someone looking can, and paints it faster than
+any rule finds it.
+
+1. `scripts/paint-board.sh BOARD export` writes, to
+   `target/trace-board/paint/BOARD/`, `photo.png` and `reading.png`, the
+   same size: the photograph, and the tracer's reading of it in three flat
+   colours (black where nothing is traced):
+
+   | | RGB | hex |
+   | --- | --- | --- |
+   | bare board | 20, 70, 46 | `#14462E` |
+   | copper | 86, 150, 92 | `#56965C` |
+   | metal (solder pads, plating) | 180, 190, 190 | `#B4BEBE` |
+
+2. Paint on `reading.png` in those three colours, the photograph on a layer
+   under it. Use a hard pencil, not a soft brush (a blended pixel takes the
+   nearest colour), keep the size, and save it over itself as a PNG, the
+   reading alone. Leave `base.png` as it is: the paint is what differs from it.
+3. `scripts/paint-board.sh BOARD accept` keeps every pixel that changed in
+   `BOARD.paint.png`: the same picture, black where the tracer's reading
+   stands. Only the difference is kept, so a better tracer loses no paint.
+   To take paint back, black it out in `BOARD.paint.png`.
+4. `scripts/paint-board.sh BOARD sheet` writes contact sheets of every
+   painted place (the photograph, the tracing without the paint, and with
+   it); then review the board.
+
+The paint is the reading, not the drawing. Painted copper is squared, split
+into pours and tracks and routed like the rest, so a track need only be
+painted about its width and about straight. A blob of painted metal is a
+pad at its middle, drawn at the pads' size, or plating if it is larger than
+a pad can be; a pad painted over is gone. The review measures the drawing
+against the reading as painted.
+
+### What was tried
+
+Kept short, so nothing is tried twice. All on the NES-CPU-07.
+
+| Tried | Result | Why |
+| --- | --- | --- |
+| Corrections as hand-drawn shapes (`copper`, `bare` polygons, their corners read off a ruled picture and pixel rows) | Failed: 23 written, all wrong, removed | Tracks are 8 pixels wide; shapes placed by eye were a few pixels and several degrees off, and cut across the real tracks. Whoever looks can say what is there, not where |
+| Corrections as a box and a statement: `no_pad` | Works | Needs no geometry |
+| `nothing` (no copper carried under what hides the board in a box) | Works: the smear out of the NTSC sticker's corner went | Only removes what was made up |
+| `tracks` (lettering lies across a bus of tracks): pieces showing between the letters joined along the tracks' way | Failed: neighbouring tracks fused | A track that turns into the box stands across the next gap, so the gap closed |
+| The same, joining only pieces that run the tracks' way | Failed: nothing joined | The pieces between letters are shorter than a track is wide |
+| Each hidden pixel takes the board seen nearest along the tracks' way | Failed: fat, fused bands | Beside white ink, bare board is lit and reads as copper, so what shows between letters cannot be trusted |
+| Tracks run straight on through the box from the board seen round it | Failed: hair lines | The box's edge is itself mostly under the letters' tops and the sticker |
+| Every line of the box along the tracks' way is copper or bare by the vote of what shows along it | Failed: even 45° stripes at the right pitch, but copper twice its width, and `founded` then drops most | The same glare; and ordinary carrying smears just above and below the box and joins the stripes |
+
+| Paint: the reading as a three-colour bitmap, edited by the owner in an image editor, the difference kept | In use | A person places an 8-pixel track by eye in seconds; nothing above could. It replaced the box corrections, whose two were carried into the first paint |
+
+The SRAM (WRAM) lettering's tracks are for painting. If a rule is tried
+again: the stripes' centres from that last vote (its pitch and angle were
+right), each drawn at the width of the clean tracks beside the box.
+
 ## The tools
 
 - `scripts/start-board.sh BOARD PAGE`: starts a new board's config from its
@@ -197,6 +260,8 @@ trace fits each label's place, size, pitch and fine turn to the ink.
 - `scripts/trace-board.sh BOARD [--debug]`: traces the board.
 - `scripts/label-board.sh BOARD propose|accept`: proposes the labels, then
   writes the reviewed ones.
+- `scripts/paint-board.sh BOARD export|accept|sheet`: writes the reading out
+  to paint on, keeps what was painted, and draws it for review.
 - `scripts/review-board.sh BOARD [--accept]`, or `all`: traces and scores
   the drawing, and fails if it scores lower than accepted.
 - `scripts/test-board-tools.sh`: the tools' unit tests.

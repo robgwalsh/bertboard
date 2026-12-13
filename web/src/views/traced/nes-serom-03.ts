@@ -129,6 +129,8 @@ export const MAIN_TRACED: TracedBoard = {
   ],
   plating: [
   ],
+  frame: [
+  ],
   patches: [
   ],
   pours: [
@@ -427,6 +429,9 @@ export const MAIN_TRACED: TracedBoard = {
     [4450, 1290],
   ],
   padRadius: 30.0,
+  curved: false,
+  solder: [
+  ],
   silk: [
   ],
   silkWidth: 5.6,
@@ -444,9 +449,5 @@ export const MAIN_TRACED: TracedBoard = {
     {"text": "PRG", "at": [4394.6, 1186.7], "size": 63.11, "angle": -1.97, "advance": 0.877, "width": 4.4, "fit": 0.086},
     {"text": "C3", "at": [1204.1, 1307.4], "size": 52.5, "angle": 2.16, "advance": 0.94, "width": 12.0, "fit": 0.066},
     {"text": "C2", "at": [2893.2, 1915.0], "size": 54.4, "angle": 0.0, "advance": 0.903, "width": 8.0, "fit": 0.078},
-  ],
-  blobs: [
-  ],
-  gaps: [
   ],
 };

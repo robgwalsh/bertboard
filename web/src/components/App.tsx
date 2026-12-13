@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { entryForMapper } from "../boards/catalogue";
 import type { Exhibit } from "../explorer";
 import { filesFromDrop } from "../files";
@@ -6,13 +6,15 @@ import type { Program } from "../session";
 import { placeAt } from "../trace/events";
 import { controllerFrame } from "../views/controller-model";
 import { cycleRoute } from "../views/xray-model";
+import { BuildDialog } from "./BuildDialog";
 import { CodePanel } from "./CodePanel";
 import { Console } from "./Console";
 import { Credits, Notices, Scoreboard } from "./Credits";
 import { Explorer } from "./Explorer";
 import { HardwarePanel, type HardwareInspector } from "./hardware/HardwarePanel";
-import { HeaderBar, type Menu } from "./HeaderBar";
+import { HeaderBar, type BarDialog } from "./HeaderBar";
 import { PixelProvenance } from "./PixelProvenance";
+import { PlayDialog } from "./PlayDialog";
 import { useSession, useSessionState } from "./session-context";
 import { PanelPagesContext, type PanelPage, type PanelPages } from "./panel-pages";
 import { LAYOUT_KEYS, usePanes, useSwitch } from "./use-layout";
@@ -52,11 +54,9 @@ export function App() {
   const workbench = useWorkbench();
   const { project } = useWorkbenchState();
   const [dragging, setDragging] = useState(false);
-  // The page below the bar, which the bar's menus open into.
-  const bodyRef = useRef<HTMLDivElement>(null);
   const { code, hardware, toggleCode, showCode, toggleHardware, showHardware } = usePanes();
   const [trace, toggleTrace] = useSwitch(LAYOUT_KEYS.trace);
-  const [menu, setMenu] = useState<Menu>();
+  const [dialog, setDialog] = useState<BarDialog>();
   const [opened, setOpened] = useState<PageOpen>();
   // Whether the Pixel Provenance tool is on, so a click on the screen picks a pixel.
   const [picking, setPicking] = useState(false);
@@ -114,6 +114,7 @@ export function App() {
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
+    setDialog(undefined);
     void filesFromDrop(event.dataTransfer).then((files) => workbench.open(files));
   };
 
@@ -129,6 +130,23 @@ export function App() {
       close: closePage,
     }),
     [session, page, openBoard, closePage],
+  );
+  const working = status !== "empty" || project !== undefined;
+  const closeDialog = useCallback(() => {
+    setDialog(undefined);
+  }, []);
+  // A game played from the home page keeps its Hardware panel; one played
+  // over another, if made here, opens with its source showing.
+  const play = useCallback(
+    (made: boolean) => {
+      setDialog(undefined);
+      if (!working) {
+        showHardware();
+      } else if (made) {
+        showCode();
+      }
+    },
+    [working, showHardware, showCode],
   );
   const missingBoard = errorMapper === undefined ? undefined : entryForMapper(errorMapper);
   const route =
@@ -180,7 +198,6 @@ export function App() {
         videoOut
       />
     );
-  const working = status !== "empty" || project !== undefined;
   // The tool picks pixels while something is open, whatever panes are shown.
   const pickingShown = picking && working;
   const picked =
@@ -223,18 +240,7 @@ export function App() {
     >
       <HeaderBar
         working={working}
-        menuBounds={bodyRef}
-        menu={menu}
-        onMenu={setMenu}
-        // A game played from the home page keeps its Hardware panel; one played
-        // over another, if made here, opens with its source showing.
-        onPlay={(made) => {
-          if (!working) {
-            showHardware();
-          } else if (made) {
-            showCode();
-          }
-        }}
+        onOpen={setDialog}
         onClose={() => {
           void workbench.close();
         }}
@@ -253,7 +259,7 @@ export function App() {
         }}
       />
       <PanelPagesContext value={pages}>
-        <div ref={bodyRef} className="app__body">
+        <div className="app__body">
           {error !== undefined && (
             <p className="banner banner--error" role="alert">
               {error}
@@ -297,13 +303,15 @@ export function App() {
               <Explorer
                 exhibit={exhibit}
                 onFillSlot={() => {
-                  setMenu("play");
+                  setDialog("play");
                 }}
               />
             )
           )}
         </div>
       </PanelPagesContext>
+      {dialog === "play" && <PlayDialog onClose={closeDialog} onPlay={play} />}
+      {dialog === "build" && <BuildDialog onClose={closeDialog} />}
       {pickingShown && <PixelProvenance picked={picked} onClose={stopPicking} />}
       {!working && (
         <footer className="app__credits">

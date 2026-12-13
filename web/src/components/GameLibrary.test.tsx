@@ -1,15 +1,31 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import type { OpenedFile } from "../files";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { EmulatorModule } from "../emulator";
 import { Library } from "../library/store";
-import { MemoryLibraryStore } from "../test/library";
+import { romKey } from "../saves";
+import { Session } from "../session";
+import { STATE_PICTURE_HEIGHT, STATE_PICTURE_WIDTH } from "../states";
+import { FakeRunner, MemoryLibraryStore } from "../test/library";
+import { FakePlatform, MemoryStateStore } from "../test/platform";
+import { loadTestModule } from "../test/wasm";
 import { GameLibrary } from "./GameLibrary";
 import { LibraryContext } from "./library-context";
+import { SessionContext } from "./session-context";
+
+let wasm: EmulatorModule;
+
+beforeAll(async () => {
+  wasm = await loadTestModule();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
+
+const HOUR = 3_600_000;
 
 /** A file as an `<input type="file">` gives it: jsdom leaves out its folder path, which a browser sets to "" for a picked file. */
 function file(path: string, contents: string): File {
@@ -18,49 +34,66 @@ function file(path: string, contents: string): File {
   return picked;
 }
 
-/** A library whose opener records the paths it is given. */
-async function setUp() {
-  const opened: string[][] = [];
-  const library = new Library(
-    new MemoryLibraryStore(),
-    (files: readonly OpenedFile[]) => {
-      opened.push(files.map((each) => each.path));
-      return Promise.resolve();
-    },
-    () => Promise.resolve(new Uint8Array(1)),
-  );
+/** The library drawn, with `roms` added to it: each a name, whose contents are its name too. */
+async function setUp(...roms: readonly string[]) {
+  const runner = new FakeRunner();
+  const states = new MemoryStateStore();
+  const library = new Library({
+    store: new MemoryLibraryStore(),
+    states,
+    runner,
+    load: () => Promise.resolve(new Uint8Array(1)),
+  });
   await library.load();
-  return { library, opened };
+  const session = new Session(wasm, new FakePlatform());
+  const onPlay = vi.fn();
+  render(
+    <SessionContext value={session}>
+      <LibraryContext value={library}>
+        <GameLibrary onPlay={onPlay} />
+      </LibraryContext>
+    </SessionContext>,
+  );
+  if (roms.length > 0) {
+    add(...roms.map((name) => file(`${name}.nes`, name)));
+    await screen.findByRole("button", { name: `Play ${roms[0] ?? ""}` });
+  }
+  return { library, runner, states, onPlay, opened: runner.opened };
 }
 
-describe("GameLibrary", () => {
-  it("adds ROMs to the library, opens them and removes them", async () => {
-    const { library, opened } = await setUp();
-    const closed: string[] = [];
-    render(
-      <LibraryContext value={library}>
-        <GameLibrary
-          onOpened={() => {
-            closed.push("opened");
-          }}
-        />
-      </LibraryContext>,
-    );
-    expect(screen.getByText(/They are copied into this browser/)).toBeDefined();
+function add(...files: readonly File[]): void {
+  fireEvent.change(screen.getByLabelText("ROMs to add"), { target: { files } });
+}
 
-    fireEvent.change(screen.getByLabelText("ROMs to add"), {
-      target: { files: [file("game.nes", "NES\u001a"), file("notes.txt", "")] },
-    });
-    expect(await screen.findByText("game")).toBeDefined();
-    expect(screen.getByText("ROM")).toBeDefined();
+/** The names of the games listed, in order. */
+function names(): string[] {
+  return screen
+    .getAllByRole("button", { name: /^Play [^ ]+$/ })
+    .map((row) => row.getAttribute("aria-label")?.slice("Play ".length) ?? "");
+}
+
+/** The SHA-256 of the ROM `setUp` adds as `name`. */
+const keyOf = (name: string) => romKey(new TextEncoder().encode(name));
+
+describe("GameLibrary", () => {
+  it("adds ROMs to the library, plays them and removes them", async () => {
+    const { opened, onPlay } = await setUp();
+    expect(screen.getByText(/They are copied into this browser/)).toBeDefined();
+    add(file("game.nes", "NES\u001a"), file("notes.txt", ""));
+    const row = await screen.findByRole("button", { name: "Play game" });
+    expect(row.textContent).toContain("ROM · ");
+    expect(row.textContent).toContain("Not played yet");
 
     act(() => {
-      screen.getByRole("button", { name: "Open game" }).click();
+      row.click();
     });
+    expect(
+      onPlay,
+      "the dialog holding the library hears that a game was chosen",
+    ).toHaveBeenCalledOnce();
     await waitFor(() => {
       expect(opened).toEqual([["game.nes"]]);
     });
-    expect(closed, "the menu holding the library hears that a game opened").toEqual(["opened"]);
 
     act(() => {
       screen.getByRole("button", { name: "Remove game" }).click();
@@ -69,43 +102,75 @@ describe("GameLibrary", () => {
   });
 
   it("narrows the list to the games whose names contain what is typed", async () => {
-    const { library } = await setUp();
-    render(
-      <LibraryContext value={library}>
-        <GameLibrary />
-      </LibraryContext>,
-    );
-    expect(screen.queryByRole("searchbox"), "no search box for an empty library").toBeNull();
-    fireEvent.change(screen.getByLabelText("ROMs to add"), {
-      target: {
-        files: [file("Mega Blast.nes", "NES\u001a1"), file("Gorlorn.nes", "NES\u001a2")],
-      },
-    });
-    await screen.findByText("Gorlorn");
+    await setUp("Blaster", "Gorlorn");
     const search = screen.getByRole("searchbox", { name: "Search the library" });
 
     fireEvent.change(search, { target: { value: "BLAST" } });
-    expect(screen.getByText("Mega Blast")).toBeDefined();
-    expect(screen.queryByText("Gorlorn")).toBeNull();
+    expect(names()).toEqual(["Blaster"]);
 
     fireEvent.change(search, { target: { value: "zelda" } });
     expect(screen.getByText("No games match “zelda”.")).toBeDefined();
 
     fireEvent.change(search, { target: { value: "" } });
-    expect(screen.getByText("Mega Blast")).toBeDefined();
-    expect(screen.getByText("Gorlorn")).toBeDefined();
+    expect(names()).toEqual(["Blaster", "Gorlorn"]);
+  });
+
+  it("puts the last played first, or goes by name, and remembers which", async () => {
+    const { library, runner } = await setUp("alpha", "beta", "gamma");
+    expect(names(), "none played, so by name").toEqual(["alpha", "beta", "gamma"]);
+    runner.starts = await keyOf("beta");
+    await act(() => library.open(runner.starts ?? ""));
+    expect(names()).toEqual(["beta", "alpha", "gamma"]);
+    expect(screen.getByRole("button", { name: "Play beta" }).textContent).toContain(
+      "Played just now",
+    );
+
+    act(() => {
+      screen.getByRole("button", { name: "Name" }).click();
+    });
+    expect(names()).toEqual(["alpha", "beta", "gamma"]);
+    expect(localStorage.getItem("nes.libraryRecentFirst")).toBe("off");
+  });
+
+  it("shows a game's saved states, newest first, and plays from one", async () => {
+    const { library, runner, states } = await setUp("alpha", "beta");
+    expect(screen.queryByRole("list", { name: /saved states/ })).toBeNull();
+    const key = await keyOf("beta");
+    for (const [frame, hoursAgo] of [
+      [100, 5],
+      [4650, 3],
+    ] as const) {
+      states.now = Date.now() - (hoursAgo + 0.5) * HOUR;
+      await states.save(key, {
+        romName: "beta.nes",
+        state: new Uint8Array(1),
+        frame,
+        picture: new Uint8ClampedArray(STATE_PICTURE_WIDTH * STATE_PICTURE_HEIGHT * 4),
+      });
+    }
+    await act(() => library.refresh());
+    const shown = within(screen.getByRole("list", { name: "beta’s saved states, newest first" }));
+    expect(shown.getAllByRole("button").map((each) => each.getAttribute("aria-label"))).toEqual([
+      `Play beta from the state saved 3 h ago, at frame ${(4650).toLocaleString()}`,
+      "Play beta from the state saved 5 h ago, at frame 100",
+    ]);
+    expect(
+      screen.getByRole("button", { name: "Play beta" }).textContent,
+      "it was played when its newest state was saved",
+    ).toContain("Played 3 h ago");
+
+    runner.starts = key;
+    act(() => {
+      shown.getByRole("button", { name: /5 h ago/ }).click();
+    });
+    await waitFor(() => {
+      expect(runner.loaded).toEqual([0]);
+    });
   });
 
   it("says when nothing could be added", async () => {
-    const { library } = await setUp();
-    render(
-      <LibraryContext value={library}>
-        <GameLibrary />
-      </LibraryContext>,
-    );
-    fireEvent.change(screen.getByLabelText("ROMs to add"), {
-      target: { files: [file("notes.txt", "")] },
-    });
+    await setUp();
+    add(file("notes.txt", ""));
     expect((await screen.findByRole("status")).textContent).toMatch(/^Nothing to add/);
   });
 });
