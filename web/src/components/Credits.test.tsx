@@ -9,7 +9,9 @@ describe("Credits", () => {
   it("opens CREDITS.md in a new tab", () => {
     render(<Credits className="button" />);
     const link = screen.getByRole("link", { name: "Credits" });
-    expect(link.getAttribute("href")).toMatch(/\/CREDITS\.md$/);
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/robgwalsh/bertboard/blob/main/CREDITS.md",
+    );
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noreferrer");
     expect(link.className).toBe("button");

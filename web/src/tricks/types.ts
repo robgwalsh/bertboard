@@ -1,6 +1,6 @@
 /**
- * The shape of the Board Library's Tricks shelf: a case study of the tricks
- * one game here uses, and the tricks commercial games are known for.
+ * The shape of what Tricks holds: a case study of the tricks one game here
+ * uses, and the tricks commercial games are known for.
  */
 
 import type { Reference } from "../boards/types";

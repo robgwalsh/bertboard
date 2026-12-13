@@ -157,27 +157,76 @@ describe("HardwarePanel", () => {
     expect(ppu.hasAttribute("aria-describedby")).toBe(false);
   });
 
-  it("explains every ceramic disc capacitor the same way", () => {
-    renderPanel();
-    const capacitors = screen.getAllByRole("img", { name: /^Ceramic disc capacitor/ });
-    expect(capacitors.length).toBeGreaterThan(1);
-    const explanations = capacitors.map((capacitor) => {
-      fireEvent.pointerEnter(capacitor);
-      const tooltip = screen.getByRole("tooltip");
-      expect(capacitor.getAttribute("aria-describedby")).toBe(tooltip.id);
-      const text = tooltip.textContent;
-      fireEvent.pointerLeave(capacitor);
-      return text;
-    });
-    expect(new Set(explanations).size).toBe(1);
-    expect(explanations[0]).toContain("dipped in liquid resin");
-  });
-
-  it("explains each resistor by its own value", () => {
+  it("says what each small part is for, by its own value", () => {
     renderPanel();
     expect(screen.getAllByRole("img", { name: /^Resistor R\d+: / })).toHaveLength(13);
-    fireEvent.pointerEnter(screen.getByRole("img", { name: "Resistor R10: 220 kΩ" }));
-    expect(screen.getByRole("tooltip").textContent).toContain("red, red, yellow, gold");
+    const said = (name: string) => {
+      const part = screen.getByRole("img", { name });
+      fireEvent.pointerEnter(part);
+      const tooltip = screen.getByRole("tooltip");
+      expect(part.getAttribute("aria-describedby")).toBe(tooltip.id);
+      const text = tooltip.textContent;
+      fireEvent.pointerLeave(part);
+      return text;
+    };
+    expect(said("Resistor R10: 220 kΩ")).toContain("red, red, yellow, gold");
+    expect(said("Capacitor C44: 220 pF")).toContain("into the CPU");
+    expect(said("Transistor Q1: 2SA937")).toContain("picture signal");
+    expect(said("Diode array: DA3")).toContain("controller port 2");
+    expect(said("Six inverters: 74HCU04")).toContain("sound amplifier");
+  });
+
+  it("lights the rest of the circuit of the part pointed at", () => {
+    renderPanel();
+    const lit = () => document.querySelectorAll(".lights__part").length;
+    expect(lit()).toBe(0);
+    const mixer = screen.getByRole("img", { name: "Resistor R7: 20 kΩ" });
+    fireEvent.pointerEnter(mixer);
+    expect(lit()).toBeGreaterThan(5);
+    expect(document.querySelector(".lights")?.classList).toContain("tone--apu");
+    fireEvent.pointerLeave(mixer);
+    expect(lit()).toBe(0);
+  });
+
+  it("names a chip's pin, and joins it to what it is wired to", () => {
+    renderPanel();
+    const pin = screen.getByRole("img", { name: "CPU pin 1" });
+    fireEvent.pointerOver(pin);
+    const text = screen.getByRole("tooltip").textContent;
+    expect(text).toContain("AD1");
+    expect(text).toContain("R4, R7");
+    expect(document.querySelector(".lights__line")).not.toBeNull();
+    fireEvent.pointerOut(pin);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("follows a signal across the board, stop by stop, until Escape", () => {
+    renderPanel();
+    const toggle = screen.getByRole("button", { name: "Signal tour", pressed: false });
+    fireEvent.click(toggle);
+    const bar = screen.getByRole("region", { name: "Signal tour" });
+    expect(bar.textContent).toContain("The CPU plays the notes");
+    expect(bar.textContent).toContain("1 of 7");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Next" }));
+    expect(bar.textContent).toContain("Current becomes voltage");
+    expect(document.querySelector(".lights__line")).not.toBeNull();
+    fireEvent.keyDown(bar, { key: "ArrowLeft" });
+    expect(bar.textContent).toContain("1 of 7");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Reset" }));
+    expect(bar.textContent).toContain("Power on, or the button");
+    fireEvent.keyDown(bar, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "Signal tour" })).toBeNull();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("ends the tour when a part is opened", () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Signal tour" }));
+    fireEvent.click(screen.getByRole("button", { name: /^PPU/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Board" }));
+    expect(screen.queryByRole("region", { name: "Signal tour" })).toBeNull();
   });
 
   it("explains each controller port by its own register, with the pads put away", () => {

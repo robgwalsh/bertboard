@@ -12,7 +12,7 @@ import {
   formsOf,
   instructionNamed,
   searchInstructions,
-} from "./dictionary";
+} from "./catalogue";
 import type { InstructionEntry } from "./types";
 
 let wasm: EmulatorModule;

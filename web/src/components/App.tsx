@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { entryForMapper } from "../boards/catalogue";
-import type { Exhibit } from "../explorer";
 import { filesFromDrop } from "../files";
-import type { Program } from "../session";
 import { placeAt } from "../trace/events";
 import { controllerFrame } from "../views/controller-model";
 import { cycleRoute } from "../views/xray-model";
 import { BuildDialog } from "./BuildDialog";
 import { CodePanel } from "./CodePanel";
 import { Console } from "./Console";
-import { Credits, Notices, Scoreboard } from "./Credits";
 import { Explorer } from "./Explorer";
 import { HardwarePanel, type HardwareInspector } from "./hardware/HardwarePanel";
 import { HeaderBar, type BarDialog } from "./HeaderBar";
-import { InstructionDictionary } from "./InstructionDictionary";
+import { InstructionLibrary } from "./InstructionLibrary";
+import { LearnDialog, type Lesson } from "./LearnDialog";
+import type { RunningBoard } from "./library/BoardLibrary";
+import { LibraryDialog } from "./library/LibraryDialog";
+import { Tricks } from "./library/Tricks";
+import { OpenBoardContext } from "./open-board";
 import { PixelProvenance } from "./PixelProvenance";
 import { PlayDialog } from "./PlayDialog";
 import { useSession, useSessionState } from "./session-context";
-import { PanelPagesContext, type PanelPage, type PanelPages } from "./panel-pages";
 import { LAYOUT_KEYS, usePanes, useSwitch } from "./use-layout";
 import { VideoCable } from "./VideoCable";
 import { useWorkbench, useWorkbenchState } from "./workbench-context";
@@ -28,16 +29,6 @@ function ownedByControl(target: EventTarget | null): boolean {
     target instanceof HTMLElement &&
     target.closest("button, input, select, textarea, [data-own-keys]") !== null
   );
-}
-
-/**
- * A page open over the Hardware panel (the Board Library), and the program
- * or home page console it was opened over. Opening anything else puts the
- * page away.
- */
-interface PageOpen {
-  readonly page: PanelPage;
-  readonly over: Program | Exhibit | undefined;
 }
 
 /**
@@ -58,33 +49,18 @@ export function App() {
   const { code, hardware, toggleCode, showCode, toggleHardware, showHardware } = usePanes();
   const [trace, toggleTrace] = useSwitch(LAYOUT_KEYS.trace);
   const [dialog, setDialog] = useState<BarDialog>();
-  const [opened, setOpened] = useState<PageOpen>();
-  // The Instruction Dictionary, while it is open, and the instruction it was opened at.
-  const [dictionary, setDictionary] = useState<{ readonly asked: string | undefined }>();
+  // What was opened to learn from, if anything is, and where in it.
+  const [lesson, setLesson] = useState<Lesson>();
   // Whether the Pixel Provenance tool is on, so a click on the screen picks a pixel.
   const [picking, setPicking] = useState(false);
-  /** Shows `page` over the Hardware panel. */
-  const openPage = useCallback(
-    (page: PanelPage) => {
-      const { program, exhibit } = session.getState();
-      setOpened({ page, over: program ?? exhibit });
-    },
-    [session],
-  );
-  const openBoard = useCallback(
-    (entry: string | undefined) => {
-      openPage({ entry });
-    },
-    [openPage],
-  );
-  const closePage = useCallback(() => {
-    setOpened(undefined);
+  const openBoard = useCallback((entry: string) => {
+    setLesson({ page: "boards", entry });
   }, []);
-  const openDictionary = useCallback((asked?: string) => {
-    setDictionary({ asked });
+  const openInstruction = useCallback((asked: string) => {
+    setLesson({ page: "instructions", asked });
   }, []);
-  const closeDictionary = useCallback(() => {
-    setDictionary(undefined);
+  const closeLesson = useCallback(() => {
+    setLesson(undefined);
   }, []);
 
   useEffect(() => {
@@ -124,22 +100,18 @@ export function App() {
     event.preventDefault();
     setDragging(false);
     setDialog(undefined);
-    setDictionary(undefined);
+    setLesson(undefined);
     void filesFromDrop(event.dataTransfer).then((files) => workbench.open(files));
   };
 
   const { program, snapshot, traffic, selected, status, exhibit, error, errorMapper, pixel } =
     state;
-  const page =
-    opened !== undefined && opened.over === (program ?? exhibit) ? opened.page : undefined;
-  const pages = useMemo(
-    (): PanelPages => ({
-      boards: session.boards,
-      page,
-      openBoard,
-      close: closePage,
-    }),
-    [session, page, openBoard, closePage],
+  // The running board, for the Board Library to mark and follow.
+  const board = program?.cartridge.board;
+  const banks = snapshot?.banks;
+  const running = useMemo(
+    (): RunningBoard | undefined => (board === undefined ? undefined : { board, banks }),
+    [board, banks],
   );
   const working = status !== "empty" || project !== undefined;
   const closeDialog = useCallback(() => {
@@ -163,6 +135,10 @@ export function App() {
     setDialog(undefined);
     showCode();
   }, [showCode]);
+  const learn = useCallback((chosen: Lesson) => {
+    setDialog(undefined);
+    setLesson(chosen);
+  }, []);
   const missingBoard = errorMapper === undefined ? undefined : entryForMapper(errorMapper);
   const route =
     snapshot === undefined || selected === undefined || program === undefined
@@ -213,10 +189,10 @@ export function App() {
         videoOut
       />
     );
-  // The tool picks pixels while something is open, whatever panes are shown.
-  const pickingShown = picking && working;
+  // The tool picks pixels while a game is loaded, whatever panes are shown.
+  const pickingShown = picking && program !== undefined;
   const picked =
-    pickingShown && pixel !== undefined && snapshot !== undefined && program !== undefined
+    pickingShown && pixel !== undefined && snapshot !== undefined
       ? { pixel, snapshot, files: program.files }
       : undefined;
   const stopPicking = () => {
@@ -272,9 +248,8 @@ export function App() {
             setPicking(true);
           }
         }}
-        onOpenDictionary={openDictionary}
       />
-      <PanelPagesContext value={pages}>
+      <OpenBoardContext value={openBoard}>
         <div className="app__body">
           {error !== undefined && (
             <p className="banner banner--error" role="alert">
@@ -286,9 +261,6 @@ export function App() {
                     type="button"
                     className="banner__action"
                     onClick={() => {
-                      if (working && !hardware) {
-                        toggleHardware();
-                      }
                       openBoard(missingBoard.id);
                     }}
                   >
@@ -310,7 +282,7 @@ export function App() {
                 <CodePanel
                   trace={trace}
                   onToggleTrace={toggleTrace}
-                  onOpenDictionary={openDictionary}
+                  onOpenInstruction={openInstruction}
                 />
               )}
               {hardware && (
@@ -331,22 +303,23 @@ export function App() {
             )
           )}
         </div>
-      </PanelPagesContext>
+      </OpenBoardContext>
       {dialog === "play" && <PlayDialog onClose={closeDialog} onPlay={play} />}
       {dialog === "build" && <BuildDialog onClose={closeDialog} onOpenGame={openGame} />}
-      {dictionary !== undefined && (
-        <InstructionDictionary asked={dictionary.asked} onClose={closeDictionary} />
+      {dialog === "learn" && <LearnDialog onClose={closeDialog} onChoose={learn} />}
+      {lesson?.page === "boards" && (
+        <LibraryDialog
+          supported={session.boards}
+          running={running}
+          entry={lesson.entry}
+          onClose={closeLesson}
+        />
       )}
+      {lesson?.page === "instructions" && (
+        <InstructionLibrary asked={lesson.asked} onClose={closeLesson} />
+      )}
+      {lesson?.page === "tricks" && <Tricks onClose={closeLesson} />}
       {pickingShown && <PixelProvenance picked={picked} onClose={stopPicking} />}
-      {!working && (
-        <footer className="app__credits">
-          Built on the work of many people, starting with{" "}
-          <a href="https://tony-cruise.github.io/" target="_blank" rel="noreferrer">
-            Tony Cruise's book
-          </a>
-          . <Credits /> · <Notices /> · <Scoreboard />
-        </footer>
-      )}
     </div>
   );
 }

@@ -8,7 +8,6 @@ export interface BarMenuItem {
   readonly icon?: ReactNode;
   /** Whether it is on, for something switched on and off; left out for an action. */
   readonly checked?: boolean;
-  readonly disabled?: boolean;
   readonly onSelect: () => void;
 }
 
@@ -18,7 +17,7 @@ interface BarMenuProps {
   readonly icon: ReactNode;
   /** Whether something the menu switches is on, which lights its button. */
   readonly active?: boolean;
-  /** What it offers; with nothing to offer, its button is disabled. */
+  /** What it offers: at least one thing. */
   readonly items: readonly BarMenuItem[];
 }
 
@@ -56,7 +55,6 @@ export function BarMenu({ label, icon, active = false, items }: BarMenuProps) {
           aria-expanded={open}
           aria-controls={open ? menuId : undefined}
           data-active={active}
-          disabled={items.length === 0}
           onClick={() => {
             setOpen(!open);
           }}
@@ -72,7 +70,6 @@ export function BarMenu({ label, icon, active = false, items }: BarMenuProps) {
               type="button"
               role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
               aria-checked={item.checked}
-              disabled={item.disabled}
               title={item.title}
               onClick={() => {
                 item.onSelect();

@@ -1,5 +1,5 @@
 /**
- * The Instruction Dictionary: every instruction the CPU runs, explained,
+ * The Instruction Library: every instruction the CPU runs, explained,
  * and how to find one. Which forms of operand each takes comes from the
  * emulator core's own decode table, so it is not written out here.
  */
@@ -14,7 +14,7 @@ export const INSTRUCTIONS: readonly InstructionEntry[] = [
   ...UNOFFICIAL_INSTRUCTIONS,
 ];
 
-/** The dictionary's sections, in the order it shows them. */
+/** The library's sections, in the order it shows them. */
 export const GROUPS: readonly { readonly group: InstructionGroup; readonly title: string }[] = [
   { group: "load", title: "Load & store" },
   { group: "maths", title: "Maths" },
@@ -165,7 +165,7 @@ const SEARCHED = INSTRUCTIONS.map((entry) => ({
  * The entries of `group` (undefined for all of them) in which every word of
  * `query` begins some word, those whose names and meanings match ahead of
  * those that only mention it. With no words to look for, all of them, in
- * the dictionary's order.
+ * the library's order.
  */
 export function searchInstructions(
   query: string,

@@ -2,7 +2,14 @@ import { entryForBoard } from "../boards/catalogue";
 import { describe, expect, it } from "vitest";
 import type { Cartridge } from "../emulator";
 import { loadTestModule } from "../test/wasm";
-import { chrSizes, partInfo, passiveInfo, supportInfo, type SupportPart } from "./hardware-parts";
+import {
+  chrSizes,
+  diodeArrayInfo,
+  partInfo,
+  passiveInfo,
+  supportInfo,
+  type SupportPart,
+} from "./hardware-parts";
 import { PASSIVES } from "./motherboard";
 import type { Chip } from "./xray-model";
 
@@ -98,6 +105,7 @@ describe("supportInfo", () => {
     "rf",
     "panel",
     "ceramic",
+    "inverter",
     "port1",
     "port2",
   ];
@@ -115,42 +123,46 @@ describe("supportInfo", () => {
 describe("passiveInfo", () => {
   const explained = (ref: string) => {
     const passive = PASSIVES.find((part) => part.ref === ref);
-    return passive && passiveInfo(passive);
+    if (passive === undefined) {
+      throw new Error(`the board has no ${ref}`);
+    }
+    return passiveInfo(passive);
   };
+  const fact = (ref: string, label: string) =>
+    explained(ref).facts.find((each) => each.label === label)?.value;
 
   it("gives each resistor's value and the bands that spell it", () => {
-    const bands = (value: string) => [{ label: "Bands", value }];
-    expect(explained("R11")).toMatchObject({
-      name: "Resistor R11",
-      part: "510 Ω",
-      facts: bands("green, brown, brown, gold"),
-    });
-    expect(explained("R10")).toMatchObject({
-      part: "220 kΩ",
-      facts: bands("red, red, yellow, gold"),
-    });
-    expect(explained("R1")).toMatchObject({
-      part: "1 MΩ",
-      facts: bands("brown, black, green, gold"),
-    });
+    expect(explained("R11")).toMatchObject({ name: "Resistor R11", part: "510 Ω" });
+    expect(fact("R11", "Bands")).toBe("green, brown, brown, gold");
+    expect(explained("R10").part).toBe("220 kΩ");
+    expect(fact("R10", "Bands")).toBe("red, red, yellow, gold");
+    expect(explained("R1").part).toBe("1 MΩ");
+    expect(fact("R1", "Bands")).toBe("brown, black, green, gold");
   });
 
-  it("says what every resistor on the board is for", () => {
-    for (const passive of PASSIVES.filter((part) => part.kind === "resistor")) {
-      expect(passiveInfo(passive)?.paragraphs, passive.ref).toHaveLength(2);
+  it("says what each part with a designator is for, then what such a part does", () => {
+    for (const passive of PASSIVES.filter((part) => part.ref !== undefined)) {
+      const { paragraphs, facts } = passiveInfo(passive);
+      expect(paragraphs, passive.ref).toHaveLength(2);
+      expect(facts[0]?.label, passive.ref).toBe("Circuit");
     }
-    expect(explained("R5")?.paragraphs[0]).toContain("red power light");
-    expect(explained("R9")?.paragraphs[0]).toContain("expansion port");
+    expect(explained("R5").paragraphs[0]).toContain("red power light");
+    expect(explained("C23")).toMatchObject({ name: "Capacitor C23", part: "1 µF" });
+    expect(explained("C2").name).toBe("Diode in place of C2");
+    expect(explained("R14").name).toBe("Empty place R14");
   });
 
-  it("explains every resistor and ceramic capacitor on the board, and nothing else", () => {
-    const kinds = (isExplained: boolean) =>
-      new Set(
-        PASSIVES.filter((part) => (passiveInfo(part) !== undefined) === isExplained).map(
-          (part) => part.kind,
-        ),
-      );
-    expect(kinds(true)).toEqual(new Set(["ceramic", "disc", "resistor"]));
-    expect(kinds(false).has("resistor")).toBe(false);
+  it("explains the ceramic discs without a designator the same way", () => {
+    const hidden = PASSIVES.filter((part) => part.ref === undefined).map(passiveInfo);
+    expect(hidden.length).toBeGreaterThan(1);
+    expect(new Set(hidden.map((info) => JSON.stringify(info))).size).toBe(1);
+    expect(hidden[0]?.paragraphs.at(-1)).toContain("dipped in liquid resin");
+  });
+});
+
+describe("diodeArrayInfo", () => {
+  it("says which controller port each guards", () => {
+    expect(diodeArrayInfo("DA1").paragraphs[0]).toContain("controller port 1");
+    expect(diodeArrayInfo("DA4").paragraphs[0]).toContain("controller port 2");
   });
 });

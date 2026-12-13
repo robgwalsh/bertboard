@@ -189,7 +189,7 @@
         { "kind": "ceramic", "ref": "C5", "at": [3325, 1869], "legs": [[3278, 1865], [3360, 1875]] },
         { "kind": "ceramic", "ref": "C4", "at": [3469, 1831], "vertical": true, "legs": [[3440, 1780], [3437, 1875]] },
         { "kind": "disc", "ref": "C46", "at": [430, 905], "legs": [[400, 805], [502, 805]] },
-        { "kind": "disc", "ref": "C3", "at": [2885, 1885], "legs": [[2840, 1800], [2941, 1802]] },
+        { "kind": "disc", "ref": "C8", "at": [2885, 1885], "legs": [[2840, 1800], [2941, 1802]] },
         { "kind": "electrolytic", "ref": "C23", "at": [3006, 1205] },
         { "kind": "resonator", "ref": "X2", "at": [3223, 1663], "vertical": true },
         { "kind": "can", "ref": "C9", "at": [2700, 1900], "vertical": true },

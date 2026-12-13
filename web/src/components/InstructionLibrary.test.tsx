@@ -2,11 +2,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmulatorModule } from "../emulator";
-import { INSTRUCTIONS } from "../instructions/dictionary";
+import { INSTRUCTIONS } from "../instructions/catalogue";
 import { Session } from "../session";
 import { FakePlatform } from "../test/platform";
 import { loadTestModule } from "../test/wasm";
-import { InstructionDictionary } from "./InstructionDictionary";
+import { InstructionLibrary } from "./InstructionLibrary";
 import { SessionContext } from "./session-context";
 
 let wasm: EmulatorModule;
@@ -36,12 +36,12 @@ afterEach(() => {
   scrollIntoView.mockClear();
 });
 
-/** Opens the dictionary, at `asked` if given; returns what its closing calls. */
+/** Opens the library, at `asked` if given; returns what its closing calls. */
 function open(asked?: string) {
   const onClose = vi.fn<() => void>();
   render(
     <SessionContext value={session}>
-      <InstructionDictionary asked={asked} onClose={onClose} />
+      <InstructionLibrary asked={asked} onClose={onClose} />
     </SessionContext>,
   );
   return onClose;
@@ -67,7 +67,7 @@ function row(name: string): HTMLElement {
   return found;
 }
 
-describe("InstructionDictionary", () => {
+describe("InstructionLibrary", () => {
   it("lists every instruction by what it is for, ready to search", () => {
     open();
     expect(listed()).toEqual(INSTRUCTIONS.map(({ name }) => name));
@@ -125,7 +125,7 @@ describe("InstructionDictionary", () => {
   it("closes from its cross", () => {
     const onClose = open();
     act(() => {
-      screen.getByRole("button", { name: "Close the Instruction Dictionary" }).click();
+      screen.getByRole("button", { name: "Close the Instruction Library" }).click();
     });
     expect(onClose).toHaveBeenCalled();
   });

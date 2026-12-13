@@ -21,14 +21,14 @@ import { TABLE_SIZE, drawPatternTable, paletteColours } from "../../views/dies/p
 import type { ChipViewProps } from "./chip-view";
 import { DieWithRegisters } from "./DieWithRegisters";
 import { PixelCanvas } from "./PixelCanvas";
-import { usePanelPages } from "../panel-pages";
+import { useOpenBoard } from "../open-board";
 import { RegisterTable } from "./RegisterTable";
 
 const NUMBER = new Intl.NumberFormat("en-US");
 
 /** A way into the Board Library at the cartridge's board, where the library has it. */
 function AboutBoard({ cartridge }: { readonly cartridge: Cartridge }) {
-  const openBoard = usePanelPages()?.openBoard;
+  const openBoard = useOpenBoard();
   const entry = entryForBoard(cartridge.board);
   if (openBoard === undefined || entry === undefined) {
     return null;

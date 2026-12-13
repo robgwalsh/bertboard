@@ -1,10 +1,10 @@
 import notices from "../../cc65/NOTICES.txt?url";
 
 /** CREDITS.md: everyone whose work this project builds on. */
-const CREDITS_URL = "https://github.com/robgwalsh/nes/blob/main/CREDITS.md";
+const CREDITS_URL = "https://github.com/robgwalsh/bertboard/blob/main/CREDITS.md";
 
 /** The conformance scoreboard: every test ROM run on the core, and how it did. */
-const SCOREBOARD_URL = "https://github.com/robgwalsh/nes/blob/main/docs/conformance.md";
+const SCOREBOARD_URL = "https://github.com/robgwalsh/bertboard/blob/main/docs/conformance.md";
 
 interface LinkProps {
   /** The link's class. */

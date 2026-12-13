@@ -128,17 +128,6 @@ afterEach(() => {
   scrolledTo.length = 0;
 });
 
-/** Opens the Board Library from its shelf beside the cartridge slot; returns it. */
-function openBoardLibrary(): HTMLElement {
-  const hardware = screen.getByRole("region", { name: "Hardware" });
-  act(() => {
-    fireEvent.click(
-      within(hardware).getByRole("button", { name: "Board Library: every cartridge board" }),
-    );
-  });
-  return within(hardware).getByRole("dialog", { name: "Board Library" });
-}
-
 /** The library's row for the board called `name`: its link to the board's wiki page. */
 function boardRow(library: HTMLElement, name: string): HTMLElement {
   const heading = within(library).getByRole("heading", { level: 4, name });
@@ -236,11 +225,21 @@ async function pausedOnFirstFrame(bare = false): Promise<Session> {
   return session;
 }
 
-/** Opens the Play or the Build dialog from the bar; returns it. */
-function openFromBar(name: "Play" | "Build"): HTMLElement {
+/** Opens the Play, the Build or the Learn dialog from the bar; returns it. */
+function openFromBar(name: "Play" | "Build" | "Learn"): HTMLElement {
   act(() => {
     screen.getByRole("button", { name }).click();
   });
+  return screen.getByRole("dialog", { name });
+}
+
+/** Opens `name` from the bar's Learn dialog; returns its own dialog. */
+function learn(name: "Board Library" | "Instruction Library" | "Tricks"): HTMLElement {
+  const choices = openFromBar("Learn");
+  act(() => {
+    within(choices).getByRole("button", { name }).click();
+  });
+  expect(screen.queryByRole("dialog", { name: "Learn" }), "it gives way to the choice").toBeNull();
   return screen.getByRole("dialog", { name });
 }
 
@@ -259,19 +258,33 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: "Close" }), "nothing to close").toBeNull();
     expect(screen.queryByRole("button", { name: "Code" }), "nothing to switch").toBeNull();
     expect(screen.queryByRole("button", { name: "Hardware" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Licence notices" })).toBeDefined();
+    expect(within(hardware).getByRole("link", { name: "Credits" })).toBeDefined();
     session.dispose();
   });
 
-  it("opens the Board Library from the shelf beside the home page's slot, and closes it", () => {
+  it("shows the Download and Tools menus only while a game is loaded", async () => {
+    const session = new Session(wasm, new FakePlatform());
+    renderApp(session);
+    const menus = () =>
+      ["Download", "Tools"].filter((name) => screen.queryByRole("button", { name }) !== null);
+    expect(menus(), "nothing loaded").toEqual([]);
+    await act(() => session.open([opened("backdrop.nes", nromImage(BACKDROP_PROGRAM))]));
+    expect(menus()).toEqual(["Download", "Tools"]);
+    act(() => {
+      session.close();
+    });
+    expect(menus(), "closed again").toEqual([]);
+    session.dispose();
+  });
+
+  it("opens each thing to learn from in the Learn dialog, on the home page, and closes it", () => {
     const session = new Session(wasm, new FakePlatform());
     renderApp(session);
     expect(
-      screen.queryByRole("button", { name: "Board Library" }),
-      "not in the bar any more",
+      screen.queryByRole("button", { name: /Board Library/ }),
+      "only in the Learn dialog",
     ).toBeNull();
-    const hardware = screen.getByRole("region", { name: "Hardware" });
-    const library = openBoardLibrary();
+    const library = learn("Board Library");
     expect(within(library).getByRole("heading", { level: 2, name: "Board Library" })).toBeDefined();
     expect(library.hasAttribute("open"), "a modal dialog, opened with showModal").toBe(true);
     expect(within(library).queryByText("Running now"), "nothing runs").toBeNull();
@@ -293,24 +306,25 @@ describe("App", () => {
     act(() => {
       within(library).getByRole("button", { name: "Close the Board Library" }).click();
     });
-    expect(within(hardware).queryByRole("dialog", { name: "Board Library" })).toBeNull();
-    expect(within(hardware).getByText("PLAY A GAME ›")).toBeDefined();
+    expect(screen.queryByRole("dialog")).toBeNull();
 
-    // Escape closes it too.
-    const reopened = openBoardLibrary();
-    act(() => {
-      fireEvent.keyDown(reopened, { key: "Escape" });
-    });
-    expect(within(hardware).queryByRole("dialog", { name: "Board Library" })).toBeNull();
+    for (const name of ["Instruction Library", "Tricks"] as const) {
+      const opened = learn(name);
+      // Escape, which the browser reports as the dialog's close.
+      act(() => {
+        fireEvent(opened, new Event("close"));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
     session.dispose();
   });
 
-  it("links the credits line to the conformance scoreboard on GitHub", () => {
+  it("links the home page to the conformance scoreboard on GitHub", () => {
     const session = new Session(wasm, new FakePlatform());
     renderApp(session);
     const link = screen.getByRole("link", { name: "Conformance Scoreboard" });
     expect(link.getAttribute("href")).toBe(
-      "https://github.com/robgwalsh/nes/blob/main/docs/conformance.md",
+      "https://github.com/robgwalsh/bertboard/blob/main/docs/conformance.md",
     );
     expect(link.getAttribute("target"), "it opens in another tab").toBe("_blank");
     session.dispose();
@@ -330,23 +344,7 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("puts the Board Library away with the home page's console", async () => {
-    const session = new Session(wasm, new FakePlatform());
-    renderApp(session);
-    openBoardLibrary();
-    await act(() => session.open([opened("backdrop.nes", nromImage(BACKDROP_PROGRAM))]));
-    act(() => {
-      session.close();
-    });
-    expect(screen.getByRole("main").classList).toContain("explorer");
-    expect(
-      screen.queryByRole("dialog", { name: "Board Library" }),
-      "put away with the console it was opened over",
-    ).toBeNull();
-    session.dispose();
-  });
-
-  it("opens the Board Library over the Hardware panel while the game runs on", async () => {
+  it("follows the running board in the Board Library while the game runs on", async () => {
     const platform = new FakePlatform();
     const session = new Session(wasm, platform);
     renderApp(session);
@@ -355,8 +353,7 @@ describe("App", () => {
       platform.refresh(0);
     });
     expect(screen.getByRole("region", { name: "Code" }), "the code wins at first").toBeDefined();
-    const hardware = showHardware();
-    const library = openBoardLibrary();
+    const library = learn("Board Library");
     expect(session.getState().status).toBe("running");
     expect(screen.getByRole("region", { name: "Console" })).toBeDefined();
     const running = within(library).getByRole("region", { name: "In the console now" });
@@ -370,9 +367,10 @@ describe("App", () => {
     act(() => {
       within(library).getByRole("button", { name: "Close the Board Library" }).click();
     });
-    expect(within(hardware).queryByRole("dialog", { name: "Board Library" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Board Library" })).toBeNull();
 
     // The cartridge's own view opens the library at its board.
+    const hardware = showHardware();
     const prg = hardware.querySelector('[data-chip="prg"]');
     if (prg === null) {
       throw new Error("no program ROM on the board");
@@ -385,13 +383,9 @@ describe("App", () => {
         .getByRole("button", { name: "The NROM board in the Board Library ›" })
         .click();
     });
-    const asked = boardRow(within(hardware).getByRole("dialog", { name: "Board Library" }), "NROM");
+    const asked = boardRow(screen.getByRole("dialog", { name: "Board Library" }), "NROM");
     expect(asked.classList).toContain("board-row--asked");
     expect(scrolledTo).toContain(asked);
-
-    // Another game puts it away.
-    await act(() => session.open([opened("other.nes", nromImage(BACKDROP_PROGRAM))]));
-    expect(screen.queryByRole("dialog", { name: "Board Library" })).toBeNull();
     session.dispose();
   });
 
@@ -922,48 +916,19 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("opens the Instruction Dictionary from the home page's Tools menu", () => {
-    const session = new Session(wasm, new FakePlatform());
-    renderApp(session);
-    act(() => {
-      screen.getByRole("button", { name: "Tools" }).click();
-    });
-    act(() => {
-      screen.getByRole("menuitem", { name: "Instruction Dictionary" }).click();
-    });
-    const dictionary = screen.getByRole("dialog", { name: "Instruction Dictionary" });
-    act(() => {
-      within(dictionary).getByRole("button", { name: "Close the Instruction Dictionary" }).click();
-    });
-    expect(screen.queryByRole("dialog", { name: "Instruction Dictionary" })).toBeNull();
-    session.dispose();
-  });
-
-  it("opens the Instruction Dictionary from the code, at an instruction pointed at", async () => {
+  it("opens the Instruction Library from the code, at an instruction pointed at", async () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
-    const dictionary = () => screen.queryByRole("dialog", { name: "Instruction Dictionary" });
-    act(() => {
-      within(screen.getByRole("region", { name: "Code" }))
-        .getByRole("button", { name: "Instructions" })
-        .click();
-    });
-    expect(dictionary()).not.toBeNull();
-    act(() => {
-      screen.getByRole("button", { name: "Close the Instruction Dictionary" }).click();
-    });
-    expect(dictionary()).toBeNull();
-
     const view = await editorView();
     scrolledTo.length = 0;
     act(() => {
       activateHover(view, SOURCE.indexOf("bpl"), 1);
     });
-    const more = await screen.findByRole("button", { name: "Open in the dictionary ›" });
+    const more = await screen.findByRole("button", { name: "Open in the Instruction Library ›" });
     act(() => {
       more.click();
     });
-    expect(dictionary()).not.toBeNull();
+    expect(screen.getByRole("dialog", { name: "Instruction Library" })).toBeDefined();
     expect(scrolledTo.map((row) => row.querySelector("h4")?.textContent)).toEqual(["BPL"]);
     session.dispose();
   });

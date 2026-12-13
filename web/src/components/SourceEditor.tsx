@@ -41,7 +41,7 @@ interface SourceEditorProps {
   readonly follow: boolean;
   /** Picks the first cycle a line ran; clicking its number calls it. */
   readonly onPickLine: ((line: DocumentLine) => void) | undefined;
-  /** Opens the Instruction Dictionary at the instruction called `name`. */
+  /** Opens the Instruction Library at the instruction called `name`. */
   readonly onOpenInstruction: (name: string) => void;
 }
 

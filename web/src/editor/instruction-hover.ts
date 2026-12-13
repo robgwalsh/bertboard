@@ -1,12 +1,12 @@
 /**
  * Explains the instruction the pointer rests on in a small tooltip: what
  * its mnemonic is short for and what it does, from the Instruction
- * Dictionary, with a way to its full entry there.
+ * Library, with a way to its full entry there.
  */
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, Extension } from "@codemirror/state";
 import { hoverTooltip } from "@codemirror/view";
-import { instructionNamed } from "../instructions/dictionary";
+import { instructionNamed } from "../instructions/catalogue";
 import type { InstructionEntry } from "../instructions/types";
 
 /** How long the pointer rests on an instruction before it is explained. */
@@ -44,7 +44,7 @@ function explanation(entry: InstructionEntry, onOpen: () => void): HTMLElement {
   summary.textContent = entry.summary;
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Open in the dictionary ›";
+  button.textContent = "Open in the Instruction Library ›";
   button.addEventListener("click", onOpen);
 
   const dom = document.createElement("div");

@@ -3,10 +3,17 @@ import type { Cartridge } from "../../emulator";
 import { BUTTON_NAMES, Button } from "../../input/buttons";
 import type { FrameTraffic } from "../../trace/traffic";
 import type { Box, Tone } from "../../views/dies/die";
-import { partInfo, passiveInfo, supportInfo, type SupportPart } from "../../views/hardware-parts";
+import {
+  diodeArrayInfo,
+  partInfo,
+  passiveInfo,
+  supportInfo,
+  type PartInfo,
+  type SupportPart,
+} from "../../views/hardware-parts";
 import { zoomStart, type ZoomStart } from "../../views/hardware-zoom";
 import { viewedStart, type View } from "../../views/pan-zoom";
-import type { Passive } from "../../views/traced-board";
+import { partKeyOf } from "../../views/netlist/lights";
 import {
   BOARD_WIDTH,
   boardFrame,
@@ -17,11 +24,11 @@ import {
   CELL_WIDTH,
   CHIP_SHAPES,
   CRYSTAL,
+  DIODE_ARRAYS,
   EXPANSION,
   EXPANSION_CONTACTS,
   FRONT_PANEL,
   JACKS,
-  LIBRARY_SHELF,
   LINES_Y,
   LINE_STRIDE,
   LOGIC_CHIPS,
@@ -61,11 +68,13 @@ import {
 } from "../../views/xray-model";
 import { cartridgeLayout, type CartridgePart } from "../../views/cartridge-board";
 import { BoardArt } from "./BoardArt";
+import { BoardLights, type Tour } from "./BoardLights";
 import { CartridgeArt, CartridgeChips, type OpenProps } from "./CartridgeBoard";
 import { CartridgeSlot } from "./CartridgeSlot";
 import { ChipPackage } from "./ChipPackage";
 import { ConnectorBody } from "./ConnectorBody";
 import { PassivePart } from "./TracedArt";
+import { PinLayer } from "./PinLayer";
 import { Controller } from "./Controller";
 import { usePanZoom } from "./use-pan-zoom";
 import { activation, type PartProps } from "./use-part-tooltip";
@@ -107,63 +116,6 @@ function Contacts({ box, count }: { readonly box: Box; readonly count: number })
   );
 }
 
-/**
- * The little cartridge board on the Board Library's shelf, in the shelf's
- * own units: its outline with the tab of gold fingers along its foot, a
- * tall program ROM, a character chip turned on its side, a small logic
- * chip, their rows of pins, a mounting hole and the traces between them.
- */
-const SHELF_BOARD = {
-  outline: "M10 8H58V46H52V53H16V46H10Z",
-  fingers: "M18 49.5H50",
-  chips: [
-    { x: 14, y: 12, width: 14, height: 28 },
-    { x: 36, y: 12, width: 16, height: 11 },
-    { x: 40, y: 31, width: 9, height: 8 },
-  ],
-  pins: "M12.8 14V38M29.2 14V38M37.5 10.8H50.5M37.5 24.2H50.5M38.8 32.5V37.5M50.2 32.5V37.5",
-  traces:
-    "M19.2 47V40M23.4 47V40M27.6 47V43.5L31.5 39.6V21L34 18.5H36M40.2 47V39M44.4 47V39M48.6 47V44L53.5 39.1V28L50 24.5M44.5 31V24.5",
-  hole: { cx: 13, cy: 43, r: 1.3 },
-} as const;
-
-/** A cartridge board on a shelf beside the slot, which opens the Board Library: every cartridge board. */
-function LibraryShelf({ onOpen }: { readonly onOpen: () => void }) {
-  const { x, y, width, height } = LIBRARY_SHELF;
-  const middle = width / 2;
-  return (
-    <g
-      className="library-shelf"
-      role="button"
-      tabIndex={0}
-      aria-label="Board Library: every cartridge board"
-      transform={`translate(${String(x)} ${String(y)})`}
-      {...activation(onOpen)}
-    >
-      <rect width={width} height={height} rx="6" className="library-shelf__frame" />
-      <path d={SHELF_BOARD.outline} className="library-shelf__board" />
-      <path d={SHELF_BOARD.fingers} className="library-shelf__fingers" />
-      <path d={SHELF_BOARD.traces} className="library-shelf__traces" />
-      <path d={SHELF_BOARD.pins} className="library-shelf__pins" />
-      {SHELF_BOARD.chips.map((chip) => (
-        <rect
-          key={`${String(chip.x)},${String(chip.y)}`}
-          {...chip}
-          rx="1"
-          className="library-shelf__chip"
-        />
-      ))}
-      <circle {...SHELF_BOARD.hole} className="library-shelf__hole" />
-      <text x={middle} y={72} textAnchor="middle" className="library-shelf__name">
-        BOARD
-      </text>
-      <text x={middle} y={85} textAnchor="middle" className="library-shelf__name">
-        LIBRARY ›
-      </text>
-    </g>
-  );
-}
-
 /** A logic chip of the board's own, with its part number printed on it. */
 function LogicPackage({ chip }: { readonly chip: LogicChip }) {
   return (
@@ -178,45 +130,41 @@ function LogicPackage({ chip }: { readonly chip: LogicChip }) {
   );
 }
 
-/** The small parts that explain themselves: the ceramic disc capacitors and the resistors. */
-const EXPLAINED_PASSIVES = PASSIVES.filter(
-  (passive) => passiveInfo(passive) !== undefined && !isOverChip(passive),
-);
+/** The small parts, each with its tooltip's key and what it says. */
+const SMALL_PARTS = PASSIVES.map((passive) => ({
+  passive,
+  key:
+    passive.ref === undefined
+      ? `${passive.kind}:${String(passive.x)},${String(passive.y)}`
+      : partKeyOf(passive.ref),
+  info: passiveInfo(passive),
+}));
+type SmallPart = (typeof SMALL_PARTS)[number];
+const ON_THE_BOARD = SMALL_PARTS.filter(({ passive }) => !isOverChip(passive));
 /** The small parts that stand on their legs over a chip, drawn after the chips as the photograph has them. */
-const OVER_CHIPS = PASSIVES.filter(isOverChip);
+const OVER_CHIPS = SMALL_PARTS.filter(({ passive }) => isOverChip(passive));
 
-const passiveKey = (passive: Passive) =>
-  `${passive.kind}:${String(passive.x)},${String(passive.y)}`;
-
-/** Small parts, each explaining itself on hover if it is of a kind that does; the others are only drawn. */
+/** Small parts, each explaining itself on hover. */
 function SmallParts({
-  passives,
+  parts,
   partProps,
 }: {
-  readonly passives: readonly Passive[];
+  readonly parts: readonly SmallPart[];
   readonly partProps: PartProps;
 }) {
   return (
     <>
-      {passives.map((passive) => {
-        const key = passiveKey(passive);
-        const info = passiveInfo(passive);
-        return info === undefined ? (
-          <g key={key} aria-hidden="true">
-            <PassivePart passive={passive} />
-          </g>
-        ) : (
-          <g
-            key={key}
-            {...partProps(key, info)}
-            className="mobo__part"
-            role="img"
-            aria-label={`${info.name}: ${info.part}`}
-          >
-            <PassivePart passive={passive} />
-          </g>
-        );
-      })}
+      {parts.map(({ passive, key, info }) => (
+        <g
+          key={key}
+          {...partProps(key, info)}
+          className="mobo__part"
+          role="img"
+          aria-label={`${info.name}: ${info.part}`}
+        >
+          <PassivePart passive={passive} />
+        </g>
+      ))}
     </>
   );
 }
@@ -252,22 +200,31 @@ function SupportParts({ partProps }: { readonly partProps: PartProps }) {
           21.47727
         </text>
       </g>
-      {LOGIC_CHIPS.map((chip) =>
-        chip.part === undefined ? (
-          <g key={chip.label} className="mobo__logic" aria-hidden="true">
+      {LOGIC_CHIPS.map((chip) => (
+        <g
+          key={`${chip.label}:${String(chip.y)}`}
+          {...part(`${chip.part}:${String(chip.y)}`, chip.part)}
+        >
+          <g className="mobo__logic">
             <LogicPackage chip={chip} />
           </g>
-        ) : (
+        </g>
+      ))}
+      {DIODE_ARRAYS.map((box, index) => {
+        const ref = `DA${String(index + 1)}`;
+        const info = diodeArrayInfo(ref);
+        return (
           <g
-            key={`${chip.label}:${String(chip.y)}`}
-            {...part(`${chip.part}:${String(chip.y)}`, chip.part)}
+            key={ref}
+            {...partProps(partKeyOf(ref), info)}
+            className="mobo__part"
+            role="img"
+            aria-label={`${info.name}: ${info.part}`}
           >
-            <g className="mobo__logic">
-              <LogicPackage chip={chip} />
-            </g>
+            <rect className="mobo__diodes" {...box} rx={1} />
           </g>
-        ),
-      )}
+        );
+      })}
       <g {...part("rf", "rf")}>
         <rect {...RF} rx="4" className="mobo__hit" />
       </g>
@@ -282,7 +239,7 @@ function SupportParts({ partProps }: { readonly partProps: PartProps }) {
           </g>
         );
       })}
-      <SmallParts passives={EXPLAINED_PASSIVES} partProps={partProps} />
+      <SmallParts parts={ON_THE_BOARD} partProps={partProps} />
     </>
   );
 }
@@ -400,6 +357,11 @@ interface BoardViewProps {
   /** Looks at the event at `index`, as the trace does; undefined when nothing runs. */
   readonly onSelect: ((index: number) => void) | undefined;
   readonly partProps: PartProps;
+  /** Explain a part, and stop, for a layer that hears the pointer for many; the same from draw to draw. */
+  readonly explain: (key: string, info: PartInfo, element: Element) => void;
+  readonly hide: () => void;
+  /** The signal being followed across the board, and where it is. */
+  readonly tour: Tour | undefined;
   /** The part whose tooltip is showing. */
   readonly hovered: string | undefined;
   /** Opens `chip`, whose view grows out of `start`. */
@@ -412,8 +374,6 @@ interface BoardViewProps {
   readonly onFillSlot: (() => void) | undefined;
   /** Whether the console's picture is beside the board, so a cable runs to it from the video jack. */
   readonly videoOut: boolean;
-  /** Opens the Board Library, from its shelf beside the slot; undefined where there is none. */
-  readonly onOpenLibrary: (() => void) | undefined;
   /** How far in the board is zoomed, and where (the panel's, so it outlasts the board while a part is open). */
   readonly view: View;
   readonly onView: (view: View) => void;
@@ -435,13 +395,15 @@ export function BoardView({
   selected,
   onSelect,
   partProps,
+  explain,
+  hide,
+  tour,
   hovered,
   onOpen,
   focusChip,
   empty,
   onFillSlot,
   videoOut,
-  onOpenLibrary,
   view,
   onView,
   controllers,
@@ -522,7 +484,6 @@ export function BoardView({
         </filter>
       </defs>
       <BoardArt />
-      {onOpenLibrary !== undefined && <LibraryShelf onOpen={onOpenLibrary} />}
       <SupportParts partProps={partProps} />
       <CartridgeSlot
         empty={empty}
@@ -561,7 +522,9 @@ export function BoardView({
           </g>
         );
       })}
-      <SmallParts passives={OVER_CHIPS} partProps={partProps} />
+      <SmallParts parts={OVER_CHIPS} partProps={partProps} />
+      <PinLayer explain={explain} hide={hide} />
+      <BoardLights hovered={hovered} tour={tour} />
 
       {controllers &&
         PADS.map(({ pad, port }) => {

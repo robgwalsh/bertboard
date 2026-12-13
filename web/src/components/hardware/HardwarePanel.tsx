@@ -5,18 +5,20 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import type { Cartridge, FrameSnapshot } from "../../emulator";
 import type { FrameTraffic } from "../../trace/traffic";
 import { cycleAt, dollar } from "../../views/dies/die";
 import { chipOf, viewName, viewOf, type ZoomStart, type ZoomView } from "../../views/hardware-zoom";
-import { FIT, type View } from "../../views/pan-zoom";
+import { BOARD_WIDTH, boardFrame } from "../../views/motherboard";
+import { stopBounds } from "../../views/netlist/lights";
+import { SIGNALS } from "../../views/netlist/signals";
+import { FIT, bringInto, type View } from "../../views/pan-zoom";
 import type { Chip, CycleRoute } from "../../views/xray-model";
-import type { RunningBoard } from "../library/BoardLibrary";
-import { LibraryDialog } from "../library/LibraryDialog";
-import { usePanelPages } from "../panel-pages";
 import { LAYOUT_KEYS, useSwitch } from "../use-layout";
 import { ApuView } from "./ApuView";
+import type { Tour } from "./BoardLights";
 import { BoardView } from "./BoardView";
 import { CartridgeView } from "./CartridgeView";
 import type { ChipViewProps, HardwareInspector, PadsState } from "./chip-view";
@@ -26,7 +28,8 @@ import { MemoryView } from "./MemoryView";
 import { NametableView } from "./NametableView";
 import { PadView } from "./PadView";
 import { PpuView } from "./PpuView";
-import { PAD_ICON, ZoomControls, ZoomSwitch } from "./use-pan-zoom";
+import { SignalTour } from "./SignalTour";
+import { PAD_ICON, TOUR_ICON, ZoomControls, ZoomSwitch } from "./use-pan-zoom";
 import { usePartTooltip } from "./use-part-tooltip";
 
 export type { HardwareInspector, PadsState } from "./chip-view";
@@ -53,6 +56,8 @@ interface HardwarePanelProps {
   readonly onFillSlot?: () => void;
   /** Whether the console's picture is beside the panel, cabled to the board's video jack. */
   readonly videoOut?: boolean;
+  /** What floats over the panel, under its tooltips, but for while a tour's bar is there; it places itself. */
+  readonly corner?: ReactNode;
 }
 
 /** A view open, and the rectangle it grew out of. */
@@ -92,7 +97,6 @@ function ChipView({ view, ...props }: ChipViewProps & { readonly view: ZoomView 
  * of it inside. Opening a part zooms into it, the part's view growing out of
  * its rectangle on the board: its functional blocks, lit by the selected
  * cycle, and their registers. A breadcrumb, or Escape, goes back out.
- * The Board Library opens over it.
  */
 export function HardwarePanel({
   traffic,
@@ -106,16 +110,16 @@ export function HardwarePanel({
   idle = false,
   onFillSlot,
   videoOut = false,
+  corner,
 }: HardwarePanelProps) {
-  const pages = usePanelPages();
-  const page = pages?.page;
   const [path, setPath] = useState<readonly Opened[]>([]);
   const [returnTo, setReturnTo] = useState<Chip>();
   const zoomRef = useRef<HTMLDivElement>(null);
   const [boardView, setBoardView] = useState<View>(FIT);
   const [controllers, toggleControllers] = useSwitch(LAYOUT_KEYS.controllers, false);
   const open = path.at(-1);
-  const { hovered, partProps, dismiss, tooltip } = usePartTooltip();
+  const { hovered, partProps, explain, hide, dismiss, tooltip } = usePartTooltip();
+  const [tour, setTour] = useState<Tour>();
   const index = selected ?? snapshot.events.count - 1;
 
   const reading = useMemo(
@@ -134,19 +138,28 @@ export function HardwarePanel({
     }
   }, [key]);
 
-  const pageOpen = page !== undefined;
-  // The running board, for the library to mark, and its banks while the
-  // library is open (only its row draws again as they change).
-  const runningName = idle ? undefined : cartridge.board;
-  const libraryBanks = pageOpen ? snapshot.banks : undefined;
-  const running = useMemo(
-    (): RunningBoard | undefined =>
-      runningName === undefined ? undefined : { board: runningName, banks: libraryBanks },
-    [runningName, libraryBanks],
-  );
-
+  /** Goes to a stop of a signal's tour, moving a zoomed board to show it. */
+  const follow = (next: Tour) => {
+    setTour(next);
+    const frame = boardFrame(controllers);
+    const { x, y, width, height } = stopBounds(next.signal.stops[next.stop]?.places ?? []);
+    const at = (left: number, top: number) => ({
+      x: left / BOARD_WIDTH,
+      y: (top - frame.top) / frame.height,
+    });
+    setBoardView(bringInto(boardView, at(x, y), at(x + width, y + height)));
+  };
+  const toggleTour = () => {
+    const [signal] = SIGNALS;
+    if (tour !== undefined || signal === undefined) {
+      setTour(undefined);
+    } else {
+      follow({ signal, stop: 0 });
+    }
+  };
   const zoomIn = (view: ZoomView, start: ZoomStart) => {
     dismiss();
+    setTour(undefined);
     setReturnTo(undefined);
     setPath([...path, { view, start }]);
   };
@@ -157,17 +170,17 @@ export function HardwarePanel({
     setPath(path.slice(0, depth));
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") {
+    if (event.key !== "Escape" || (path.length === 0 && tour === undefined)) {
       return;
     }
-    if (pageOpen) {
-      event.preventDefault();
-      pages?.close();
-    } else if (path.length > 0) {
-      event.preventDefault();
-      if (!dismiss()) {
-        closeTo(path.length - 1);
-      }
+    event.preventDefault();
+    if (dismiss()) {
+      return;
+    }
+    if (tour !== undefined) {
+      setTour(undefined);
+    } else {
+      closeTo(path.length - 1);
     }
   };
 
@@ -201,17 +214,8 @@ export function HardwarePanel({
 
   return (
     <section className="panel xray" aria-label="Hardware" onKeyDown={onKeyDown} data-tooltip-frame>
-      {pages !== undefined && page !== undefined && (
-        <LibraryDialog
-          supported={pages.boards}
-          running={running}
-          entry={page.entry}
-          onOpen={pages.openBoard}
-          onClose={pages.close}
-        />
-      )}
       {open !== undefined && (
-        <nav aria-label="Zoom" className="xray__crumbs" hidden={pageOpen}>
+        <nav aria-label="Zoom" className="xray__crumbs">
           <ol>
             <li>
               <button
@@ -242,10 +246,7 @@ export function HardwarePanel({
           </ol>
         </nav>
       )}
-      <figure
-        className={open === undefined ? "xray__figure xray__figure--board" : "xray__figure"}
-        hidden={pageOpen}
-      >
+      <figure className={open === undefined ? "xray__figure xray__figure--board" : "xray__figure"}>
         <div
           key={key}
           ref={zoomRef}
@@ -268,6 +269,9 @@ export function HardwarePanel({
               selected={selected}
               onSelect={onSelect}
               partProps={partProps}
+              explain={explain}
+              hide={hide}
+              tour={tour}
               hovered={hovered}
               onOpen={(chip, start) => {
                 zoomIn(viewOf(chip), start);
@@ -276,13 +280,6 @@ export function HardwarePanel({
               empty={idle}
               onFillSlot={onFillSlot}
               videoOut={videoOut}
-              onOpenLibrary={
-                pages === undefined
-                  ? undefined
-                  : () => {
-                      pages.openBoard(undefined);
-                    }
-              }
               view={boardView}
               onView={setBoardView}
               controllers={controllers}
@@ -304,23 +301,41 @@ export function HardwarePanel({
               />
             )
           )}
+          {open === undefined && tour !== undefined && (
+            <SignalTour
+              tour={tour}
+              onTour={follow}
+              onClose={() => {
+                setTour(undefined);
+              }}
+            />
+          )}
           {open === undefined && (
             <ZoomControls
               view={boardView}
               onView={setBoardView}
               switches={
-                <ZoomSwitch
-                  on={controllers}
-                  onToggle={toggleControllers}
-                  label="Controllers"
-                  icon={PAD_ICON}
-                />
+                <>
+                  <ZoomSwitch
+                    on={tour !== undefined}
+                    onToggle={toggleTour}
+                    label="Signal tour"
+                    icon={TOUR_ICON}
+                  />
+                  <ZoomSwitch
+                    on={controllers}
+                    onToggle={toggleControllers}
+                    label="Controllers"
+                    icon={PAD_ICON}
+                  />
+                </>
               }
             />
           )}
         </div>
         {!idle && <figcaption className="xray__caption">{caption()}</figcaption>}
       </figure>
+      {tour === undefined && corner}
       {tooltip}
     </section>
   );

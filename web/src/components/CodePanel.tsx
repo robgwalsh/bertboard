@@ -54,8 +54,8 @@ interface CodePanelProps {
   /** Whether the trace (registers and bus tape) is shown beside the source. */
   readonly trace: boolean;
   readonly onToggleTrace: () => void;
-  /** Opens the Instruction Dictionary, at the instruction called `name` if one is given. */
-  readonly onOpenDictionary: (name?: string) => void;
+  /** Opens the Instruction Library at the instruction called `name`. */
+  readonly onOpenInstruction: (name: string) => void;
 }
 
 /**
@@ -64,7 +64,7 @@ interface CodePanelProps {
  * it: the line that ran at the selected cycle is lit, and a line's number
  * selects the first cycle it ran.
  */
-export function CodePanel({ trace, onToggleTrace, onOpenDictionary }: CodePanelProps) {
+export function CodePanel({ trace, onToggleTrace, onOpenInstruction }: CodePanelProps) {
   const session = useSession();
   const workbench = useWorkbench();
   const { program, snapshot, summary, selected, status } = useSessionState();
@@ -156,17 +156,6 @@ export function CodePanel({ trace, onToggleTrace, onOpenDictionary }: CodePanelP
           )}
         </div>
         {project !== undefined && <BuildButton />}
-        <button
-          type="button"
-          className="chip"
-          aria-haspopup="dialog"
-          title="What every instruction does, in plain words"
-          onClick={() => {
-            onOpenDictionary();
-          }}
-        >
-          Instructions
-        </button>
         {missing === undefined ? (
           <button
             type="button"
@@ -199,7 +188,7 @@ export function CodePanel({ trace, onToggleTrace, onOpenDictionary }: CodePanelP
               running={running}
               follow={paused}
               onPickLine={pickLine}
-              onOpenInstruction={onOpenDictionary}
+              onOpenInstruction={onOpenInstruction}
             />
           </Suspense>
         )}

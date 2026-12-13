@@ -91,6 +91,23 @@ export function panBy(view: View, dx: number, dy: number): View {
   return bounded({ ...view, x: view.x + dx, y: view.y + dy });
 }
 
+/** How near its place's edge, as a fraction of the place, what is brought into view may be. */
+const VIEW_MARGIN = 0.12;
+
+/** `view` moved no further than it must be to show the part of the drawing from `from` to `to`. */
+export function bringInto(view: View, from: Fraction, to: Fraction): View {
+  const shift = (along: "x" | "y") => {
+    const low = from[along] * view.scale + view[along];
+    const high = to[along] * view.scale + view[along];
+    if (low >= 0 && high <= 1) {
+      return 0;
+    }
+    // Its start, if it is too long to show whole.
+    return Math.max(Math.min(0, 1 - VIEW_MARGIN - high), VIEW_MARGIN - low);
+  };
+  return bounded({ ...view, x: view.x + shift("x"), y: view.y + shift("y") });
+}
+
 /**
  * How much a wheel turn zooms: `deltaY` in the units `deltaMode` names
  * (pixels, lines or pages), in by turning it away. A pinch on a touchpad

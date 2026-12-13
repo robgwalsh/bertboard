@@ -1,4 +1,4 @@
-/** What an instruction is for: the dictionary's sections. */
+/** What an instruction is for: the Instruction Library's sections. */
 export type InstructionGroup =
   | "load"
   | "maths"

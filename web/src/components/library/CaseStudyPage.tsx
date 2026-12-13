@@ -70,7 +70,7 @@ interface CaseStudyPageProps {
 export function CaseStudyPage({ study, onBack }: CaseStudyPageProps) {
   return (
     <article className="board-page study" aria-labelledby="study-title">
-      <nav className="board-page__crumbs" aria-label="Board Library">
+      <nav className="board-page__crumbs" aria-label="Tricks">
         <button type="button" className="board-page__back" onClick={onBack}>
           Tricks
         </button>

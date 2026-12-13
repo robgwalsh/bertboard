@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bringInto,
   FIT,
   MAX_SCALE,
   bounded,
@@ -111,5 +112,22 @@ describe("viewedStart", () => {
       scaleX: 0.2,
       scaleY: 0.2,
     });
+  });
+});
+
+describe("bringInto", () => {
+  it("leaves a view that shows the part alone, and the whole drawing always", () => {
+    const at = { x: 0.1, y: 0.1 };
+    expect(bringInto(FIT, at, at)).toEqual(FIT);
+    const view = { x: 0, y: 0, scale: 2 };
+    expect(bringInto(view, at, at)).toEqual(view);
+  });
+
+  it("moves a zoomed view just far enough to show the part clear of the edge", () => {
+    const moved = bringInto({ x: 0, y: 0, scale: 2 }, { x: 0.7, y: 0.1 }, { x: 0.75, y: 0.1 });
+    expect(moved.x).toBeCloseTo(-0.62);
+    expect(moved.y).toBe(0);
+    const back = bringInto({ x: -1, y: 0, scale: 2 }, { x: 0.2, y: 0.1 }, { x: 0.25, y: 0.1 });
+    expect(back.x).toBeCloseTo(-0.28);
   });
 });

@@ -11,10 +11,9 @@ import { cableRoute } from "../views/video-cable";
  *
  * The board moves without saying so: the page is resized, the console's
  * width follows its height a frame later, a part closes back into the board
- * with an animation, the Board Library hides it. So the cable is drawn again
- * after any resize, change of what is shown, scroll or zoom in its page,
- * and on every frame of the board's animation, which is cheap: it reads
- * four rectangles.
+ * with an animation. So the cable is drawn again after any resize, change
+ * of what is shown, scroll or zoom in its page, and on every frame of the
+ * board's animation, which is cheap: it reads four rectangles.
  */
 export function VideoCable() {
   const svgRef = useRef<SVGSVGElement>(null);

@@ -1,7 +1,8 @@
 import { entryForBoard } from "../boards/catalogue";
 import type { Cartridge } from "../emulator";
 import { switchedRanges } from "./board-diagram";
-import { isCeramicDisc, resistorBands, type Passive } from "./traced-board";
+import { CIRCUITS, INVERTER_JOBS, PART_NOTES, type PartNote } from "./netlist/nes-cpu-07";
+import { isCeramicDisc, resistorBands, type Passive, type PassiveKind } from "./traced-board";
 import type { Chip } from "./xray-model";
 
 /** A figure worth knowing about a part. */
@@ -201,6 +202,7 @@ export type SupportPart =
   | "rf"
   | "panel"
   | "ceramic"
+  | "inverter"
   | "port1"
   | "port2";
 
@@ -218,6 +220,8 @@ export type SupportPart =
  * The ceramic disc capacitors are explained as any such part is, from what
  * the photograph shows of them, and the front panel's connector from what the
  * photograph shows of it and where the CIC page says the reset button goes.
+ * What each inverter of the 74HCU04 does is the netlist's
+ * (`netlist/nes-cpu-07.ts`).
  */
 export function supportInfo(part: SupportPart): PartInfo {
   switch (part) {
@@ -299,6 +303,15 @@ export function supportInfo(part: SupportPart): PartInfo {
         ],
         facts: [{ label: "Reset button", value: "Lockout chip, then CPU and PPU" }],
       };
+    case "inverter":
+      return {
+        name: "Six inverters",
+        part: "74HCU04",
+        paragraphs: [
+          "Six tiny circuits that each turn a signal over: high in, low out. The board finds a job for every one, and one of them is not used for logic at all: held halfway between high and low, it amplifies the sound.",
+        ],
+        facts: INVERTER_JOBS.map(({ pins, job }) => ({ label: `Pins ${pins}`, value: job })),
+      };
     case "ceramic":
       return {
         name: "Ceramic disc capacitor",
@@ -335,56 +348,95 @@ function resistance(ohms: number): string {
   return ohms >= 1000 ? `${String(ohms / 1000)} kΩ` : `${String(ohms)} Ω`;
 }
 
-/**
- * What each of the NES-CPU-07's resistors is for, by designator. From
- * [OpenTendo](https://github.com/Redherring32/OpenTendo)'s schematics of the
- * boards before and after it, the NES-CPU-01 and NES-CPU-11, where each does
- * the same job.
- */
-const RESISTOR_JOBS: Readonly<Record<string, string>> = {
-  R1: "This one keeps the lockout chip's own 4 MHz clock ticking.",
-  R2: "This one works with transistor Q1, which strengthens the PPU's picture signal on its way to the video jack.",
-  R3: "This one joins one of the CPU's two sound pins to ground, which turns the current the pin gives into a voltage: the sound signal.",
-  R4: "This one joins one of the CPU's two sound pins to ground, which turns the current the pin gives into a voltage: the sound signal.",
-  R5: "This one keeps the current through the red power light low enough not to burn it out.",
-  R6: "This one sets how loud the sound is: it turns a part of the 74HCU04 chip, made for logic, into the console's audio amplifier.",
-  R7: "This one is in the sound mixer: three resistors meet, and two of them bring in the CPU's two sound signals.",
-  R8: "This one is in the sound mixer: three resistors meet, and two of them bring in the CPU's two sound signals.",
-  R9: "This one is in the sound mixer: three resistors meet, and this one brings in sound from the expansion port.",
-  R10: "This one is in the master clock: it holds a transistor ready to keep the crystal ringing.",
-  R11: "This one is in the master clock: it feeds the transistor that keeps the crystal ringing.",
-  R12: "This one is in the master clock: it works with the transistor that passes the clock on to the CPU and the cartridge.",
-  R13: "This one joins the CPU's clock pin to ground, so the pulses of the master clock swing about a steady level.",
+/** What a capacitor does, whatever it is made of. */
+const CAPACITOR =
+  "A capacitor is a tiny store of electric charge: it fills while the voltage is up and gives the charge back the moment it dips.";
+/** What a coil does. */
+const COIL =
+  "A coil of wire lets slow signals pass and holds back very fast ones, which is what interference is.";
+/** What a diode does. */
+const DIODE = "A diode is a one-way valve for electric current.";
+
+/** What each kind of small part is called, and what such a part does. */
+const KINDS: Readonly<Record<PassiveKind, { readonly name: string; readonly about: string }>> = {
+  ceramic: { name: "Capacitor", about: CAPACITOR },
+  disc: { name: "Capacitor", about: CAPACITOR },
+  electrolytic: { name: "Capacitor", about: CAPACITOR },
+  can: { name: "Capacitor", about: CAPACITOR },
+  trimmer: {
+    name: "Trimmer",
+    about: "A trimmer is a capacitor whose size is set by turning the screw on its top.",
+  },
+  resistor: {
+    name: "Resistor",
+    about:
+      "A resistor holds back electric current: the more ohms (Ω), the less gets through. The coloured bands spell out its value: two digits, how many zeros follow, and gold for accurate to within 5%.",
+  },
+  network: {
+    name: "Resistors",
+    about: "Several resistors in one strip, which all share one leg: here, the 5 V supply.",
+  },
+  empty: {
+    name: "Empty place",
+    about: "The board has the holes and the printing for it, but it was made without the part.",
+  },
+  transistor: {
+    name: "Transistor",
+    about:
+      "A transistor lets a faint signal on one leg steer a stronger current through the others.",
+  },
+  axial: { name: "Diode in place of", about: DIODE },
+  ferrite: { name: "Coil", about: COIL },
+  inductor: { name: "Coil", about: COIL },
+  resonator: {
+    name: "Resonator",
+    about:
+      "A resonator is a piece of ceramic that rings at one pitch, as a quartz crystal does: cheaper, and a little less exact.",
+  },
 };
 
-/** What a resistor of `ohms` is, how its bands say so, and what the one printed `ref` is for. */
-function resistorInfo(ohms: number, ref: string | undefined): PartInfo {
-  const job = ref === undefined ? undefined : RESISTOR_JOBS[ref];
-  const colours = resistorBands(ohms).flatMap((digit) => BAND_COLOURS[digit] ?? []);
-  return {
-    name: ref === undefined ? "Resistor" : `Resistor ${ref}`,
-    part: resistance(ohms),
-    paragraphs: [
-      ...(job === undefined ? [] : [job]),
-      "A resistor holds back electric current: the more ohms (Ω), the less gets through. The coloured bands spell out its value: two digits, how many zeros follow, and gold for accurate to within 5%.",
-    ],
-    facts: [{ label: "Bands", value: [...colours, "gold"].join(", ") }],
-  };
+/** The circuit a part belongs to, as a tooltip gives it. */
+function circuitFact(note: PartNote): PartFact {
+  return { label: "Circuit", value: CIRCUITS[note.circuit].name };
 }
 
 /**
- * What a small part on the board is, for the kinds that explain themselves:
- * the ceramic disc capacitors, which share one explanation, and the
- * resistors, each by its own value and job. Undefined for the rest, which are only
- * drawn.
+ * What a small part on the board is: what the one printed with its
+ * designator is for, from the board's netlist (`netlist/nes-cpu-07.ts`), and
+ * what such a part does. The ceramic discs whose designators the photograph
+ * hides share one explanation of what such a part is.
  */
-export function passiveInfo(passive: Passive): PartInfo | undefined {
-  if (isCeramicDisc(passive.kind)) {
-    return supportInfo("ceramic");
+export function passiveInfo(passive: Passive): PartInfo {
+  const { kind, ref, ohms } = passive;
+  const note = ref === undefined ? undefined : PART_NOTES[ref];
+  if (ref === undefined || note === undefined) {
+    return isCeramicDisc(kind)
+      ? supportInfo("ceramic")
+      : { name: KINDS[kind].name, part: "Small part", paragraphs: [KINDS[kind].about], facts: [] };
   }
-  return passive.kind === "resistor" && passive.ohms !== undefined
-    ? resistorInfo(passive.ohms, passive.ref)
-    : undefined;
+  const colours =
+    ohms === undefined ? [] : resistorBands(ohms).flatMap((digit) => BAND_COLOURS[digit] ?? []);
+  const value = ohms === undefined ? note.value : resistance(ohms);
+  return {
+    name: `${KINDS[kind].name} ${ref}`,
+    part: value ?? ref,
+    paragraphs: [note.job, KINDS[kind].about],
+    facts: [
+      circuitFact(note),
+      ...(colours.length === 0 ? [] : [{ label: "Bands", value: [...colours, "gold"].join(", ") }]),
+    ],
+  };
+}
+
+/** What the diode array `ref` (`DA1` to `DA4`) is for. */
+export function diodeArrayInfo(ref: string): PartInfo {
+  const note = PART_NOTES[ref];
+  return {
+    name: "Diode array",
+    part: ref,
+    paragraphs: [...(note === undefined ? [] : [note.job]), `${DIODE} This strip holds several.`],
+    facts: note === undefined ? [] : [circuitFact(note)],
+  };
 }
 
 /** What a controller port's header is and carries, for the port `player` plugs into. */

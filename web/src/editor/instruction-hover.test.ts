@@ -54,7 +54,7 @@ describe("instructionHover", () => {
     document.body.replaceChildren();
   });
 
-  it("explains the instruction, and opens it in the dictionary", async () => {
+  it("explains the instruction, and opens it in the Instruction Library", async () => {
     const open = { current: vi.fn<(name: string) => void>() };
     const view = new EditorView({
       parent: document.body,

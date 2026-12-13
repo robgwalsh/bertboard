@@ -1,5 +1,5 @@
 import { download } from "../download";
-import type { ExportedFile } from "../session";
+import type { ExportedFile, Program } from "../session";
 import { BarMenu, type BarMenuItem } from "./BarMenu";
 import { useSession, useSessionState } from "./session-context";
 
@@ -18,45 +18,48 @@ function save(file: ExportedFile | undefined): void {
   }
 }
 
+interface DownloadMenuProps {
+  /** The running game. */
+  readonly program: Program;
+}
+
 /**
  * The square Download button, and the dropdown of what the running game has
  * to download: its ROM, its battery save if its cartridge has a battery, and
- * its saved states if any are kept. Disabled while nothing is open.
+ * its saved states if any are kept.
  */
-export function DownloadMenu() {
+export function DownloadMenu({ program }: DownloadMenuProps) {
   const session = useSession();
-  const { program, savedStates } = useSessionState();
-  const items: BarMenuItem[] = [];
-
-  if (program !== undefined) {
-    items.push({
+  const { savedStates } = useSessionState();
+  const items: BarMenuItem[] = [
+    {
       label: "Download ROM",
       title: "The game as a .nes file",
       onSelect: () => {
         save(session.romFile());
       },
+    },
+  ];
+  if (program.cartridge.battery) {
+    items.push({
+      label: "Download battery save",
+      title: "The cartridge's battery-backed RAM as a .sav file, which other emulators read too",
+      onSelect: () => {
+        save(session.saveFile());
+      },
     });
-    if (program.cartridge.battery) {
-      items.push({
-        label: "Download battery save",
-        title: "The cartridge's battery-backed RAM as a .sav file, which other emulators read too",
-        onSelect: () => {
-          save(session.saveFile());
-        },
-      });
-    }
-    if (savedStates.length > 0) {
-      const several = savedStates.length > 1;
-      items.push({
-        label: several ? "Download saved states" : "Download saved state",
-        title: several
-          ? `The ${String(savedStates.length)} states kept for this game, in a .zip`
-          : "The state kept for this game, as a .state file",
-        onSelect: () => {
-          void session.statesFile().then(save);
-        },
-      });
-    }
+  }
+  if (savedStates.length > 0) {
+    const several = savedStates.length > 1;
+    items.push({
+      label: several ? "Download saved states" : "Download saved state",
+      title: several
+        ? `The ${String(savedStates.length)} states kept for this game, in a .zip`
+        : "The state kept for this game, as a .state file",
+      onSelect: () => {
+        void session.statesFile().then(save);
+      },
+    });
   }
 
   return <BarMenu label="Download" icon={<DownArrow />} items={items} />;

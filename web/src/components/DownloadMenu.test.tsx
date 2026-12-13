@@ -8,7 +8,7 @@ import { FakePlatform } from "../test/platform";
 import { BACKDROP_PROGRAM, nromImage } from "../test/rom";
 import { loadTestModule } from "../test/wasm";
 import { DownloadMenu } from "./DownloadMenu";
-import { SessionContext } from "./session-context";
+import { SessionContext, useSessionState } from "./session-context";
 
 vi.mock("../download", () => ({ download: vi.fn() }));
 
@@ -24,13 +24,19 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** The menu for the running game, as the bar shows it: only once one is loaded. */
+function Menu() {
+  const { program } = useSessionState();
+  return program !== undefined && <DownloadMenu program={program} />;
+}
+
 function rendered() {
   const platform = new FakePlatform();
   platform.states.now = Date.UTC(2026, 0, 1);
   const session = new Session(wasm, platform);
   render(
     <SessionContext value={session}>
-      <DownloadMenu />
+      <Menu />
     </SessionContext>,
   );
   const start = (image: Uint8Array<ArrayBuffer>) =>
@@ -42,7 +48,7 @@ function rendered() {
   return { session, start };
 }
 
-const button = () => screen.getByRole<HTMLButtonElement>("button", { name: "Download" });
+const button = () => screen.getByRole("button", { name: "Download" });
 
 /** Opens the menu; returns what it offers. */
 function offered(): HTMLElement[] {
@@ -55,18 +61,6 @@ function choose(name: string): void {
 }
 
 describe("DownloadMenu", () => {
-  it("has nothing to offer while nothing is open", async () => {
-    const { session, start } = rendered();
-    expect(button().disabled).toBe(true);
-    await start(nromImage(BACKDROP_PROGRAM));
-    expect(button().disabled).toBe(false);
-    act(() => {
-      session.close();
-    });
-    expect(button().disabled).toBe(true);
-    session.dispose();
-  });
-
   it("downloads the ROM, the only thing a game without saves has", async () => {
     const { session, start } = rendered();
     const image = nromImage(BACKDROP_PROGRAM);

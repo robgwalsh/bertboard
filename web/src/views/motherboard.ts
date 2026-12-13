@@ -537,19 +537,19 @@ function wireShapes(): Readonly<Record<Wire, WireShape>> {
 export const WIRE_SHAPES: Readonly<Record<Wire, WireShape>> = wireShapes();
 
 /** The board's parts that have no view of their own, but explain themselves. */
-export type SupportPart = "crystal" | "expansion" | "buffers" | "cic" | "slot" | "rf";
+export type SupportPart = "crystal" | "expansion" | "buffers" | "cic" | "slot" | "rf" | "inverter";
 
 /** A small logic chip of the board's own, with its part number printed on it. */
 export interface LogicChip extends Package {
   readonly label: string;
-  /** What explains it; the clock's inverter has nothing to say. */
-  readonly part: SupportPart | undefined;
+  /** What explains it. */
+  readonly part: SupportPart;
 }
 
 export const LOGIC_CHIPS: readonly LogicChip[] = [
   ...BUFFERS.map((buffer) => ({ ...buffer, label: "74HC368", part: "buffers" as const })),
   { ...placed("cic"), pins: 8, label: "CIC 3193A", part: "cic" },
-  { ...placed("inverter"), pins: 7, label: "74HCU04", part: undefined },
+  { ...placed("inverter"), pins: 7, label: "74HCU04", part: "inverter" },
 ];
 
 /** The 21.477272 MHz crystal. */
@@ -557,16 +557,6 @@ export const CRYSTAL: Box = placed("crystal");
 /** The expansion port's edge connector, along the top: 48 pins, 24 a side. */
 export const EXPANSION: Box = placed("expansion");
 export const EXPANSION_CONTACTS = 24;
-/**
- * The way into the Board Library: a shelf of cartridges beside the
- * connector, under the board's left edge, as far below the board as it
- * stands from the connector.
- */
-export const LIBRARY_SHELF: Box = (() => {
-  const width = 68;
-  const gap = SLOT.x - (PCB.x + width);
-  return { x: PCB.x, y: bottom(PCB) + gap, width, height: 96 };
-})();
 /** Where the cartridge's name is printed: along its foot, under its parts. */
 export const CARTRIDGE_LABEL = {
   x: CARTRIDGE.x + CART_LAYOUT.inset,

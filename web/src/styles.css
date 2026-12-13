@@ -201,13 +201,9 @@ kbd {
   white-space: nowrap;
 }
 
-.app-bar .bar-menu__list button:hover:not(:disabled),
+.app-bar .bar-menu__list button:hover,
 .app-bar .bar-menu__list button[aria-checked="true"] {
   background: color-mix(in srgb, var(--cyan) 20%, transparent);
-}
-
-.app-bar .bar-menu__list button:disabled {
-  color: var(--faint);
 }
 
 /* Controls joined into one: each overlaps the border of the one before it,
@@ -317,14 +313,18 @@ kbd {
   stroke-linejoin: round;
 }
 
-/* The bar's two big buttons, Play (amber) and Build (cyan), each opening a
-   dialog. */
+/* The bar's big buttons, Play (amber), Build (cyan) and Learn (green), each
+   opening a dialog. */
 .launch--play {
   --tone: var(--amber);
 }
 
 .launch--build {
   --tone: var(--cyan);
+}
+
+.launch--learn {
+  --tone: var(--green);
 }
 
 .app-bar .launch {
@@ -746,20 +746,6 @@ kbd {
   padding: 0 10px;
   border-color: var(--pink);
   color: var(--pink);
-}
-
-/* With nothing open, the credits line floats under the board, where the
-   front panel is once something is. */
-.app__credits {
-  flex: none;
-  padding: 4px 24px 10px;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
-
-.app__credits a {
-  color: var(--amber);
 }
 
 /* The Play dialog: Open ROM…, the games made here on a carousel, and the
@@ -1215,10 +1201,17 @@ kbd {
 }
 
 /* The Build dialog: the ways into a project, one under another, then the
-   games made here on a carousel. */
+   games made here on a carousel. The Learn dialog: what there is to learn
+   from, one under another. */
 .build {
   --tone: var(--cyan);
+}
 
+.learn {
+  --tone: var(--green);
+}
+
+:is(.build, .learn) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -1229,7 +1222,7 @@ kbd {
   margin-top: 10px;
 }
 
-.build h2 {
+:is(.build, .learn) h2 {
   margin: 0 0 6px;
   font-size: 24px;
 }
@@ -2284,77 +2277,6 @@ kbd {
   font-weight: 600;
 }
 
-/* The Board Library's shelf beside the cartridge slot: a little cartridge
-   board, gold fingers along its foot, in a dashed frame that turns solid
-   when pointed at. */
-.library-shelf {
-  --tone: var(--pink);
-
-  cursor: pointer;
-}
-
-.library-shelf:focus-visible {
-  outline: none;
-}
-
-.library-shelf__frame {
-  fill: rgb(0 0 0 / 25%);
-  stroke: color-mix(in srgb, var(--tone) 55%, transparent);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 4;
-}
-
-.library-shelf:is(:hover, :focus-visible) .library-shelf__frame {
-  fill: color-mix(in srgb, var(--tone) 12%, transparent);
-  stroke: var(--tone);
-  stroke-dasharray: none;
-}
-
-.library-shelf .library-shelf__board {
-  fill: #0c2318;
-  stroke: #1f5a3c;
-  stroke-width: 1.2;
-}
-
-.library-shelf .library-shelf__fingers {
-  fill: none;
-  stroke: color-mix(in srgb, var(--amber) 70%, #6b5a2a);
-  stroke-width: 5;
-  stroke-dasharray: 2.4 1.8;
-}
-
-.library-shelf .library-shelf__traces {
-  fill: none;
-  stroke: #7fb56f;
-  stroke-width: 0.9;
-  stroke-linejoin: round;
-}
-
-.library-shelf .library-shelf__pins {
-  fill: none;
-  stroke: #aeb7b2;
-  stroke-width: 1.6;
-  stroke-dasharray: 1 1.5;
-}
-
-.library-shelf__chip {
-  fill: #1b1d1c;
-  stroke: #aeb7b2;
-  stroke-width: 0.5;
-}
-
-.library-shelf__hole {
-  fill: var(--ground);
-  stroke: #aeb7b2;
-  stroke-width: 0.6;
-}
-
-.library-shelf__name {
-  fill: var(--pink);
-  font-size: 9px;
-  letter-spacing: 0.06em;
-}
-
 /* The mainboard, drawn as the NES-CPU-07 is: a green board with a metal
    shield along two edges, copper buses and vias under the wires, black
    packages with silver pins, the small parts in their own colours with
@@ -2483,13 +2405,13 @@ kbd {
 /* The board's white printing, traced from the photograph. */
 /* Printing that is a filled shape: the ink's own colour. */
 .mobo__patches path {
-  fill: #e4ece7;
+  fill: #d0dad6;
   fill-rule: evenodd;
 }
 
 .mobo__ink {
   fill: none;
-  stroke: #e4ece7;
+  stroke: #d0dad6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -2856,8 +2778,130 @@ kbd {
 .mobo__part:hover .mobo__logic rect,
 .mobo__part:hover .mobo__crystal,
 .mobo__part:hover .mobo__ceramic,
-.mobo__part:hover .mobo__resistor-body {
+.mobo__part:hover .mobo__resistor-body,
+.mobo__part:hover .mobo__diodes {
   stroke: var(--text);
+}
+
+/* A place to point at over each of the chips' pins, lit by `.lights`. */
+.board-pin {
+  fill: transparent;
+  cursor: help;
+}
+
+/* What is lit over the board: parts outlined, pins dotted, and straight
+   lines between what is wired together, in the circuit's colour. */
+.board-lights {
+  pointer-events: none;
+}
+
+.lights__part {
+  fill: color-mix(in srgb, var(--tone) 18%, transparent);
+  stroke: var(--tone);
+  stroke-width: 2;
+}
+
+.lights__pin {
+  fill: var(--tone);
+  stroke: #0b0f0d;
+  stroke-width: 1;
+}
+
+.lights__line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.lights--dim {
+  opacity: 0.4;
+}
+
+/* The bar along the board's foot while a signal is followed. */
+.tour {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(440px, 100% - 20px);
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--tone);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+}
+
+/* On the home page, above the credits links. */
+.explorer .tour {
+  bottom: 50px;
+}
+
+.tour__row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tour__key {
+  min-height: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tour__key:hover:not(:disabled),
+.tour__key[aria-pressed="true"] {
+  border-color: var(--tone);
+  color: var(--tone);
+}
+
+.tour__key:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.tour__key:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 1px;
+}
+
+.tour__key--close {
+  margin-left: auto;
+}
+
+/* As tall as the longest stop, so the keys under it do not move. */
+.tour__stop {
+  min-height: 104px;
+  padding: 10px 0 6px;
+}
+
+.tour__title,
+.tour__text {
+  margin: 0;
+}
+
+.tour__title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tour__text {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.tour__count {
+  color: var(--muted);
+  font: 12px var(--mono);
 }
 
 /* An outline over a part drawn once in `BoardArt` (the RF modulator, the front panel's connector), lit on hover. */
@@ -3225,6 +3269,27 @@ kbd {
   z-index: 1;
   display: flex;
   gap: 6px;
+}
+
+/* The home page's credits links, floating over the panel in the corner
+   across from the zoom keys. */
+.credits-links {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1;
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.credits-links a {
+  color: var(--amber);
 }
 
 .zoom-controls__strip {
@@ -4695,9 +4760,9 @@ kbd {
   background: var(--text);
 }
 
-/* A dialog laid over the page, with a red cross at its top right: the Board
-   Library and Play over most of the screen, what they hold scrolling under
-   the cross; Build only as big as its choices. */
+/* A dialog laid over the page, with a red cross at its top right: Play, the
+   libraries and Tricks over most of the screen, what they hold scrolling
+   under the cross; Build and Learn only as big as their choices. */
 .page-dialog {
   box-sizing: border-box;
   max-width: none;
@@ -4730,8 +4795,8 @@ kbd {
 }
 
 /* The Board Library: every board, a row each, by who made it; each row
-   opens the board's page on the NESdev wiki. Over the Hardware panel, so it
-   scrolls on its own. */
+   opens the board's page on the NESdev wiki. Tricks and the Instruction
+   Library are laid out as it is. */
 .library {
   --tone: var(--pink);
 
@@ -4743,8 +4808,8 @@ kbd {
   overflow: hidden;
 }
 
-/* The title, shelves and search stay put (clear of the close button at the
-   right); the shelf under them scrolls. */
+/* The title and search stay put (clear of the close button at the right);
+   the list under them scrolls. */
 .library__top {
   display: grid;
   flex: none;
@@ -5261,7 +5326,7 @@ kbd {
   }
 }
 
-/* The Instruction Dictionary, laid out as the Board Library is, in the
+/* The Instruction Library, laid out as the Board Library is, in the
    editor's colour for instructions. */
 .library--instructions {
   --tone: var(--amber);
@@ -5525,26 +5590,6 @@ kbd {
 .memory-map__now {
   color: var(--amber);
   font-weight: 600;
-}
-
-/* The library's shelves: Boards and Tricks, as tabs under its title. */
-.library__shelves {
-  display: flex;
-  gap: 8px;
-}
-
-.library__shelves button {
-  min-height: 32px;
-  padding: 0 16px;
-  border-color: var(--line-strong);
-  color: var(--muted);
-  font: 600 14px var(--sans);
-}
-
-.library__shelves button[aria-selected="true"] {
-  border-color: var(--tone);
-  background: var(--tone);
-  color: var(--ink);
 }
 
 /* A trick: its name, the games it is known from, the limit, then how. */

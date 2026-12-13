@@ -1,20 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOARD_ENTRIES } from "../../boards/catalogue";
 import type { SupportedBoard } from "../../emulator";
-import { STUDIES, TRICKS } from "../../tricks/catalogue";
 import { BoardLibrary } from "./BoardLibrary";
 
 afterEach(cleanup);
 
-const NONE: readonly SupportedBoard[] = [];
-
-/** The library, with the page it has open held as `App` holds it. */
-function Library({ supported = NONE }: { readonly supported?: readonly SupportedBoard[] }) {
-  const [entry, setEntry] = useState<string>();
-  return <BoardLibrary supported={supported} running={undefined} entry={entry} onOpen={setEntry} />;
+/** Renders the library, nothing running. */
+function renderLibrary(supported: readonly SupportedBoard[] = []): void {
+  render(<BoardLibrary supported={supported} running={undefined} entry={undefined} />);
 }
 
 /** The row for the board called `name`. */
@@ -35,7 +30,7 @@ function litParts(board: HTMLElement): (string | null)[] {
 
 describe("BoardLibrary", () => {
   it("lists every board, a row each, each a link to its page on the NESdev wiki", () => {
-    render(<Library />);
+    renderLibrary();
     const links = screen
       .getAllByRole("listitem")
       .filter((item) => item.classList.contains("board-row"))
@@ -50,7 +45,7 @@ describe("BoardLibrary", () => {
   });
 
   it("lights the parts behind a slice of the map, and the slices a part is behind", () => {
-    render(<Library />);
+    renderLibrary();
     const uxrom = row("UxROM");
     const switched = within(uxrom).getByTitle("$8000–$BFFF: 16 KiB bank");
     fireEvent.pointerEnter(switched);
@@ -74,41 +69,11 @@ describe("BoardLibrary", () => {
   });
 
   it("keeps only the boards emulated here when asked", () => {
-    render(<Library supported={[{ mapper: 66, board: "GxROM", bankingChip: "74HC161" }]} />);
+    renderLibrary([{ mapper: 66, board: "GxROM", bankingChip: "74HC161" }]);
     fireEvent.click(screen.getByRole("checkbox", { name: "Only the boards emulated here" }));
     expect(screen.getAllByRole("heading", { level: 4 }).map((name) => name.textContent)).toEqual([
       "GxROM",
     ]);
     expect(screen.getByText("1 of " + String(BOARD_ENTRIES.length) + " boards")).toBeDefined();
-  });
-
-  it("keeps the tricks on a shelf of their own", () => {
-    render(<Library />);
-    expect(screen.getByRole("searchbox", { name: "Search the boards" })).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Case studies" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("tab", { name: "Tricks" }));
-    expect(screen.getByRole("tab", { name: "Tricks" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    for (const trick of TRICKS) {
-      expect(screen.getByRole("heading", { name: trick.title })).toBeDefined();
-    }
-  });
-
-  it("opens a case study, and comes back to the tricks", () => {
-    const [study] = STUDIES;
-    if (study === undefined) {
-      throw new Error("no case study");
-    }
-    render(<Library />);
-    fireEvent.click(screen.getByRole("tab", { name: "Tricks" }));
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(study.title) }));
-    expect(screen.getByRole("heading", { level: 2, name: study.title })).toBeDefined();
-    for (const section of study.sections) {
-      expect(screen.getByRole("heading", { name: section.title })).toBeDefined();
-    }
-
-    fireEvent.click(screen.getByRole("button", { name: "Tricks" }));
-    expect(screen.getByRole("heading", { name: "Case studies" })).toBeDefined();
   });
 });

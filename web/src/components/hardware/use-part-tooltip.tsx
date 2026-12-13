@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode, type SVGProps } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode, type SVGProps } from "react";
 import type { PartInfo } from "../../views/hardware-parts";
 import type { Box } from "../../views/tooltip-place";
 import { Tooltip } from "../Tooltip";
@@ -72,6 +72,13 @@ export interface PartTooltip {
   readonly hovered: string | undefined;
   /** Props that explain the part `key` with `info` while it is pointed at or focused. */
   readonly partProps: PartProps;
+  /**
+   * Explains the part `key`, drawn by `element`, with `info`, and stops: for
+   * a drawing that hears the pointer for many parts at once. Both stay the
+   * same from draw to draw.
+   */
+  readonly explain: (key: string, info: PartInfo, element: Element) => void;
+  readonly hide: () => void;
   /** Closes the tooltip; returns whether one was open. */
   readonly dismiss: () => boolean;
   /** The tooltip, to render once anywhere: it is drawn over the page. */
@@ -114,7 +121,7 @@ export function usePartTooltip(): PartTooltip {
     };
   }, [element]);
 
-  const show = (key: string, info: PartInfo, target: Element) => {
+  const show = useCallback((key: string, info: PartInfo, target: Element) => {
     setHovered({
       key,
       info,
@@ -123,10 +130,10 @@ export function usePartTooltip(): PartTooltip {
       frame: frameOf(target),
       tone: toneOf(target),
     });
-  };
-  const hide = () => {
+  }, []);
+  const hide = useCallback(() => {
     setHovered(undefined);
-  };
+  }, []);
 
   return {
     hovered: hovered?.key,
@@ -141,6 +148,8 @@ export function usePartTooltip(): PartTooltip {
       },
       onBlur: hide,
     }),
+    explain: show,
+    hide,
     dismiss: () => {
       const open = hovered !== undefined;
       setHovered(undefined);

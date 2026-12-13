@@ -8,8 +8,14 @@ import { SaveControls } from "./SaveControls";
 import { useSessionState } from "./session-context";
 import { useWorkbenchState } from "./workbench-context";
 
-/** What the bar's two big buttons open: the Play dialog and the Build dialog. */
-export type BarDialog = "play" | "build";
+/** What the bar's big buttons open: the Play, the Build and the Learn dialog. */
+export type BarDialog = "play" | "build" | "learn";
+
+const LAUNCH_NAMES: Readonly<Record<BarDialog, string>> = {
+  play: "Play",
+  build: "Build",
+  learn: "Learn",
+};
 
 interface HeaderBarProps {
   /**
@@ -17,7 +23,7 @@ interface HeaderBarProps {
    * on the page; with nothing open, the page is the Hardware panel alone.
    */
   readonly working: boolean;
-  /** Opens the Play or the Build dialog. */
+  /** Opens the dialog of one of the big buttons. */
   readonly onOpen: (dialog: BarDialog) => void;
   /** Closes the ROM or the project, going back to the home page. */
   readonly onClose: () => void;
@@ -29,7 +35,6 @@ interface HeaderBarProps {
   /** Whether the Pixel Provenance tool is on: its window open, the screen picking pixels. */
   readonly pixelTool: boolean;
   readonly onTogglePixelTool: () => void;
-  readonly onOpenDictionary: () => void;
 }
 
 /** A spanner, for the Tools menu. */
@@ -51,21 +56,12 @@ function Crosshair() {
   );
 }
 
-/** An open book, for the Instruction Dictionary. */
-function Book() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="bar-menu__icon">
-      <path d="M8 4C6.5 2.8 4.2 2.6 1.8 3v9.6c2.4-.4 4.7-.2 6.2 1 1.5-1.2 3.8-1.4 6.2-1V3C11.8 2.6 9.5 2.8 8 4zM8 4v9.6" />
-    </svg>
-  );
-}
-
 interface LaunchProps {
   readonly dialog: BarDialog;
   readonly onOpen: (dialog: BarDialog) => void;
 }
 
-/** One of the bar's two big buttons, Play or Build, which opens its dialog. */
+/** One of the bar's big buttons, Play, Build or Learn, which opens its dialog. */
 function Launch({ dialog, onOpen }: LaunchProps) {
   return (
     <button
@@ -76,13 +72,13 @@ function Launch({ dialog, onOpen }: LaunchProps) {
         onOpen(dialog);
       }}
     >
-      {dialog === "play" ? "Play" : "Build"}
+      {LAUNCH_NAMES[dialog]}
     </button>
   );
 }
 
 interface OpenedProps {
-  readonly dialog: BarDialog;
+  readonly dialog: "play" | "build";
   /** The big button it is joined to. */
   readonly button: ReactNode;
   /** The name of the ROM or project. */
@@ -137,9 +133,9 @@ function Opened({ dialog, button, name, onClose }: OpenedProps) {
 /**
  * The controls along the top, floating over the page: the Play and Build
  * buttons, the one that what is open belongs to joined to its name and a
- * close button; the battery save, the keys, and the Download and Tools
- * menus; and, once something is open, one strip at the right of switches for
- * the code and the Hardware panel. They are as large as Play and Build, and
+ * close button; the Learn button; the battery save, the keys, and, once a
+ * game is loaded, the Download and Tools menus; and, once something is open,
+ * one strip at the right of switches for the code and the Hardware panel. They are as large as Play and Build, and
  * take turns. With nothing open the page is the Hardware panel, so there is
  * nothing to switch.
  */
@@ -153,7 +149,6 @@ export function HeaderBar({
   onToggleHardware,
   pixelTool,
   onTogglePixelTool,
-  onOpenDictionary,
 }: HeaderBarProps) {
   const { project } = useWorkbenchState();
   const { program } = useSessionState();
@@ -173,18 +168,18 @@ export function HeaderBar({
         ) : (
           <Opened dialog="build" button={build} name={project.name} onClose={onClose} />
         )}
+        <Launch dialog="learn" onOpen={onOpen} />
         {project !== undefined && <BuildStatus />}
         <SaveControls />
         <div className="strip">
           <ControlsDialog />
         </div>
-        <DownloadMenu key={program?.id} />
-        <ToolsMenu
-          working={working}
-          pixelTool={pixelTool}
-          onTogglePixelTool={onTogglePixelTool}
-          onOpenDictionary={onOpenDictionary}
-        />
+        {program !== undefined && (
+          <>
+            <DownloadMenu key={program.id} program={program} />
+            <ToolsMenu pixelTool={pixelTool} onTogglePixelTool={onTogglePixelTool} />
+          </>
+        )}
       </div>
       {working && (
         <div className="app-bar__group app-bar__group--end">
@@ -212,13 +207,10 @@ export function HeaderBar({
   );
 }
 
-type ToolsMenuProps = Pick<
-  HeaderBarProps,
-  "working" | "pixelTool" | "onTogglePixelTool" | "onOpenDictionary"
->;
+type ToolsMenuProps = Pick<HeaderBarProps, "pixelTool" | "onTogglePixelTool">;
 
 /** The square Tools button, and the dropdown of tools it opens. */
-function ToolsMenu({ working, pixelTool, onTogglePixelTool, onOpenDictionary }: ToolsMenuProps) {
+function ToolsMenu({ pixelTool, onTogglePixelTool }: ToolsMenuProps) {
   return (
     <BarMenu
       label="Tools"
@@ -230,14 +222,7 @@ function ToolsMenu({ working, pixelTool, onTogglePixelTool, onOpenDictionary }: 
           title: "Explain a pixel: pick one on the console's screen",
           icon: <Crosshair />,
           checked: pixelTool,
-          disabled: !working,
           onSelect: onTogglePixelTool,
-        },
-        {
-          label: "Instruction Dictionary",
-          title: "What lda, sta and every other instruction does, in plain words",
-          icon: <Book />,
-          onSelect: onOpenDictionary,
         },
       ]}
     />

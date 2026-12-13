@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Exhibit } from "../explorer";
 import { controllerFrame } from "../views/controller-model";
+import { Credits, Scoreboard } from "./Credits";
 import { HardwarePanel, type HardwareInspector, type PadsState } from "./hardware/HardwarePanel";
 import { useSession } from "./session-context";
 
@@ -16,7 +17,7 @@ interface ExplorerProps {
  * console just switched on, for learning what each part of it is and does,
  * and the way to everything else: its empty cartridge slot opens the Play
  * dialog. No data flows, so there is nothing to pause or select; every part
- * can still be opened.
+ * can still be opened. The credits links float over its bottom left corner.
  */
 export function Explorer({ exhibit, onFillSlot }: ExplorerProps) {
   const session = useSession();
@@ -49,6 +50,11 @@ export function Explorer({ exhibit, onFillSlot }: ExplorerProps) {
         selected={undefined}
         idle
         onFillSlot={onFillSlot}
+        corner={
+          <p className="credits-links">
+            <Credits /> · <Scoreboard />
+          </p>
+        }
       />
     </main>
   );

@@ -8,12 +8,12 @@ import {
   formsOf,
   searchInstructions,
   wikiPage,
-} from "../instructions/dictionary";
+} from "../instructions/catalogue";
 import type { InstructionEntry, InstructionGroup } from "../instructions/types";
 import { PageDialog } from "./PageDialog";
 import { useSession } from "./session-context";
 
-/** The CPU's registers, as the dictionary's introduction explains them. */
+/** The CPU's registers, as the library's introduction explains them. */
 const REGISTERS = [
   { name: "A", meaning: "the main one: arithmetic happens here" },
   { name: "X", meaning: "for counting, and for picking items out of a list" },
@@ -21,22 +21,22 @@ const REGISTERS = [
   { name: "S", meaning: "the stack pointer: where the top of the stack is" },
 ] as const;
 
-interface InstructionDictionaryProps {
+interface InstructionLibraryProps {
   /** The name of the instruction it was opened at, which is marked and scrolled to. */
   readonly asked: string | undefined;
   readonly onClose: () => void;
 }
 
 /**
- * The Instruction Dictionary: every instruction of the NES's CPU in plain
+ * The Instruction Library: every instruction of the NES's CPU in plain
  * words, by what it is for, under a search that stays put as the list
  * scrolls. Memoised, as the page draws again with every frame of a game
  * running behind it.
  */
-export const InstructionDictionary = memo(function InstructionDictionary({
+export const InstructionLibrary = memo(function InstructionLibrary({
   asked,
   onClose,
-}: InstructionDictionaryProps) {
+}: InstructionLibraryProps) {
   const { opcodes } = useSession();
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<InstructionGroup>();
@@ -67,15 +67,15 @@ export const InstructionDictionary = memo(function InstructionDictionary({
 
   return (
     <PageDialog
-      label="Instruction Dictionary"
-      closeLabel="Close the Instruction Dictionary"
+      label="Instruction Library"
+      closeLabel="Close the Instruction Library"
       size="page"
       onClose={onClose}
     >
       <div className="library library--instructions">
         <div className="library__top">
           <header className="library__head">
-            <h2>Instruction Dictionary</h2>
+            <h2>Instruction Library</h2>
           </header>
           <div className="library__search">
             <input
@@ -201,7 +201,7 @@ interface InstructionRowProps {
   readonly ref: Ref<HTMLLIElement> | undefined;
   readonly entry: InstructionEntry;
   readonly opcodes: readonly Opcode[];
-  /** Whether the dictionary was opened at this instruction. */
+  /** Whether the library was opened at this instruction. */
   readonly asked: boolean;
 }
 

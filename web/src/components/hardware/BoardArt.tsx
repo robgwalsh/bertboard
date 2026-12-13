@@ -1,13 +1,10 @@
 import { memo } from "react";
 import {
   BOARD_NUMBER,
-  DIODE_ARRAYS,
   FRONT_PANEL,
   JACKS,
   JACK_RADIUS,
   MAINBOARD,
-  PASSIVES,
-  isOverChip,
   PLUGS,
   MODULATOR_BOARD,
   RF_PARTS,
@@ -15,7 +12,6 @@ import {
   SOLDER_PADS,
   SOLDER_PAD_RADIUS,
 } from "../../views/motherboard";
-import { passiveInfo } from "../../views/hardware-parts";
 import { TracedArt, TracedCopper, TracedFrame, TracedSolder } from "./TracedArt";
 
 /**
@@ -239,19 +235,10 @@ function Jack({ x, y, name }: { readonly x: number; readonly y: number; readonly
 }
 
 /**
- * The small parts the art draws: all but those that explain themselves
- * (`passiveInfo`), which `BoardView` draws, and the parts that reach over a
- * chip, which it draws after the chips.
- */
-const DRAWN_PASSIVES = PASSIVES.filter(
-  (passive) => passiveInfo(passive) === undefined && !isOverChip(passive),
-);
-
-/**
  * The parts of the mainboard that only make it look like one: the board,
- * its shield and copper, small parts, connectors, printing, and the RF
- * modulator's box. They never change, so they are drawn once. The small
- * parts that explain themselves are left to `BoardView`.
+ * its shield and copper, connectors, printing, and the RF modulator's box.
+ * They never change, so they are drawn once. The small parts and the diode
+ * arrays, which explain themselves, are left to `BoardView`.
  */
 export const BoardArt = memo(function BoardArt() {
   return (
@@ -259,7 +246,7 @@ export const BoardArt = memo(function BoardArt() {
       drawing={MAINBOARD}
       pads={SOLDER_PADS}
       padRadius={SOLDER_PAD_RADIUS}
-      passives={DRAWN_PASSIVES}
+      passives={[]}
       between={
         <>
           <rect className="mobo__sticker" {...STICKER} rx={2} />
@@ -283,9 +270,6 @@ export const BoardArt = memo(function BoardArt() {
       }
       over={
         <>
-          {DIODE_ARRAYS.map((array) => (
-            <rect key={array.y} className="mobo__diodes" {...array} rx={1} />
-          ))}
           {HEADERS.map((header) => (
             <ControllerHeader key={header.facing} header={header} />
           ))}

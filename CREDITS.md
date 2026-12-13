@@ -23,7 +23,7 @@ The primary hardware reference for everything in `nes-core`. Each module links
 the wiki pages it implements. It is also the main source of the web app's Board
 Library: its pages on each board, the cartridge connector, the lockout chip,
 the history of cartridges and mappers, and the iNES and NES 2.0 formats. Each
-library entry lists the pages its facts come from. The Instruction Dictionary's
+library entry lists the pages its facts come from. The Instruction Library's
 facts come from its instruction pages, which each entry links to; the words are
 our own.
 
@@ -120,12 +120,12 @@ entry links its sources.
 - <https://github.com/mamedev/mame/blob/master/hash/nes.xml>
 - <http://fms.komkon.org/iNES/>
 
-### The Tricks shelf's sources
+### Tricks' sources
 
-The library's Tricks shelf describes what commercial games did about the
+The Learn dialog's Tricks describe what commercial games did about the
 console's limits. Beyond the NESdev wiki (above all its pages on games that
 are tricky to emulate, sprite overflow, sprite size, the MMC2, the MMC3 and
-the APU's sample channel) it draws on threads of the NESdev forum, where
+the APU's sample channel) they draw on threads of the NESdev forum, where
 rainwarrior traced Rad Racer's road and members listed the games that draw
 characters as background; on Wikipedia's articles on the games; on Nintendo's
 *Iwata Asks* interview with Super Mario Bros.' developers; and on Mark Moxon's
@@ -216,11 +216,19 @@ page the edge connector's pins, which the controller and cartridge views draw.
 
 ### Redherring32, Krzysiobal and Lockster: OpenTendo
 
-OpenTendo's reverse-engineered schematics of the NES-CPU-01/02 and NES-CPU-11
-boards say what each of the mainboard's resistors is for, which its tooltip in
-the Hardware panel explains in our own words. Nothing of theirs is copied.
+OpenTendo's reverse-engineered schematics of the NES's mainboards say what each
+of their small parts is for and what every pin is wired to. The Hardware
+panel's netlist of the NES-CPU-07 (`web/src/views/netlist/`) states what its
+schematics of the boards either side of it, the NES-CPU-04 and the NES-CPU-11,
+agree on, in our own form and words; a test compares it with their board file,
+which `scripts/fetch-netlist.sh` fetches and is never committed. OpenTendo is
+under the TAPR Open Hardware License; nothing of theirs is copied. That some
+unlicensed cartridges stun the lockout chip with a voltage below ground is
+from the NESdev wiki and forum.
 
 - <https://github.com/Redherring32/OpenTendo>
+- <https://www.nesdev.org/wiki/CIC_lockout_chip>
+- <https://www.nesdev.org/wiki/KC5373B-010_pinout>
 
 ### Fiskbit and the NESdev Wiki: DMA
 

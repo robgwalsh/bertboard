@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GAMES } from "../games/catalogue";
-import { STUDIES, TRICKS, studyByEntry, studyEntry } from "./catalogue";
+import { STUDIES, TRICKS } from "./catalogue";
 
 describe("the tricks catalogue", () => {
   it("names each trick once, with its games, its limit and its sources", () => {
@@ -16,13 +16,11 @@ describe("the tricks catalogue", () => {
     }
   });
 
-  it("opens each case study from its own library entry", () => {
+  it("gives each case study a short summary and its sources", () => {
     for (const study of STUDIES) {
-      expect(studyByEntry(studyEntry(study))).toBe(study);
       expect(study.summary.length, study.id).toBeLessThanOrEqual(140);
       expect(study.references.length, study.id).toBeGreaterThan(0);
     }
-    expect(studyByEntry("mmc3-txrom")).toBeUndefined();
   });
 
   it("studies games that are here, and maps the whole picture", () => {
