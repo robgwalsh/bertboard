@@ -5,15 +5,17 @@ import { useLibrary, useLibraryState } from "./library-context";
 interface CoolGamesProps {
   /** The games made here; the repository's by default. */
   readonly games?: readonly BuiltinGame[];
-  /** Called when a game's Play button is pressed, before it opens. */
-  readonly onPlay?: () => void;
+  /** What each card's button says: to play the game, or to open its source. */
+  readonly action: "Play" | "Open";
+  /** Called when a game's button is pressed, before it opens. */
+  readonly onChoose: () => void;
 }
 
 /**
- * The games made in this repository, as cards on a carousel in the Play
- * dialog: each opens as a project, built from its source.
+ * The games made in this repository, as cards on a carousel in the Play and
+ * Build dialogs: each opens as a project, built from its source.
  */
-export function CoolGames({ games = GAMES, onPlay }: CoolGamesProps) {
+export function CoolGames({ games = GAMES, action, onChoose }: CoolGamesProps) {
   const library = useLibrary();
   const { busy } = useLibraryState();
 
@@ -37,13 +39,13 @@ export function CoolGames({ games = GAMES, onPlay }: CoolGamesProps) {
                 type="button"
                 className="button--primary"
                 disabled={busy}
-                aria-label={`Play ${game.title}`}
+                aria-label={`${action} ${game.title}`}
                 onClick={() => {
-                  onPlay?.();
+                  onChoose();
                   void library.play(game);
                 }}
               >
-                Play
+                {action}
               </button>
             </header>
             <p className="game-card__description" title={game.description}>

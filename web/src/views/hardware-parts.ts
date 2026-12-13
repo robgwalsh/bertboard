@@ -1,6 +1,7 @@
 import { entryForBoard } from "../boards/catalogue";
 import type { Cartridge } from "../emulator";
 import { switchedRanges } from "./board-diagram";
+import { isCeramicDisc, resistorBands, type Passive } from "./traced-board";
 import type { Chip } from "./xray-model";
 
 /** A figure worth knowing about a part. */
@@ -57,8 +58,7 @@ export function partInfo(chip: Chip, cartridge: Cartridge): PartInfo {
         name: "PPU, the graphics chip",
         part: "Ricoh RP2C02",
         paragraphs: [
-          "The Picture Processing Unit draws the picture. The CPU only describes the scene: which tile goes where, where each sprite is, and which colours to use. The PPU turns that into a video signal, pixel by pixel, as the TV's beam sweeps the screen.",
-          "It has its own bus, which the CPU cannot reach. The CPU gets in only through eight registers at $2000–$2007 and through sprite DMA. When the picture is done, the PPU signals the CPU on /NMI: vertical blank has begun, the few thousand cycles when it is safe to change what is on screen.",
+          "The Picture Processing Unit draws the picture. The CPU, via eight registers at $2000–$2007 (and through sprite DMA) describes the scene: which tile goes where, where each sprite is, and which colours to use. The PPU turns that into a video signal. When a frame is drawn the PPU signals the CPU on /NMI, after this is the 'vertical blank' period, the few thousand cycles per frame where it is safe to update graphics without causing visual glitches or screen tearing.",
         ],
         facts: [
           { label: "Clock", value: "5.37 MHz, 3 dots per CPU cycle" },
@@ -216,9 +216,8 @@ export type SupportPart =
  * [Zapper](https://www.nesdev.org/wiki/Zapper) pages; the controller ports'
  * headers are described from what the photograph shows of them.
  * The ceramic disc capacitors are explained as any such part is, from what
- * the photograph shows of them and the code printed on them, and the front
- * panel's connector from what the photograph shows of it and where the CIC
- * page says the reset button goes.
+ * the photograph shows of them, and the front panel's connector from what the
+ * photograph shows of it and where the CIC page says the reset button goes.
  */
 export function supportInfo(part: SupportPart): PartInfo {
   switch (part) {
@@ -305,14 +304,87 @@ export function supportInfo(part: SupportPart): PartInfo {
         name: "Ceramic disc capacitor",
         part: "Dipped ceramic, two wire legs",
         paragraphs: [
-          "A capacitor holds a little electric charge and gives it back: two metal faces on a thin disc of ceramic, which keeps them apart. Its value is printed beside it on the board, in picofarads: 51P is 51 pF, and 0.1µ is 0.1 µF, or 100,000 pF. On its body it is a code, such as 104Z 16V: 10 and four zeros, in pF; Z for a tolerance of +80% / −20%; and the most voltage it is rated for.",
-          "It seems to float over the board because it stands on its legs. They go down through plated holes, the silver rings, and are soldered on the other side; seen from above, the body hides them.",
-          "The lumpy, potato-like shape is its coating. The disc and its legs are dipped in liquid resin, which sets where it runs, so no two come out alike, and dark specks are flaws in the coating, not damage.",
-          "The small ones, tens of picofarads, belong to fast signals, such as the oscillator beside the master clock's crystal. The big 0.1 µF ones usually sit by a chip's power pins and keep charge there, so the chip's sudden demands do not shake the supply for the rest of the board.",
+          "A tiny store of electric charge: two metal plates with a thin disc of ceramic between them. Charge builds up on the plates because it cannot cross the ceramic, and flows back out the moment the voltage dips.",
+          "Most of them sit beside a chip and steady its power, covering each sudden gulp of current as the chip switches. The smallest ones tune fast signals, such as the master clock's.",
+          "The lumpy potato shape is its coating: each one is dipped in liquid resin, which sets where it runs, so no two come out alike.",
         ],
         facts: [],
       };
   }
+}
+
+/** The resistor colour code: each digit's colour, from 0. */
+const BAND_COLOURS = [
+  "black",
+  "brown",
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "violet",
+  "grey",
+  "white",
+] as const;
+
+/** A resistance as it is usually written: 510 Ω, 220 kΩ, 1 MΩ. */
+function resistance(ohms: number): string {
+  if (ohms >= 1_000_000) {
+    return `${String(ohms / 1_000_000)} MΩ`;
+  }
+  return ohms >= 1000 ? `${String(ohms / 1000)} kΩ` : `${String(ohms)} Ω`;
+}
+
+/**
+ * What each of the NES-CPU-07's resistors is for, by designator. From
+ * [OpenTendo](https://github.com/Redherring32/OpenTendo)'s schematics of the
+ * boards before and after it, the NES-CPU-01 and NES-CPU-11, where each does
+ * the same job.
+ */
+const RESISTOR_JOBS: Readonly<Record<string, string>> = {
+  R1: "This one keeps the lockout chip's own 4 MHz clock ticking.",
+  R2: "This one works with transistor Q1, which strengthens the PPU's picture signal on its way to the video jack.",
+  R3: "This one joins one of the CPU's two sound pins to ground, which turns the current the pin gives into a voltage: the sound signal.",
+  R4: "This one joins one of the CPU's two sound pins to ground, which turns the current the pin gives into a voltage: the sound signal.",
+  R5: "This one keeps the current through the red power light low enough not to burn it out.",
+  R6: "This one sets how loud the sound is: it turns a part of the 74HCU04 chip, made for logic, into the console's audio amplifier.",
+  R7: "This one is in the sound mixer: three resistors meet, and two of them bring in the CPU's two sound signals.",
+  R8: "This one is in the sound mixer: three resistors meet, and two of them bring in the CPU's two sound signals.",
+  R9: "This one is in the sound mixer: three resistors meet, and this one brings in sound from the expansion port.",
+  R10: "This one is in the master clock: it holds a transistor ready to keep the crystal ringing.",
+  R11: "This one is in the master clock: it feeds the transistor that keeps the crystal ringing.",
+  R12: "This one is in the master clock: it works with the transistor that passes the clock on to the CPU and the cartridge.",
+  R13: "This one joins the CPU's clock pin to ground, so the pulses of the master clock swing about a steady level.",
+};
+
+/** What a resistor of `ohms` is, how its bands say so, and what the one printed `ref` is for. */
+function resistorInfo(ohms: number, ref: string | undefined): PartInfo {
+  const job = ref === undefined ? undefined : RESISTOR_JOBS[ref];
+  const colours = resistorBands(ohms).flatMap((digit) => BAND_COLOURS[digit] ?? []);
+  return {
+    name: ref === undefined ? "Resistor" : `Resistor ${ref}`,
+    part: resistance(ohms),
+    paragraphs: [
+      ...(job === undefined ? [] : [job]),
+      "A resistor holds back electric current: the more ohms (Ω), the less gets through. The coloured bands spell out its value: two digits, how many zeros follow, and gold for accurate to within 5%.",
+    ],
+    facts: [{ label: "Bands", value: [...colours, "gold"].join(", ") }],
+  };
+}
+
+/**
+ * What a small part on the board is, for the kinds that explain themselves:
+ * the ceramic disc capacitors, which share one explanation, and the
+ * resistors, each by its own value and job. Undefined for the rest, which are only
+ * drawn.
+ */
+export function passiveInfo(passive: Passive): PartInfo | undefined {
+  if (isCeramicDisc(passive.kind)) {
+    return supportInfo("ceramic");
+  }
+  return passive.kind === "resistor" && passive.ohms !== undefined
+    ? resistorInfo(passive.ohms, passive.ref)
+    : undefined;
 }
 
 /** What a controller port's header is and carries, for the port `player` plugs into. */

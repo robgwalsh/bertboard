@@ -3,6 +3,7 @@ import { EditorState, type Extension, Prec } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { instructionHover } from "../editor/instruction-hover";
 import { ca65, linkerConfig } from "../editor/languages";
 import { runningLine, showRunningLine } from "../editor/running-line";
 import { editorTheme } from "../editor/theme";
@@ -40,25 +41,34 @@ interface SourceEditorProps {
   readonly follow: boolean;
   /** Picks the first cycle a line ran; clicking its number calls it. */
   readonly onPickLine: ((line: DocumentLine) => void) | undefined;
+  /** Opens the Instruction Dictionary at the instruction called `name`. */
+  readonly onOpenInstruction: (name: string) => void;
 }
 
-function languageFor(path: string): Extension {
+/** What the editor's extensions call, each whatever its ref holds when it happens. */
+interface EditorHandlers {
+  readonly pick: { readonly current: ((line: DocumentLine) => void) | undefined };
+  readonly openInstruction: { readonly current: (name: string) => void };
+}
+
+function languageFor(path: string, { openInstruction }: EditorHandlers): Extension {
   if (isAssembly(path)) {
-    return ca65;
+    return [ca65, instructionHover(openInstruction)];
   }
   return path.toLowerCase().endsWith(".cfg") ? linkerConfig : [];
 }
 
 /**
  * A new editing state for `path`. Edits go to the documents' `edit`, and a
- * click on a line number to whatever `pick` holds when it happens.
+ * click on a line number to the handlers' `pick`.
  */
 function createState(
   documents: SourceDocuments,
   path: string,
-  pick: { readonly current: ((line: DocumentLine) => void) | undefined },
+  handlers: EditorHandlers,
 ): EditorState {
   const { edit, build } = documents;
+  const { pick } = handlers;
   return EditorState.create({
     doc: documents.text(path),
     extensions: [
@@ -86,7 +96,7 @@ function createState(
           },
         },
       }),
-      languageFor(path),
+      languageFor(path, handlers),
       editorTheme,
       runningLine,
       edit === undefined
@@ -138,6 +148,7 @@ export function SourceEditor({
   running,
   follow,
   onPickLine,
+  onOpenInstruction,
 }: SourceEditorProps) {
   const [active, setActive] = useState(documents.main);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -147,10 +158,12 @@ export function SourceEditor({
   /** A line to show once the file being switched to is open. */
   const pendingLineRef = useRef<number>(undefined);
   const pickRef = useRef(onPickLine);
+  const openInstructionRef = useRef(onOpenInstruction);
 
   useEffect(() => {
     pickRef.current = onPickLine;
-  }, [onPickLine]);
+    openInstructionRef.current = onOpenInstruction;
+  }, [onPickLine, onOpenInstruction]);
 
   // While following, a running line in another file brings that file up.
   const target = follow && running !== undefined ? `${running.path}:${String(running.line)}` : "";
@@ -170,7 +183,9 @@ export function SourceEditor({
     const states = statesRef.current;
     const view = new EditorView({
       parent: host,
-      state: states.get(active) ?? createState(documents, active, pickRef),
+      state:
+        states.get(active) ??
+        createState(documents, active, { pick: pickRef, openInstruction: openInstructionRef }),
     });
     viewRef.current = view;
     if (pendingLineRef.current !== undefined) {

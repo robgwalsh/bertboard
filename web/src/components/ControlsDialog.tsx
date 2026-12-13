@@ -12,6 +12,7 @@ import {
   type PadInfo,
   type Player,
 } from "../input/players";
+import { CloseButton } from "./CloseButton";
 import { useSession, useSessionState } from "./session-context";
 import { useBackdropPress } from "./use-backdrop-press";
 
@@ -459,19 +460,12 @@ export function ControlsDialog() {
               );
             })}
           </div>
-          <button
-            type="button"
-            className="dialog__close"
-            aria-label="Close the controls"
-            title="Close (Escape, or click outside)"
-            onClick={() => {
+          <CloseButton
+            label="Close the controls"
+            onClose={() => {
               dialogRef.current?.close();
             }}
-          >
-            <svg viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M2 2l6 6M8 2l-6 6" />
-            </svg>
-          </button>
+          />
         </div>
 
         <div className="controls__body">

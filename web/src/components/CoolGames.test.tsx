@@ -53,7 +53,8 @@ describe("CoolGames", () => {
       <LibraryContext value={library}>
         <CoolGames
           games={[GAME]}
-          onPlay={() => {
+          action="Play"
+          onChoose={() => {
             played += 1;
           }}
         />

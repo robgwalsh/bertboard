@@ -1,0 +1,211 @@
+/**
+ * The instructions the 6502 was never documented with: what its decoder
+ * happens to do with the codes left over. The examples are written with
+ * ca65's names, which differ from the core's for two of them.
+ *
+ * References:
+ * - <https://www.nesdev.org/wiki/CPU_unofficial_opcodes>
+ * - <https://www.nesdev.org/wiki/Programming_with_unofficial_opcodes>
+ */
+import type { InstructionEntry } from "./types";
+
+/** Every unofficial instruction, the useful and dependable ones first. */
+export const UNOFFICIAL_INSTRUCTIONS: readonly InstructionEntry[] = [
+  {
+    name: "LAX",
+    standsFor: "Load A and X",
+    group: "unofficial",
+    summary: "Copies a value from memory into both A and X.",
+    detail: "LDA and LDX in one. Its # form is unreliable on real chips.",
+    example: { code: "lax $10", result: "A and X are both what address $10 holds." },
+    flags: "NZ",
+  },
+  {
+    name: "SAX",
+    standsFor: "Store A AND X",
+    group: "unofficial",
+    summary: "Stores the bits that are 1 in both A and X.",
+    detail: "A and X keep their values, and so do the flags.",
+    example: { code: "sax $10", result: "Address $10 now holds A AND X." },
+    flags: "",
+  },
+  {
+    name: "DCP",
+    aka: ["DCM"],
+    standsFor: "Decrement and Compare",
+    group: "unofficial",
+    summary: "Subtracts 1 from a value in memory, then compares A with it.",
+    detail: "DEC then CMP in one.",
+    example: {
+      code: "dcp $10",
+      result: "Address $10 goes down by 1, and the flags say how A compares with it.",
+    },
+    flags: "NZC",
+  },
+  {
+    name: "ISC",
+    aka: ["ISB", "INS"],
+    standsFor: "Increment and Subtract with Carry",
+    group: "unofficial",
+    summary: "Adds 1 to a value in memory, then subtracts it from A.",
+    detail: "INC then SBC in one, so put SEC before it.",
+    example: {
+      code: "isc $10",
+      result: "Address $10 goes up by 1, then is taken from A (if SEC came first).",
+    },
+    flags: "NVZC",
+  },
+  {
+    name: "SLO",
+    aka: ["ASO"],
+    standsFor: "Shift Left and OR",
+    group: "unofficial",
+    summary: "Doubles a value in memory, then ORs it into A.",
+    detail: "ASL then ORA in one.",
+    example: { code: "slo $10", result: "Address $10 is doubled, and its 1s are turned on in A." },
+    flags: "NZC",
+  },
+  {
+    name: "RLA",
+    standsFor: "Rotate Left and AND",
+    group: "unofficial",
+    summary: "Rotates a value in memory left, then ANDs it into A.",
+    detail: "ROL then AND in one.",
+    example: { code: "rla $10", result: "Address $10 is rotated left, and A keeps only its 1s." },
+    flags: "NZC",
+  },
+  {
+    name: "SRE",
+    aka: ["LSE"],
+    standsFor: "Shift Right and Exclusive OR",
+    group: "unofficial",
+    summary: "Halves a value in memory, then flips its 1s in A.",
+    detail: "LSR then EOR in one.",
+    example: { code: "sre $10", result: "Address $10 is halved, and its 1s are flipped in A." },
+    flags: "NZC",
+  },
+  {
+    name: "RRA",
+    standsFor: "Rotate Right and Add",
+    group: "unofficial",
+    summary: "Rotates a value in memory right, then adds it to A.",
+    detail: "ROR then ADC in one. The bit rotated out is the carry that is added.",
+    example: { code: "rra $10", result: "Address $10 is rotated right, then added to A." },
+    flags: "NVZC",
+  },
+  {
+    name: "AXS",
+    aka: ["SBX"],
+    standsFor: "A AND X, then Subtract",
+    group: "unofficial",
+    summary: "Sets X to the bits that are 1 in both A and X, less a number.",
+    detail: "It ignores the carry, so no SEC is needed. Handy for stepping X by more than 1.",
+    example: { code: "axs #$04", result: "X is now A AND X, less 4." },
+    flags: "NZC",
+  },
+  {
+    name: "ALR",
+    aka: ["ASR"],
+    standsFor: "AND, then Logical shift Right",
+    group: "unofficial",
+    summary: "ANDs A with a number, then halves it.",
+    detail: "AND then LSR A in one.",
+    example: { code: "alr #$FE", result: "A is halved, and the carry is clear." },
+    flags: "NZC",
+  },
+  {
+    name: "ANC",
+    aka: ["AAC"],
+    standsFor: "AND, then set Carry",
+    group: "unofficial",
+    summary: "ANDs A with a number, and copies the answer's top bit into the carry.",
+    detail: "The carry ends up as ASL would leave it, but A is not shifted.",
+    example: { code: "anc #$FF", result: "A is unchanged, and the carry is its top bit." },
+    flags: "NZC",
+  },
+  {
+    name: "ARR",
+    standsFor: "AND, then Rotate Right",
+    group: "unofficial",
+    summary: "ANDs A with a number, then rotates it right.",
+    detail: "AND then ROR A in one, except that C and V are worked out from the answer's top bits.",
+    example: { code: "arr #$FF", result: "A is rotated right." },
+    flags: "NVZC",
+  },
+  {
+    name: "LAS",
+    aka: ["LAR"],
+    standsFor: "Load A, X and S",
+    group: "unofficial",
+    summary:
+      "ANDs a value with the stack pointer, and puts the answer in A, X and the stack pointer.",
+    detail: "It moves the stack, so it is of little use.",
+    example: { code: "las $0200,y", result: "A, X and S all get the same value." },
+    flags: "NZ",
+  },
+  {
+    name: "XAA",
+    aka: ["ANE"],
+    standsFor: "X to A, then AND",
+    group: "unofficial",
+    summary: "Roughly, copies X into A and ANDs it with a number, but unreliably.",
+    detail:
+      "The answer changes from chip to chip, and with temperature. Do not use it. ca65 calls it ANE.",
+    example: { code: "ane #$00", result: "A is 0, the one answer that can be relied on." },
+    flags: "NZ",
+  },
+  {
+    name: "AHX",
+    aka: ["SHA", "AXA"],
+    standsFor: "Store A AND High byte AND X",
+    group: "unofficial",
+    summary: "Stores the bits that are 1 in both A and X, spoiled by the address's high byte.",
+    detail:
+      "What is stored is also ANDed with the address's high byte plus 1, and crossing a page can send it to the wrong address. Do not use it. ca65 calls it SHA.",
+    example: { code: "sha $0200,y", result: "Stores A AND X AND 3." },
+    flags: "",
+  },
+  {
+    name: "SHX",
+    aka: ["SXA"],
+    standsFor: "Store High byte AND X",
+    group: "unofficial",
+    summary: "Stores X, spoiled by the address's high byte.",
+    detail:
+      "What is stored is ANDed with the address's high byte plus 1, and crossing a page can send it to the wrong address. Do not use it.",
+    example: { code: "shx $0200,y", result: "Stores X AND 3." },
+    flags: "",
+  },
+  {
+    name: "SHY",
+    aka: ["SYA"],
+    standsFor: "Store High byte AND Y",
+    group: "unofficial",
+    summary: "Stores Y, spoiled by the address's high byte.",
+    detail:
+      "What is stored is ANDed with the address's high byte plus 1, and crossing a page can send it to the wrong address. Do not use it.",
+    example: { code: "shy $0200,x", result: "Stores Y AND 3." },
+    flags: "",
+  },
+  {
+    name: "TAS",
+    aka: ["SHS"],
+    standsFor: "Transfer A AND X to Stack pointer",
+    group: "unofficial",
+    summary:
+      "Puts the bits that are 1 in both A and X in the stack pointer, then stores as AHX does.",
+    detail: "It moves the stack and stores an unreliable value. Do not use it.",
+    example: { code: "tas $0200,y", result: "S is now A AND X, and that AND 3 is stored." },
+    flags: "",
+  },
+  {
+    name: "JAM",
+    aka: ["KIL", "HLT"],
+    standsFor: "Jam the CPU",
+    group: "unofficial",
+    summary: "Locks the CPU up until the console is reset.",
+    detail: "Only ever reached by mistake: the program has run off into data.",
+    example: { code: "jam", result: "The game freezes." },
+    flags: "",
+  },
+];

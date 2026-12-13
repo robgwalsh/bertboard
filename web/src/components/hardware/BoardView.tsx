@@ -3,10 +3,10 @@ import type { Cartridge } from "../../emulator";
 import { BUTTON_NAMES, Button } from "../../input/buttons";
 import type { FrameTraffic } from "../../trace/traffic";
 import type { Box, Tone } from "../../views/dies/die";
-import { partInfo, supportInfo, type SupportPart } from "../../views/hardware-parts";
+import { partInfo, passiveInfo, supportInfo, type SupportPart } from "../../views/hardware-parts";
 import { zoomStart, type ZoomStart } from "../../views/hardware-zoom";
 import { viewedStart, type View } from "../../views/pan-zoom";
-import { isCeramicDisc, type Passive } from "../../views/traced-board";
+import type { Passive } from "../../views/traced-board";
 import {
   BOARD_WIDTH,
   boardFrame,
@@ -178,14 +178,48 @@ function LogicPackage({ chip }: { readonly chip: LogicChip }) {
   );
 }
 
-/** The board's ceramic disc capacitors, which all share one explanation. */
-const CERAMIC_DISCS = PASSIVES.filter(
-  (passive) => isCeramicDisc(passive.kind) && !isOverChip(passive),
+/** The small parts that explain themselves: the ceramic disc capacitors and the resistors. */
+const EXPLAINED_PASSIVES = PASSIVES.filter(
+  (passive) => passiveInfo(passive) !== undefined && !isOverChip(passive),
 );
 /** The small parts that stand on their legs over a chip, drawn after the chips as the photograph has them. */
 const OVER_CHIPS = PASSIVES.filter(isOverChip);
 
-const discKey = (passive: Passive) => `ceramic:${String(passive.x)},${String(passive.y)}`;
+const passiveKey = (passive: Passive) =>
+  `${passive.kind}:${String(passive.x)},${String(passive.y)}`;
+
+/** Small parts, each explaining itself on hover if it is of a kind that does; the others are only drawn. */
+function SmallParts({
+  passives,
+  partProps,
+}: {
+  readonly passives: readonly Passive[];
+  readonly partProps: PartProps;
+}) {
+  return (
+    <>
+      {passives.map((passive) => {
+        const key = passiveKey(passive);
+        const info = passiveInfo(passive);
+        return info === undefined ? (
+          <g key={key} aria-hidden="true">
+            <PassivePart passive={passive} />
+          </g>
+        ) : (
+          <g
+            key={key}
+            {...partProps(key, info)}
+            className="mobo__part"
+            role="img"
+            aria-label={`${info.name}: ${info.part}`}
+          >
+            <PassivePart passive={passive} />
+          </g>
+        );
+      })}
+    </>
+  );
+}
 
 /** The parts that explain themselves on hover but have no view to open. */
 function SupportParts({ partProps }: { readonly partProps: PartProps }) {
@@ -248,37 +282,7 @@ function SupportParts({ partProps }: { readonly partProps: PartProps }) {
           </g>
         );
       })}
-      {CERAMIC_DISCS.map((passive) => (
-        <g key={discKey(passive)} {...part(discKey(passive), "ceramic")}>
-          <PassivePart passive={passive} />
-        </g>
-      ))}
-    </>
-  );
-}
-
-/** The parts over the chips: the ceramic discs explain themselves like the rest, the others are only drawn. */
-function PartsOverChips({ partProps }: { readonly partProps: PartProps }) {
-  const info = supportInfo("ceramic");
-  return (
-    <>
-      {OVER_CHIPS.map((passive) =>
-        isCeramicDisc(passive.kind) ? (
-          <g
-            key={discKey(passive)}
-            {...partProps(discKey(passive), info)}
-            className="mobo__part"
-            role="img"
-            aria-label={`${info.name}: ${info.part}`}
-          >
-            <PassivePart passive={passive} />
-          </g>
-        ) : (
-          <g key={discKey(passive)} aria-hidden="true">
-            <PassivePart passive={passive} />
-          </g>
-        ),
-      )}
+      <SmallParts passives={EXPLAINED_PASSIVES} partProps={partProps} />
     </>
   );
 }
@@ -557,7 +561,7 @@ export function BoardView({
           </g>
         );
       })}
-      <PartsOverChips partProps={partProps} />
+      <SmallParts passives={OVER_CHIPS} partProps={partProps} />
 
       {controllers &&
         PADS.map(({ pad, port }) => {

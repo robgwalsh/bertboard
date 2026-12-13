@@ -2,7 +2,8 @@ import { entryForBoard } from "../boards/catalogue";
 import { describe, expect, it } from "vitest";
 import type { Cartridge } from "../emulator";
 import { loadTestModule } from "../test/wasm";
-import { chrSizes, partInfo, supportInfo, type SupportPart } from "./hardware-parts";
+import { chrSizes, partInfo, passiveInfo, supportInfo, type SupportPart } from "./hardware-parts";
+import { PASSIVES } from "./motherboard";
 import type { Chip } from "./xray-model";
 
 const NROM: Cartridge = {
@@ -108,5 +109,48 @@ describe("supportInfo", () => {
       expect(info.part).not.toBe("");
       expect(info.paragraphs.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("passiveInfo", () => {
+  const explained = (ref: string) => {
+    const passive = PASSIVES.find((part) => part.ref === ref);
+    return passive && passiveInfo(passive);
+  };
+
+  it("gives each resistor's value and the bands that spell it", () => {
+    const bands = (value: string) => [{ label: "Bands", value }];
+    expect(explained("R11")).toMatchObject({
+      name: "Resistor R11",
+      part: "510 Ω",
+      facts: bands("green, brown, brown, gold"),
+    });
+    expect(explained("R10")).toMatchObject({
+      part: "220 kΩ",
+      facts: bands("red, red, yellow, gold"),
+    });
+    expect(explained("R1")).toMatchObject({
+      part: "1 MΩ",
+      facts: bands("brown, black, green, gold"),
+    });
+  });
+
+  it("says what every resistor on the board is for", () => {
+    for (const passive of PASSIVES.filter((part) => part.kind === "resistor")) {
+      expect(passiveInfo(passive)?.paragraphs, passive.ref).toHaveLength(2);
+    }
+    expect(explained("R5")?.paragraphs[0]).toContain("red power light");
+    expect(explained("R9")?.paragraphs[0]).toContain("expansion port");
+  });
+
+  it("explains every resistor and ceramic capacitor on the board, and nothing else", () => {
+    const kinds = (isExplained: boolean) =>
+      new Set(
+        PASSIVES.filter((part) => (passiveInfo(part) !== undefined) === isExplained).map(
+          (part) => part.kind,
+        ),
+      );
+    expect(kinds(true)).toEqual(new Set(["ceramic", "disc", "resistor"]));
+    expect(kinds(false).has("resistor")).toBe(false);
   });
 });

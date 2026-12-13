@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { memo, useId } from "react";
+import { CoolGames } from "./CoolGames";
 import { useProjectPicker } from "./open-actions";
 import { PageDialog } from "./PageDialog";
 import { useWorkbench, useWorkbenchState } from "./workbench-context";
@@ -36,13 +37,17 @@ function Choice({ title, detail, primary = false, onClick }: ChoiceProps) {
 
 interface BuildDialogProps {
   readonly onClose: () => void;
+  /** Called when a game made here is chosen, before its source opens. */
+  readonly onOpenGame: () => void;
 }
 
 /**
  * What the bar's Build button opens: carry on with the project kept in this
- * browser, unless it is open already, start one, or open one.
+ * browser, unless it is open already, start one, or open one, the games made
+ * here included, as they come with their source. Memoised, as the page draws
+ * again with every frame of a game running behind it.
  */
-export function BuildDialog({ onClose }: BuildDialogProps) {
+export const BuildDialog = memo(function BuildDialog({ onClose, onOpenGame }: BuildDialogProps) {
   const workbench = useWorkbench();
   const { project, saved } = useWorkbenchState();
   const picker = useProjectPicker(onClose);
@@ -83,8 +88,9 @@ export function BuildDialog({ onClose }: BuildDialogProps) {
             void workbench.create("tutorial");
           }}
         />
+        <CoolGames action="Open" onChoose={onOpenGame} />
         {picker.input}
       </div>
     </PageDialog>
   );
-}
+});

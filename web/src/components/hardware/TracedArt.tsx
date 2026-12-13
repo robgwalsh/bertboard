@@ -89,7 +89,7 @@ function PartBody({ passive }: { readonly passive: Passive }) {
     case "resistor":
       return (
         <g className="mobo__resistor">
-          <rect {...body} rx={2.2} />
+          <rect {...body} rx={2.2} className="mobo__resistor-body" />
           {passive.ohms !== undefined && bands(bandsOf(passive.ohms))}
         </g>
       );

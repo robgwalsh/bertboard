@@ -170,7 +170,14 @@ describe("HardwarePanel", () => {
       return text;
     });
     expect(new Set(explanations).size).toBe(1);
-    expect(explanations[0]).toContain("It seems to float over the board");
+    expect(explanations[0]).toContain("dipped in liquid resin");
+  });
+
+  it("explains each resistor by its own value", () => {
+    renderPanel();
+    expect(screen.getAllByRole("img", { name: /^Resistor R\d+: / })).toHaveLength(13);
+    fireEvent.pointerEnter(screen.getByRole("img", { name: "Resistor R10: 220 kΩ" }));
+    expect(screen.getByRole("tooltip").textContent).toContain("red, red, yellow, gold");
   });
 
   it("explains each controller port by its own register, with the pads put away", () => {

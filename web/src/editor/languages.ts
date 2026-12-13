@@ -5,15 +5,10 @@
  */
 import { StreamLanguage, type StringStream } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
+import { OFFICIAL_INSTRUCTIONS } from "../instructions/official";
 
-/** The 6502's 56 instructions. */
-const MNEMONICS = new Set(
-  (
-    "adc and asl bcc bcs beq bit bmi bne bpl brk bvc bvs clc cld cli clv cmp cpx cpy dec dex " +
-    "dey eor inc inx iny jmp jsr lda ldx ldy lsr nop ora pha php pla plp rol ror rti rts sbc " +
-    "sec sed sei sta stx sty tax tay tsx txa txs tya"
-  ).split(" "),
-);
+/** The 6502's 56 documented instructions, which are all ca65 takes unless told otherwise. */
+const MNEMONICS = new Set(OFFICIAL_INSTRUCTIONS.map((entry) => entry.name.toLowerCase()));
 
 interface Ca65State {
   /** Whether the next word starts a statement: an instruction, a macro, or a definition. */

@@ -1,8 +1,8 @@
 /**
- * `.zip` files, opened as the folder they hold: a project or a ROM with its
- * sources, as someone packed it.
+ * `.zip` files: opened as the folder they hold, a project or a ROM with its
+ * sources, as someone packed it; and packed, to download several files as one.
  */
-import { unzipSync } from "fflate";
+import { type ZippableFile, unzipSync, zipSync } from "fflate";
 import type { OpenedFile } from "../files";
 
 function isArchive(file: OpenedFile): boolean {
@@ -41,4 +41,24 @@ export async function expandArchives(files: readonly OpenedFile[]): Promise<Open
     files.map((file) => (isArchive(file) ? expand(file) : Promise.resolve([file]))),
   );
   return expanded.flat();
+}
+
+/** A file to pack into an archive. */
+export interface ArchiveEntry {
+  readonly path: string;
+  readonly data: Uint8Array;
+  /** When it was last changed, in milliseconds since 1970; undefined dates it now. */
+  readonly modified: number | undefined;
+}
+
+/** A `.zip` of `entries`. */
+export function packArchive(entries: readonly ArchiveEntry[]): Uint8Array<ArrayBuffer> {
+  return zipSync(
+    Object.fromEntries(
+      entries.map(({ path, data, modified }): [string, ZippableFile] => [
+        path,
+        modified === undefined ? data : [data, { mtime: modified }],
+      ]),
+    ),
+  );
 }

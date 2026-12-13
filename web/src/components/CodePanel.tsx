@@ -6,6 +6,7 @@ import { mainFile, placeDiagnostics } from "../views/editor-model";
 import { linkSources } from "../views/source-links";
 import { causeOf, firstFetchAt } from "../views/terminal-model";
 import type { DocumentLine, SourceDocuments } from "./SourceEditor";
+import { BuildButton } from "./BuildControls";
 import { useSession, useSessionState } from "./session-context";
 import { TracePane } from "./TracePane";
 import { useWorkbench, useWorkbenchState } from "./workbench-context";
@@ -53,6 +54,8 @@ interface CodePanelProps {
   /** Whether the trace (registers and bus tape) is shown beside the source. */
   readonly trace: boolean;
   readonly onToggleTrace: () => void;
+  /** Opens the Instruction Dictionary, at the instruction called `name` if one is given. */
+  readonly onOpenDictionary: (name?: string) => void;
 }
 
 /**
@@ -61,7 +64,7 @@ interface CodePanelProps {
  * it: the line that ran at the selected cycle is lit, and a line's number
  * selects the first cycle it ran.
  */
-export function CodePanel({ trace, onToggleTrace }: CodePanelProps) {
+export function CodePanel({ trace, onToggleTrace, onOpenDictionary }: CodePanelProps) {
   const session = useSession();
   const workbench = useWorkbench();
   const { program, snapshot, summary, selected, status } = useSessionState();
@@ -152,6 +155,18 @@ export function CodePanel({ trace, onToggleTrace }: CodePanelProps) {
             <span className="pane-header__detail">{name}</span>
           )}
         </div>
+        {project !== undefined && <BuildButton />}
+        <button
+          type="button"
+          className="chip"
+          aria-haspopup="dialog"
+          title="What every instruction does, in plain words"
+          onClick={() => {
+            onOpenDictionary();
+          }}
+        >
+          Instructions
+        </button>
         {missing === undefined ? (
           <button
             type="button"
@@ -184,6 +199,7 @@ export function CodePanel({ trace, onToggleTrace }: CodePanelProps) {
               running={running}
               follow={paused}
               onPickLine={pickLine}
+              onOpenInstruction={onOpenDictionary}
             />
           </Suspense>
         )}

@@ -200,7 +200,7 @@ trace fits each label's place, size, pitch and fine turn to the ink.
 the tracer reads the photograph, made in an image editor. Colour cannot
 tell tracks under lettering from a pour, a shadow from bare board, nor a
 letter's bowl from a pad; someone looking can, and paints it faster than
-any rule finds it.
+any rule finds it. `docs/board-paint.md` is the guide for whoever paints.
 
 1. `scripts/paint-board.sh BOARD export` writes, to
    `target/trace-board/paint/BOARD/`, `photo.png` and `reading.png`, the

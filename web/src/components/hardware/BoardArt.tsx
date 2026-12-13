@@ -15,7 +15,7 @@ import {
   SOLDER_PADS,
   SOLDER_PAD_RADIUS,
 } from "../../views/motherboard";
-import { isCeramicDisc } from "../../views/traced-board";
+import { passiveInfo } from "../../views/hardware-parts";
 import { TracedArt, TracedCopper, TracedFrame, TracedSolder } from "./TracedArt";
 
 /**
@@ -239,20 +239,20 @@ function Jack({ x, y, name }: { readonly x: number; readonly y: number; readonly
 }
 
 /**
- * The parts of the mainboard that only make it look like one: the board,
- * its shield and copper, capacitors and resistors, connectors, printing, and
- * the RF modulator's box. They never change, so they are drawn once. The
- * ceramic disc capacitors are left to `BoardView`, which explains them.
- */
-/**
- * The small parts the art draws: all but the ceramic discs, which `BoardView`
- * draws to explain them, and the parts that reach over a chip, which it
- * draws after the chips.
+ * The small parts the art draws: all but those that explain themselves
+ * (`passiveInfo`), which `BoardView` draws, and the parts that reach over a
+ * chip, which it draws after the chips.
  */
 const DRAWN_PASSIVES = PASSIVES.filter(
-  (passive) => !isCeramicDisc(passive.kind) && !isOverChip(passive),
+  (passive) => passiveInfo(passive) === undefined && !isOverChip(passive),
 );
 
+/**
+ * The parts of the mainboard that only make it look like one: the board,
+ * its shield and copper, small parts, connectors, printing, and the RF
+ * modulator's box. They never change, so they are drawn once. The small
+ * parts that explain themselves are left to `BoardView`.
+ */
 export const BoardArt = memo(function BoardArt() {
   return (
     <TracedArt

@@ -23,9 +23,14 @@ The primary hardware reference for everything in `nes-core`. Each module links
 the wiki pages it implements. It is also the main source of the web app's Board
 Library: its pages on each board, the cartridge connector, the lockout chip,
 the history of cartridges and mappers, and the iNES and NES 2.0 formats. Each
-library entry lists the pages its facts come from.
+library entry lists the pages its facts come from. The Instruction Dictionary's
+facts come from its instruction pages, which each entry links to; the words are
+our own.
 
 - <https://www.nesdev.org/wiki/>
+- <https://www.nesdev.org/wiki/Instruction_reference>
+- <https://www.nesdev.org/wiki/CPU_unofficial_opcodes>
+- <https://www.nesdev.org/wiki/Programming_with_unofficial_opcodes>
 
 ### The scoreboard's test ROMs
 
@@ -208,6 +213,14 @@ page the edge connector's pins, which the controller and cartridge views draw.
 - <https://www.nesdev.org/wiki/Cartridge_connector>
 - <http://www.visual6502.org/> (layout data at <https://github.com/trebonian/visual6502>)
 - <https://www.righto.com/2013/01/a-small-part-of-6502-chip-explained.html>
+
+### Redherring32, Krzysiobal and Lockster: OpenTendo
+
+OpenTendo's reverse-engineered schematics of the NES-CPU-01/02 and NES-CPU-11
+boards say what each of the mainboard's resistors is for, which its tooltip in
+the Hardware panel explains in our own words. Nothing of theirs is copied.
+
+- <https://github.com/Redherring32/OpenTendo>
 
 ### Fiskbit and the NESdev Wiki: DMA
 

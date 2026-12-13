@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { BarMenu } from "./BarMenu";
-import { BuildActions, BuildStatus } from "./BuildControls";
+import { BuildStatus } from "./BuildControls";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ControlsDialog } from "./ControlsDialog";
 import { DownloadMenu } from "./DownloadMenu";
@@ -29,6 +29,7 @@ interface HeaderBarProps {
   /** Whether the Pixel Provenance tool is on: its window open, the screen picking pixels. */
   readonly pixelTool: boolean;
   readonly onTogglePixelTool: () => void;
+  readonly onOpenDictionary: () => void;
 }
 
 /** A spanner, for the Tools menu. */
@@ -46,6 +47,15 @@ function Crosshair() {
     <svg viewBox="0 0 16 16" aria-hidden="true" className="bar-menu__icon">
       <circle cx="8" cy="8" r="5" />
       <path d="M8 1v4M8 11v4M1 8h4M11 8h4" />
+    </svg>
+  );
+}
+
+/** An open book, for the Instruction Dictionary. */
+function Book() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="bar-menu__icon">
+      <path d="M8 4C6.5 2.8 4.2 2.6 1.8 3v9.6c2.4-.4 4.7-.2 6.2 1 1.5-1.2 3.8-1.4 6.2-1V3C11.8 2.6 9.5 2.8 8 4zM8 4v9.6" />
     </svg>
   );
 }
@@ -77,17 +87,15 @@ interface OpenedProps {
   readonly button: ReactNode;
   /** The name of the ROM or project. */
   readonly name: string;
-  /** What can be done with it, between its name and the close button. */
-  readonly actions?: ReactNode;
   readonly onClose: () => void;
 }
 
 /**
  * What is open, joined to the button it belongs to: a ROM to Play, a project
- * to Build. Its name, its actions, and a button to close it, which asks
- * first, as closing stops the game.
+ * to Build. Its name, and a button to close it, which asks first, as closing
+ * stops the game.
  */
-function Opened({ dialog, button, name, actions, onClose }: OpenedProps) {
+function Opened({ dialog, button, name, onClose }: OpenedProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const what = dialog === "play" ? "the ROM" : "the project";
 
@@ -96,7 +104,6 @@ function Opened({ dialog, button, name, actions, onClose }: OpenedProps) {
       <div className={`strip strip--${dialog}`}>
         {button}
         <span className="strip__name">{name}</span>
-        {actions}
         <button
           type="button"
           className="strip__close"
@@ -129,13 +136,12 @@ function Opened({ dialog, button, name, actions, onClose }: OpenedProps) {
 
 /**
  * The controls along the top, floating over the page: the Play and Build
- * buttons, the one that what is open belongs to joined to its name, its actions
- * and a close button; the battery save, the keys, and the Download and
- * Tools menus; and, once something is open, one strip at the right of switches for the code and
- * the Hardware panel. They are as large as Play and Build, and take
- * turns. With nothing open the page is the Hardware panel, so there is
- * nothing to switch. Beside them, the Pixel Provenance tool, whose window
- * floats over the page whatever panes are shown.
+ * buttons, the one that what is open belongs to joined to its name and a
+ * close button; the battery save, the keys, and the Download and Tools
+ * menus; and, once something is open, one strip at the right of switches for
+ * the code and the Hardware panel. They are as large as Play and Build, and
+ * take turns. With nothing open the page is the Hardware panel, so there is
+ * nothing to switch.
  */
 export function HeaderBar({
   working,
@@ -147,6 +153,7 @@ export function HeaderBar({
   onToggleHardware,
   pixelTool,
   onTogglePixelTool,
+  onOpenDictionary,
 }: HeaderBarProps) {
   const { project } = useWorkbenchState();
   const { program } = useSessionState();
@@ -164,13 +171,7 @@ export function HeaderBar({
         {project === undefined ? (
           build
         ) : (
-          <Opened
-            dialog="build"
-            button={build}
-            name={project.name}
-            actions={<BuildActions />}
-            onClose={onClose}
-          />
+          <Opened dialog="build" button={build} name={project.name} onClose={onClose} />
         )}
         {project !== undefined && <BuildStatus />}
         <SaveControls />
@@ -178,7 +179,12 @@ export function HeaderBar({
           <ControlsDialog />
         </div>
         <DownloadMenu key={program?.id} />
-        <ToolsMenu working={working} pixelTool={pixelTool} onTogglePixelTool={onTogglePixelTool} />
+        <ToolsMenu
+          working={working}
+          pixelTool={pixelTool}
+          onTogglePixelTool={onTogglePixelTool}
+          onOpenDictionary={onOpenDictionary}
+        />
       </div>
       {working && (
         <div className="app-bar__group app-bar__group--end">
@@ -206,14 +212,13 @@ export function HeaderBar({
   );
 }
 
-interface ToolsMenuProps {
-  readonly working: boolean;
-  readonly pixelTool: boolean;
-  readonly onTogglePixelTool: () => void;
-}
+type ToolsMenuProps = Pick<
+  HeaderBarProps,
+  "working" | "pixelTool" | "onTogglePixelTool" | "onOpenDictionary"
+>;
 
 /** The square Tools button, and the dropdown of tools it opens. */
-function ToolsMenu({ working, pixelTool, onTogglePixelTool }: ToolsMenuProps) {
+function ToolsMenu({ working, pixelTool, onTogglePixelTool, onOpenDictionary }: ToolsMenuProps) {
   return (
     <BarMenu
       label="Tools"
@@ -227,6 +232,12 @@ function ToolsMenu({ working, pixelTool, onTogglePixelTool }: ToolsMenuProps) {
           checked: pixelTool,
           disabled: !working,
           onSelect: onTogglePixelTool,
+        },
+        {
+          label: "Instruction Dictionary",
+          title: "What lda, sta and every other instruction does, in plain words",
+          icon: <Book />,
+          onSelect: onOpenDictionary,
         },
       ]}
     />

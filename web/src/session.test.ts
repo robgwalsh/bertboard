@@ -1,3 +1,4 @@
+import { unzipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { EmulatorModule } from "./emulator";
 import { loadTestModule } from "./test/wasm";
@@ -312,6 +313,39 @@ describe("Session", () => {
     await later.open([opened("renamed.nes", batteryImage())]);
     expect(later.getState().savedStates.map((state) => state.frame)).toEqual([11, 10, 9, 8, 7]);
     later.dispose();
+  });
+
+  it("gives out the ROM, and the saved states, as files", async () => {
+    const { session, platform } = started();
+    expect(session.romFile()).toBeUndefined();
+    expect(await session.statesFile()).toBeUndefined();
+
+    await session.open([opened("roms/saver.nes", batteryImage())]);
+    expect(session.romFile()).toEqual({ name: "saver.nes", bytes: batteryImage() });
+    const time = runFrames(platform, 0, 3);
+    expect(await session.statesFile(), "none is saved yet").toBeUndefined();
+
+    platform.states.now = Date.UTC(2026, 0, 1);
+    await session.saveState();
+    const kept = () => platform.states.states.get(session.getState().program?.key ?? "") ?? [];
+    const [first] = kept();
+    expect(await session.statesFile()).toEqual({ name: "saver.state", bytes: first?.state });
+
+    runFrames(platform, time, 3);
+    await session.saveState();
+    const file = await session.statesFile();
+    expect(file?.name).toBe("saver-states.zip");
+    expect(unzipSync(file?.bytes ?? new Uint8Array()), "numbered from the oldest").toEqual({
+      "saver-1.state": first?.state,
+      "saver-2.state": kept()[0]?.state,
+    });
+
+    platform.states.load = () => Promise.reject(new Error("the disk is gone"));
+    expect(await session.statesFile()).toBeUndefined();
+    expect(session.getState().error).toBe("The saved states could not be read: the disk is gone");
+    session.close();
+    expect(session.romFile()).toBeUndefined();
+    session.dispose();
   });
 
   it("says why a saved state cannot be loaded", async () => {

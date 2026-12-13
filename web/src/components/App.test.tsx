@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { EditorView } from "@codemirror/view";
+import { EditorView, activateHover } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -544,7 +544,9 @@ describe("App", () => {
       view.dispatch({ changes: { from: 0, insert: "  lda nowhere\n" } });
     });
     act(() => {
-      screen.getByRole("button", { name: "Build & run" }).click();
+      within(screen.getByRole("region", { name: "Code" }))
+        .getByRole("button", { name: "Build & run" })
+        .click();
     });
     await waitFor(() => {
       expect(status.textContent).toBe("Build failed: 1 error.");
@@ -847,6 +849,20 @@ describe("App", () => {
     session.dispose();
   });
 
+  it("opens a game made here from the Build dialog, its source showing", () => {
+    localStorage.setItem(LAYOUT_KEYS.code, "off");
+    const session = new Session(wasm, new FakePlatform());
+    renderApp(session);
+    const build = openFromBar("Build");
+    const games = within(build).getByRole("region", { name: "Cool Games" });
+    act(() => {
+      within(games).getByRole("button", { name: "Open Gorlorn" }).click();
+    });
+    expect(screen.queryByRole("dialog", { name: "Build" }), "the dialog closes").toBeNull();
+    expect(localStorage.getItem(LAYOUT_KEYS.code)).toBe("on");
+    session.dispose();
+  });
+
   it("switches the code on to play a game made here over another", async () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
@@ -903,6 +919,52 @@ describe("App", () => {
     expect(within(code).queryByRole("button", { name: "Trace" })).toBeNull();
     expect(within(code).getByRole("listbox", { name: "Bus cycles this frame" })).toBeDefined();
     expect(code.querySelector(".cm-editor")).toBeNull();
+    session.dispose();
+  });
+
+  it("opens the Instruction Dictionary from the home page's Tools menu", () => {
+    const session = new Session(wasm, new FakePlatform());
+    renderApp(session);
+    act(() => {
+      screen.getByRole("button", { name: "Tools" }).click();
+    });
+    act(() => {
+      screen.getByRole("menuitem", { name: "Instruction Dictionary" }).click();
+    });
+    const dictionary = screen.getByRole("dialog", { name: "Instruction Dictionary" });
+    act(() => {
+      within(dictionary).getByRole("button", { name: "Close the Instruction Dictionary" }).click();
+    });
+    expect(screen.queryByRole("dialog", { name: "Instruction Dictionary" })).toBeNull();
+    session.dispose();
+  });
+
+  it("opens the Instruction Dictionary from the code, at an instruction pointed at", async () => {
+    const session = await pausedOnFirstFrame();
+    renderApp(session);
+    const dictionary = () => screen.queryByRole("dialog", { name: "Instruction Dictionary" });
+    act(() => {
+      within(screen.getByRole("region", { name: "Code" }))
+        .getByRole("button", { name: "Instructions" })
+        .click();
+    });
+    expect(dictionary()).not.toBeNull();
+    act(() => {
+      screen.getByRole("button", { name: "Close the Instruction Dictionary" }).click();
+    });
+    expect(dictionary()).toBeNull();
+
+    const view = await editorView();
+    scrolledTo.length = 0;
+    act(() => {
+      activateHover(view, SOURCE.indexOf("bpl"), 1);
+    });
+    const more = await screen.findByRole("button", { name: "Open in the dictionary ›" });
+    act(() => {
+      more.click();
+    });
+    expect(dictionary()).not.toBeNull();
+    expect(scrolledTo.map((row) => row.querySelector("h4")?.textContent)).toEqual(["BPL"]);
     session.dispose();
   });
 

@@ -34,7 +34,7 @@ export const PlayDialog = memo(function PlayDialog({ onClose, onPlay }: PlayDial
           </button>
           <p>or drop a .nes file anywhere on the page</p>
         </header>
-        <CoolGames onPlay={playMade} />
+        <CoolGames action="Play" onChoose={playMade} />
         <GameLibrary onPlay={playOwn} />
         {rom.input}
       </div>

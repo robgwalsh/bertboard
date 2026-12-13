@@ -118,8 +118,8 @@ kbd {
 
 /* The bar: no bar at all, but its controls floating over the pegboard:
    the Play and Build buttons, the one that what is open belongs to joined to its
-   name, its actions and a close button; the battery save, the keys and the
-   credits; and, once something is open, at the right one strip of
+   name and a close button; the battery save, the keys, and the Download and
+   Tools menus; and, once something is open, at the right one strip of
    switches for the panes. Every control is a 34px button in spaced
    capitals, coloured by its strip's tone: outlined, or filled while on. */
 
@@ -301,12 +301,6 @@ kbd {
   stroke-linecap: round;
 }
 
-.strip__action svg {
-  width: 10px;
-  height: 10px;
-  fill: currentcolor;
-}
-
 /* The cartridge's battery: a control of what is open, but of neither button. */
 .app-bar .battery {
   --tone: var(--muted);
@@ -476,37 +470,6 @@ kbd {
   font-size: 16px;
 }
 
-/* A dialog's title, with its close button at the right. */
-.dialog__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.dialog__head h2 {
-  margin: 0;
-}
-
-.dialog__close {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  min-height: 28px;
-  padding: 0;
-}
-
-.dialog__close svg {
-  width: 10px;
-  height: 10px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-
 .dialog__text {
   margin: 0 0 16px;
   color: var(--muted);
@@ -562,7 +525,8 @@ kbd {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 20px;
-  padding: 14px 16px 14px 20px;
+  /* Clear of the close button in the corner, and level with it. */
+  padding: 12px 58px 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -811,7 +775,7 @@ kbd {
   overflow-y: auto;
 }
 
-.play h3 {
+:is(.play, .build) h3 {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
@@ -1250,13 +1214,19 @@ kbd {
   }
 }
 
-/* The Build dialog: the ways into a project, one under another. */
+/* The Build dialog: the ways into a project, one under another, then the
+   games made here on a carousel. */
 .build {
   --tone: var(--cyan);
 
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 20px 24px 24px;
+}
+
+.build .carousel {
+  margin-top: 10px;
 }
 
 .build h2 {
@@ -1603,7 +1573,7 @@ kbd {
   display: grid;
   place-items: center;
   width: 32px;
-  min-height: 32px;
+  height: 32px;
   padding: 0;
   border: 1px solid var(--red);
   border-radius: 6px;
@@ -1750,6 +1720,26 @@ kbd {
   min-height: 26px;
   padding: 0 10px;
   font-size: 12px;
+}
+
+/* Builds and runs the project, in the Build button's tone. */
+.pane-header .build-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: color-mix(in srgb, var(--cyan) 60%, transparent);
+  background: transparent;
+  color: var(--cyan);
+}
+
+.pane-header .build-button:hover {
+  border-color: var(--cyan);
+}
+
+.build-button svg {
+  width: 10px;
+  height: 10px;
+  fill: currentcolor;
 }
 
 .pane-header__title {
@@ -2865,7 +2855,8 @@ kbd {
 .mobo__part:hover .mobo__connector,
 .mobo__part:hover .mobo__logic rect,
 .mobo__part:hover .mobo__crystal,
-.mobo__part:hover .mobo__ceramic {
+.mobo__part:hover .mobo__ceramic,
+.mobo__part:hover .mobo__resistor-body {
   stroke: var(--text);
 }
 
@@ -5266,6 +5257,196 @@ kbd {
 
 @container (max-width: 560px) {
   .board-row__link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The Instruction Dictionary, laid out as the Board Library is, in the
+   editor's colour for instructions. */
+.library--instructions {
+  --tone: var(--amber);
+
+  container-type: inline-size;
+}
+
+.library--instructions code {
+  color: var(--green);
+  font-family: var(--mono);
+}
+
+.instruction-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.instruction-groups .chip {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.instruction-intro {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.instruction-intro h3 {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 18px;
+}
+
+.instruction-intro h4 {
+  margin: 12px 0 4px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.instruction-intro p {
+  max-width: 84ch;
+  margin: 0 0 6px;
+}
+
+.instruction-intro .instruction-intro__key {
+  color: var(--text);
+}
+
+.instruction-intro__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 0 32px;
+}
+
+.instruction-intro dl {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.instruction-intro dl > div {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+.instruction-intro .instruction-intro__forms > div {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.instruction-intro dt {
+  color: var(--green);
+  font-family: var(--mono);
+}
+
+.instruction-intro dd {
+  margin: 0;
+}
+
+.instruction-intro b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* An instruction: its name, what it does, and its facts, side by side. */
+.instructions {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.instruction {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 340px);
+  gap: 8px 20px;
+  /* Clear of its section's heading, when it is the first in it. */
+  scroll-margin-top: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0f1412;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.instruction--asked {
+  border-color: var(--tone);
+  box-shadow:
+    0 0 0 1px var(--tone),
+    0 0 18px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+
+.instruction p {
+  margin: 0;
+}
+
+.instruction h4 {
+  margin: 0 0 2px;
+  color: var(--tone);
+  font: 700 20px var(--mono);
+}
+
+.instruction .instruction__aka {
+  color: var(--faint);
+  font: 11px/17px var(--mono);
+}
+
+.instruction .instruction__summary {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.instruction__example code {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--inset);
+}
+
+.instruction__facts dl {
+  margin: 6px 0;
+}
+
+.instruction__facts dl > div {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+}
+
+.instruction__facts dt {
+  color: var(--faint);
+}
+
+.instruction__facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+}
+
+.instruction__facts dd code {
+  font-size: 12px;
+}
+
+.instruction__facts a {
+  color: var(--tone);
+  font: 500 11px var(--mono);
+  text-decoration: none;
+}
+
+.instruction__facts a:hover {
+  text-decoration: underline;
+}
+
+@container (max-width: 820px) {
+  .instruction {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -13,6 +13,7 @@ import { Credits, Notices, Scoreboard } from "./Credits";
 import { Explorer } from "./Explorer";
 import { HardwarePanel, type HardwareInspector } from "./hardware/HardwarePanel";
 import { HeaderBar, type BarDialog } from "./HeaderBar";
+import { InstructionDictionary } from "./InstructionDictionary";
 import { PixelProvenance } from "./PixelProvenance";
 import { PlayDialog } from "./PlayDialog";
 import { useSession, useSessionState } from "./session-context";
@@ -58,6 +59,8 @@ export function App() {
   const [trace, toggleTrace] = useSwitch(LAYOUT_KEYS.trace);
   const [dialog, setDialog] = useState<BarDialog>();
   const [opened, setOpened] = useState<PageOpen>();
+  // The Instruction Dictionary, while it is open, and the instruction it was opened at.
+  const [dictionary, setDictionary] = useState<{ readonly asked: string | undefined }>();
   // Whether the Pixel Provenance tool is on, so a click on the screen picks a pixel.
   const [picking, setPicking] = useState(false);
   /** Shows `page` over the Hardware panel. */
@@ -76,6 +79,12 @@ export function App() {
   );
   const closePage = useCallback(() => {
     setOpened(undefined);
+  }, []);
+  const openDictionary = useCallback((asked?: string) => {
+    setDictionary({ asked });
+  }, []);
+  const closeDictionary = useCallback(() => {
+    setDictionary(undefined);
   }, []);
 
   useEffect(() => {
@@ -115,6 +124,7 @@ export function App() {
     event.preventDefault();
     setDragging(false);
     setDialog(undefined);
+    setDictionary(undefined);
     void filesFromDrop(event.dataTransfer).then((files) => workbench.open(files));
   };
 
@@ -148,6 +158,11 @@ export function App() {
     },
     [working, showHardware, showCode],
   );
+  // A game opened to build is opened for its source, wherever from.
+  const openGame = useCallback(() => {
+    setDialog(undefined);
+    showCode();
+  }, [showCode]);
   const missingBoard = errorMapper === undefined ? undefined : entryForMapper(errorMapper);
   const route =
     snapshot === undefined || selected === undefined || program === undefined
@@ -257,6 +272,7 @@ export function App() {
             setPicking(true);
           }
         }}
+        onOpenDictionary={openDictionary}
       />
       <PanelPagesContext value={pages}>
         <div className="app__body">
@@ -290,7 +306,13 @@ export function App() {
           {working ? (
             <main className={workspace}>
               {hardware && <VideoCable />}
-              {code && <CodePanel trace={trace} onToggleTrace={toggleTrace} />}
+              {code && (
+                <CodePanel
+                  trace={trace}
+                  onToggleTrace={toggleTrace}
+                  onOpenDictionary={openDictionary}
+                />
+              )}
               {hardware && (
                 <section className="views" aria-label="Visualizers">
                   <div className="panels">{hardwarePanel()}</div>
@@ -311,7 +333,10 @@ export function App() {
         </div>
       </PanelPagesContext>
       {dialog === "play" && <PlayDialog onClose={closeDialog} onPlay={play} />}
-      {dialog === "build" && <BuildDialog onClose={closeDialog} />}
+      {dialog === "build" && <BuildDialog onClose={closeDialog} onOpenGame={openGame} />}
+      {dictionary !== undefined && (
+        <InstructionDictionary asked={dictionary.asked} onClose={closeDictionary} />
+      )}
       {pickingShown && <PixelProvenance picked={picked} onClose={stopPicking} />}
       {!working && (
         <footer className="app__credits">
