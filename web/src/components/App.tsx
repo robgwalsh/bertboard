@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { entryForMapper } from "../boards/catalogue";
 import { filesFromDrop } from "../files";
 import { placeAt } from "../trace/events";
@@ -23,6 +23,9 @@ import { LAYOUT_KEYS, usePanes, useSwitch } from "./use-layout";
 import { VideoCable } from "./VideoCable";
 import { useWorkbench, useWorkbenchState } from "./workbench-context";
 
+/** Board Paint, fetched when first opened: few who play will paint a board. */
+const BoardPaint = lazy(async () => ({ default: (await import("./paint/BoardPaint")).BoardPaint }));
+
 /** Whether a key event belongs to a control that handles keys itself. */
 function ownedByControl(target: EventTarget | null): boolean {
   return (
@@ -38,7 +41,7 @@ function ownedByControl(target: EventTarget | null): boolean {
  * at the right (cabled to the board's video jack when the board is shown),
  * its front panel under its picture.
  * Pixel Provenance, while its switch in the bar is on, is a window floating
- * over all of it.
+ * over all of it, and Board Paint, opened from the same menu, covers it.
  */
 export function App() {
   const session = useSession();
@@ -53,6 +56,14 @@ export function App() {
   const [lesson, setLesson] = useState<Lesson>();
   // Whether the Pixel Provenance tool is on, so a click on the screen picks a pixel.
   const [picking, setPicking] = useState(false);
+  // Whether Board Paint is open.
+  const [painting, setPainting] = useState(false);
+  const openPaint = useCallback(() => {
+    setPainting(true);
+  }, []);
+  const closePaint = useCallback(() => {
+    setPainting(false);
+  }, []);
   const openBoard = useCallback((entry: string) => {
     setLesson({ page: "boards", entry });
   }, []);
@@ -135,6 +146,14 @@ export function App() {
     setDialog(undefined);
     showCode();
   }, [showCode]);
+  // A new project is for writing: its source comes up, with the trace out of the way.
+  const startProject = useCallback(() => {
+    setDialog(undefined);
+    showCode();
+    if (trace) {
+      toggleTrace();
+    }
+  }, [showCode, trace, toggleTrace]);
   const learn = useCallback((chosen: Lesson) => {
     setDialog(undefined);
     setLesson(chosen);
@@ -248,6 +267,7 @@ export function App() {
             setPicking(true);
           }
         }}
+        onOpenPaint={openPaint}
       />
       <OpenBoardContext value={openBoard}>
         <div className="app__body">
@@ -305,7 +325,9 @@ export function App() {
         </div>
       </OpenBoardContext>
       {dialog === "play" && <PlayDialog onClose={closeDialog} onPlay={play} />}
-      {dialog === "build" && <BuildDialog onClose={closeDialog} onOpenGame={openGame} />}
+      {dialog === "build" && (
+        <BuildDialog onClose={closeDialog} onNewProject={startProject} onOpenGame={openGame} />
+      )}
       {dialog === "learn" && <LearnDialog onClose={closeDialog} onChoose={learn} />}
       {lesson?.page === "boards" && (
         <LibraryDialog
@@ -320,6 +342,11 @@ export function App() {
       )}
       {lesson?.page === "tricks" && <Tricks onClose={closeLesson} />}
       {pickingShown && <PixelProvenance picked={picked} onClose={stopPicking} />}
+      {painting && (
+        <Suspense fallback={null}>
+          <BoardPaint onClose={closePaint} />
+        </Suspense>
+      )}
     </div>
   );
 }

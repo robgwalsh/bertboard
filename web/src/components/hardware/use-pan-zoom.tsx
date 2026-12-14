@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   FIT,
+  MAX_SCALE,
   VIEW_CHANGED,
   ZOOM_STEP,
   isFit,
@@ -39,7 +40,7 @@ export interface PanZoom {
 /**
  * Zooming and panning the SVG `drawingRef` holds, whose parent clips it: the wheel
  * (or a touchpad's pinch) zooms about the pointer, and a drag pans while
- * zoomed in; a drag never opens the part it started on. `view` is the
+ * zoomed in, no further in than `furthest`; a drag never opens the part it started on. `view` is the
  * caller's, so it can outlast the drawing. While the view moves the
  * browser slides its last picture of the drawing (`will-change`), soft when
  * zoomed in, and draws it sharp once the view has rested for `SETTLE_MS`.
@@ -48,13 +49,14 @@ export function usePanZoom(
   drawingRef: RefObject<SVGSVGElement | null>,
   view: View,
   onView: (view: View) => void,
+  furthest = MAX_SCALE,
 ): PanZoom {
   const [moving, setMoving] = useState(false);
   const [dragging, setDragging] = useState(false);
   // The listeners are added once; they read the latest view and callback here.
-  const latestRef = useRef({ view, onView });
+  const latestRef = useRef({ view, onView, furthest });
   useLayoutEffect(() => {
-    latestRef.current = { view, onView };
+    latestRef.current = { view, onView, furthest };
   });
 
   useEffect(() => {
@@ -64,12 +66,12 @@ export function usePanZoom(
     }
     let settle = 0;
     const change = (next: View) => {
-      const { view: now, onView: tell } = latestRef.current;
+      const { view: now, onView: tell, furthest: limit } = latestRef.current;
       if (next.x === now.x && next.y === now.y && next.scale === now.scale) {
         return false;
       }
       // Wheel turns come faster than React draws: the next one builds on this.
-      latestRef.current = { view: next, onView: tell };
+      latestRef.current = { view: next, onView: tell, furthest: limit };
       setMoving(true);
       clearTimeout(settle);
       settle = window.setTimeout(() => {
@@ -83,7 +85,12 @@ export function usePanZoom(
       const { view: now } = latestRef.current;
       const at = placeOf(now, svg.getBoundingClientRect(), event.clientX, event.clientY);
       const zoomed = change(
-        zoomAt(now, at, wheelFactor(event.deltaY, event.deltaMode, event.ctrlKey)),
+        zoomAt(
+          now,
+          at,
+          wheelFactor(event.deltaY, event.deltaMode, event.ctrlKey),
+          latestRef.current.furthest,
+        ),
       );
       // A turn that changes nothing (out, when fitted) scrolls the page as usual;
       // a pinch never zooms the page.
@@ -129,7 +136,7 @@ export function usePanZoom(
         window.getSelection()?.removeAllRanges();
         setDragging(true);
       }
-      change(panBy(press.from, dx / press.width, dy / press.height));
+      change(panBy(press.from, dx / press.width, dy / press.height, latestRef.current.furthest));
     };
     const onUp = () => {
       press = undefined;
@@ -202,6 +209,8 @@ const PLUS = "M12 5v14M5 12h14";
 const MINUS = "M5 12h14";
 /** Four corners, pointing out: the whole drawing. */
 const CORNERS = "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5";
+/** A chip: a square with its pins, for going close up on its die. */
+const CHIP = "M8 8h8v8H8zM10 8V4M14 8V4M10 20v-4M14 20v-4M8 10H4M8 14H4M20 10h-4M20 14h-4";
 /** A controller: its body, its cross and, as dots, its two buttons. */
 export const PAD_ICON =
   "M5 7h14a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM7 10.5v3M5.5 12h3M15 13h.01M18 11h.01";
@@ -248,14 +257,24 @@ export function ZoomControls({
   view,
   onView,
   switches,
+  furthest = MAX_SCALE,
+  closeUp,
 }: {
   readonly view: View;
   readonly onView: (view: View) => void;
   readonly switches?: ReactNode;
+  /** The furthest in the drawing can be zoomed. */
+  readonly furthest?: number;
+  /** What a key of its own goes close up on, in a drawing that is mostly something else. */
+  readonly closeUp?: {
+    readonly name: string;
+    readonly shown: boolean;
+    readonly show: () => void;
+  };
 }) {
   // About the middle of what shows.
   const zoom = (factor: number) => {
-    onView(zoomAt(view, { x: 0.5, y: 0.5 }, factor));
+    onView(zoomAt(view, { x: 0.5, y: 0.5 }, factor, furthest));
   };
   return (
     <div className="zoom-controls">
@@ -301,6 +320,18 @@ export function ZoomControls({
         >
           <ZoomIcon d={CORNERS} />
         </button>
+        {closeUp !== undefined && (
+          <button
+            type="button"
+            className="zoom-controls__key"
+            aria-label={`Close up on ${closeUp.name}`}
+            title={`Close up on ${closeUp.name}`}
+            disabled={closeUp.shown}
+            onClick={closeUp.show}
+          >
+            <ZoomIcon d={CHIP} />
+          </button>
+        )}
       </div>
     </div>
   );

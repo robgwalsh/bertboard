@@ -1,85 +1,185 @@
 /**
- * The 2A03's die as the CPU view draws it: the floor plan of a real
- * RP2A03G, with its 40 bond pads around the edge, the APU's units and
- * Ricoh's DMA and I/O logic where Quietust's traced layout has them, and
- * the 6502 core in the bottom right, its units where Visual 6502's layout
- * has them.
+ * The 2A03 as the CPU view draws it: its package cut open on a real
+ * RP2A03G's die, every unit where the die has it.
  *
- * On the 2A03G the pulse channels run across the top (pulse 2, then
- * pulse 1), with the `$4016` output latch, the APU's clock generator and
- * the frame counter to their right. Triangle, noise, DMC and the four
- * length counters fill the bottom left, sprite DMA and the DMC's address
- * counter (which drives the address bus during sample DMA) stand in a
- * column beside them, and the 6502 sits in the bottom right, beside its
- * own pads. Inside the 6502 the decode PLA runs across the top, random
- * logic fills the middle with the status flags at its right, and the
- * datapath fills the bottom, a row a bit and a column a register: the
- * address bus's low half, Y, X, S, the ALU, A, the program counter's high
- * then low half, and the data latches by the data pins.
+ * The die is turned a quarter turn anticlockwise from the way its pictures
+ * are published, which is how it lies in the package on the mainboard: the
+ * notch and pin 1 at the left. So the pulse channels run down its left side
+ * (pulse 1 above pulse 2), the other channels fill the bottom, the DMA units
+ * and the length counters lie to the right of them, and the 6502 core, the
+ * whole of the original chip at a little over half its size, sits at the top
+ * right with its decoder down its left side and its registers in rows, a
+ * column to a bit.
  *
- * The units are where the die has them; their sizes and the gaps between
- * them are stretched to leave room for words, as on the mainboard, and
- * the PLA, datapath and random logic are drawn with textures that only
- * suggest what they look like under a microscope.
- *
- * - https://www.qmtpro.com/~nes/chipimages/ (the RP2A03G's traced layers)
- * - http://www.visual6502.org/ (the 6502's layout)
- * - https://www.righto.com/2013/01/a-small-part-of-6502-chip-explained.html
+ * `parts/rp2a03g.ts` says where the places are from. The metal is traced
+ * from Breaking NES's masks by `scripts/trace-die.sh rp2a03g`.
  */
 
+import { CHIP_PINS } from "../netlist/nes-cpu-07";
+import { CHIP_SHAPES } from "../motherboard";
 import type { ApuBlock } from "./apu";
-import type { Box } from "./die";
 import {
-  placePads,
-  rows,
-  tangle,
-  type DieRegion,
-  type FloorPlan,
-  type Mark,
-  type PadPlace,
-} from "./floorplan";
+  pinsFrom,
+  placeParts,
+  planSoleChip,
+  soleChip,
+  type ChipPlan,
+  type DiePart,
+} from "./chip-plan";
+import { placeUnits, type Box, type Tone, type UnitPlaces } from "./die";
+import { RP2A03G_PARTS, core } from "./parts/rp2a03g";
+import { span } from "./silicon";
 
 /** The 6502's units, as its die lays them out. */
 export type CoreBlock =
   "interrupts" | "decode" | "flags" | "address" | "index" | "alu" | "accumulator" | "pc" | "data";
 
-/** Every unit the CPU view draws: the APU's are the APU view's. */
+/** Every unit the CPU view draws: the 6502's, the APU's, which is on the same die, and Ricoh's others. */
 export type CpuBlock = CoreBlock | ApuBlock | "sprite-dma" | "sample-dma" | "ports";
 
-/** The drawing's size, in its own units. */
-export const CPU_DIE_WIDTH = 1320;
-export const CPU_DIE_HEIGHT = 920;
+/** The bond pads' middles in the mask, by pin (`scripts/dies/rp2a03g.json`). */
+export const CPU_PADS: readonly (readonly [number, number])[] = [
+  [2585, 270],
+  [2167, 272],
+  [1664, 272],
+  [1202, 272],
+  [741, 272],
+  [273, 360],
+  [274, 821],
+  [274, 1283],
+  [273, 1745],
+  [273, 2207],
+  [274, 4178],
+  [273, 4639],
+  [274, 5101],
+  [274, 5563],
+  [274, 6024],
+  [741, 6113],
+  [1203, 6112],
+  [1664, 6113],
+  [2126, 6112],
+  [2900, 6050],
+  [3760, 6114],
+  [4371, 6113],
+  [4833, 6114],
+  [5295, 6113],
+  [5756, 6113],
+  [6225, 6025],
+  [6225, 5563],
+  [6225, 5102],
+  [6225, 4640],
+  [6224, 4182],
+  [6224, 2399],
+  [6226, 1744],
+  [6226, 1282],
+  [6224, 822],
+  [6226, 359],
+  [5755, 270],
+  [5293, 271],
+  [4831, 272],
+  [4369, 271],
+  [3720, 330],
+];
 
-/** The die itself. */
-export const DIE: Box = { x: 8, y: 8, width: 1304, height: 904 };
+const CHIP = soleChip({
+  ref: "U6",
+  pinNames: CHIP_PINS.U6,
+  marking: "RP2A03G",
+  tone: "cpu",
+  shape: CHIP_SHAPES.cpu,
+  picture: { width: 6500, height: 6391 },
+  turn: 270,
+  pads: CPU_PADS,
+  padSize: 196,
+  metal: async () => (await import("../traced/dies/rp2a03g")).METAL,
+  about: {
+    name: "The CPU's die",
+    part: "Ricoh RP2A03G",
+    paragraphs: [
+      "The chip itself: a small square of silicon, in a long package that is there to hold it and its pins. It is drawn larger than life, and the way the pins' legs run in to it is how such packages are made, not this one measured.",
+      "The lines are its metal, the top layer of wiring, traced from a real one: power, ground and signals each in a colour. The transistors are underneath.",
+    ],
+    facts: [
+      { label: "Made by", value: "Ricoh" },
+      { label: "Holds", value: "a 6502, the APU and two DMA units" },
+    ],
+  },
+  serves: {
+    1: ["dac-pulse"],
+    2: ["dac-others"],
+    3: ["core-inputs"],
+    ...pinsFrom(4, 19, ["address-switch"]),
+    ...pinsFrom(21, 28, ["core-dl", "dma-buffer", "dmc-buffer"]),
+    29: ["clock-divider"],
+    30: [
+      "pulse1-readback",
+      "pulse2-readback",
+      "triangle-readback",
+      "noise-readback",
+      "dmc-readback",
+    ],
+    31: ["m2-driver"],
+    32: ["core-inputs"],
+    33: ["core-inputs"],
+    34: ["dma-buffer"],
+    35: ["register-select"],
+    36: ["register-select"],
+    ...pinsFrom(37, 39, ["out-latch"]),
+  },
+});
+
+/** Where each unit is in the mask. A unit in several pieces has its name in the first. */
+const PLACES: UnitPlaces<CpuBlock> = {
+  pulse2: [span(875, 730, 2310, 2045)],
+  pulse1: [span(2390, 730, 3835, 2045)],
+  ports: [span(3925, 745, 4115, 1015)],
+  "frame-counter": [span(4190, 740, 4505, 2310)],
+  triangle: [
+    span(1528, 2755, 1905, 3735),
+    span(1135, 2585, 1528, 3215),
+    span(1235, 3215, 1528, 3425),
+    span(825, 3225, 1235, 3635),
+  ],
+  noise: [
+    span(835, 3695, 1240, 4655),
+    span(1240, 3715, 1510, 4655),
+    span(1510, 3845, 1737, 4715),
+    span(1737, 4315, 2065, 4725),
+    span(2065, 4325, 2205, 4675),
+  ],
+  dmc: [
+    span(1925, 2715, 2600, 3405),
+    span(1925, 3405, 2205, 3745),
+    span(2205, 3405, 2600, 3915),
+    span(1737, 3755, 2205, 4015),
+    span(1805, 4045, 2105, 4315),
+    span(2285, 3975, 2496, 4615),
+    span(835, 2595, 1125, 3205),
+    span(2070, 4720, 2435, 5030),
+  ],
+  length: [span(835, 4785, 1995, 5610), span(2090, 5032, 2495, 5610)],
+  "sprite-dma": [span(2602, 2755, 2893, 4135)],
+  "sample-dma": [span(2498, 4295, 2890, 5505)],
+  interrupts: [core(110, 875, 398, 1700), core(675, 1835, 1035, 2465)],
+  decode: [
+    core(398, 470, 4085, 1195),
+    core(115, 395, 398, 875),
+    core(4145, 505, 4465, 1185),
+    core(4105, 1265, 4545, 2075),
+  ],
+  flags: [core(3245, 1765, 4095, 2490), core(3245, 2490, 3745, 2895)],
+  address: [core(585, 2900, 882, 4505), core(615, 4540, 3735, 4745)],
+  index: [core(882, 2900, 1232, 4505)],
+  alu: [core(1232, 2900, 2367, 4505)],
+  accumulator: [core(2367, 2900, 2597, 4505)],
+  pc: [core(2597, 2900, 3285, 4505)],
+  data: [core(3415, 2905, 3905, 4535)],
+};
+
+export const CPU_UNITS = placeUnits(PLACES, CHIP.placed.boxOf);
 
 /** The 6502 core's corner of the die. */
-export const CORE: Box = { x: 592, y: 416, width: 598, height: 430 };
-
-/** The datapath's row: a row of the drawing per bit, eight of them. */
-export const DATAPATH: Box = { x: 602, y: 688, width: 578, height: 124 };
-
-export const BLOCK_BOXES: Readonly<Record<CpuBlock, Box>> = {
-  pulse2: { x: 84, y: 90, width: 262, height: 232 },
-  pulse1: { x: 358, y: 90, width: 262, height: 232 },
-  ports: { x: 632, y: 90, width: 180, height: 62 },
-  "frame-counter": { x: 632, y: 162, width: 180, height: 160 },
-  triangle: { x: 110, y: 336, width: 200, height: 156 },
-  noise: { x: 110, y: 502, width: 200, height: 156 },
-  dmc: { x: 320, y: 336, width: 112, height: 322 },
-  length: { x: 110, y: 668, width: 322, height: 176 },
-  "sprite-dma": { x: 442, y: 336, width: 128, height: 238 },
-  "sample-dma": { x: 442, y: 584, width: 128, height: 260 },
-  interrupts: { x: 602, y: 434, width: 220, height: 56 },
-  decode: { x: 602, y: 498, width: 578, height: 84 },
-  flags: { x: 924, y: 590, width: 256, height: 90 },
-  address: { x: 602, y: DATAPATH.y, width: 96, height: DATAPATH.height },
-  index: { x: 704, y: DATAPATH.y, width: 78, height: DATAPATH.height },
-  alu: { x: 788, y: DATAPATH.y, width: 100, height: DATAPATH.height },
-  accumulator: { x: 894, y: DATAPATH.y, width: 56, height: DATAPATH.height },
-  pc: { x: 956, y: DATAPATH.y, width: 100, height: DATAPATH.height },
-  data: { x: 1062, y: DATAPATH.y, width: 118, height: DATAPATH.height },
-};
+export const CORE: Box = CHIP.placed.boxOf(span(3300, 3040, 5700, 5650));
 
 /** The units of the 6502 core, which sit inside `CORE`, as a reader goes through them. */
 export const CORE_BLOCKS: readonly CoreBlock[] = [
@@ -95,9 +195,9 @@ export const CORE_BLOCKS: readonly CoreBlock[] = [
 ];
 
 /** The APU's units, as a reader goes through them. */
-export const APU_UNITS: readonly ApuBlock[] = [
-  "pulse2",
+export const APU_BLOCKS: readonly ApuBlock[] = [
   "pulse1",
+  "pulse2",
   "frame-counter",
   "triangle",
   "noise",
@@ -105,138 +205,35 @@ export const APU_UNITS: readonly ApuBlock[] = [
   "length",
 ];
 
-/** Every unit, in the order they are drawn and tabbed through: the APU's corner, the DMA column, then the 6502. */
+/** Every unit, in the order they are drawn and tabbed through. */
 export const CPU_BLOCKS: readonly CpuBlock[] = [
-  ...APU_UNITS.slice(0, 2),
+  ...APU_BLOCKS.slice(0, 2),
   "ports",
-  ...APU_UNITS.slice(2),
+  ...APU_BLOCKS.slice(2),
   "sprite-dma",
   "sample-dma",
   ...CORE_BLOCKS,
 ];
 
-const APU_UNIT_SET: ReadonlySet<CpuBlock> = new Set(APU_UNITS);
+const APU_UNIT_SET: ReadonlySet<CpuBlock> = new Set(APU_BLOCKS);
 
-/** Whether `block` is one of the APU's units, which open the APU's view. */
-export function isApuUnit(block: CpuBlock): block is ApuBlock {
+/** Whether `block` is one of the APU's units. */
+function isApuUnit(block: CpuBlock): block is ApuBlock {
   return APU_UNIT_SET.has(block);
 }
 
-/** A bond pad's side length. */
-const PAD_SIZE = 30;
+/** A unit's colour, and its parts'. */
+export function cpuTone(unit: CpuBlock | undefined): Tone {
+  if (unit === undefined) {
+    return "glue";
+  }
+  if (unit === "ports") {
+    return "pads";
+  }
+  return isApuUnit(unit) ? "apu" : "cpu";
+}
 
-/**
- * Where the pads are on the traced die, as fractions of its width or
- * height along their edge, clockwise from the top left. The 2A03G's die
- * labels the audio outputs SND1 and SND2, and the test pin DEBUG.
- */
-const PAD_PLACES: readonly PadPlace[] = [
-  ["top", "A1", 0.115],
-  ["top", "A0", 0.186],
-  ["top", "/RST", 0.258],
-  ["top", "SND2", 0.334],
-  ["top", "SND1", 0.399],
-  ["top", "VCC", 0.575],
-  ["top", "OUT0", 0.675],
-  ["top", "OUT1", 0.746],
-  ["top", "OUT2", 0.818],
-  ["top", "/JOY1", 0.888],
-  ["right", "/JOY2", 0.044],
-  ["right", "R/W", 0.117],
-  ["right", "/NMI", 0.189],
-  ["right", "/IRQ", 0.261],
-  ["right", "M2", 0.365],
-  ["right", "DEBUG", 0.662],
-  ["right", "CLK", 0.721],
-  ["right", "D0", 0.789],
-  ["right", "D1", 0.862],
-  ["right", "D2", 0.934],
-  ["bottom", "D3", 0.888],
-  ["bottom", "D4", 0.818],
-  ["bottom", "D5", 0.746],
-  ["bottom", "D6", 0.675],
-  ["bottom", "D7", 0.581],
-  ["bottom", "GND", 0.438],
-  ["bottom", "A15", 0.328],
-  ["bottom", "A14", 0.257],
-  ["bottom", "A13", 0.186],
-  ["bottom", "A12", 0.115],
-  ["left", "A11", 0.934],
-  ["left", "A10", 0.862],
-  ["left", "A9", 0.789],
-  ["left", "A8", 0.717],
-  ["left", "A7", 0.644],
-  ["left", "A6", 0.334],
-  ["left", "A5", 0.261],
-  ["left", "A4", 0.189],
-  ["left", "A3", 0.116],
-  ["left", "A2", 0.044],
-];
+const PARTS: readonly DiePart<CpuBlock>[] = placeParts(RP2A03G_PARTS, CHIP.placed, cpuTone);
 
-/** The 6502's random control logic, between its PLA and its datapath. */
-export const RANDOM_LOGIC: Box = { x: 602, y: 590, width: 314, height: 90 };
-
-/** The die's other circuits, drawn as regions. */
-const REGIONS: readonly DieRegion[] = [
-  { x: 382, y: 66, width: 96, height: 18, label: "pulse DAC" },
-  { x: 78, y: 450, width: 26, height: 80, label: "DAC", vertical: true },
-  { x: 574, y: 336, width: 140, height: 68, label: "$4000–$401F enables" },
-  { x: 940, y: 350, width: 140, height: 30, label: "sprite DMA buffer" },
-  { x: 1200, y: 426, width: 34, height: 104, label: "÷12 clock", vertical: true },
-  { x: 832, y: 440, width: 168, height: 44, label: "clock Φ1 Φ2" },
-  { ...RANDOM_LOGIC, label: "random control logic" },
-  { x: 602, y: 818, width: 454, height: 20, label: "address high · A8–A15" },
-];
-
-/**
- * The pulse channels' sweep units, the barrel shifter and adders that
- * bend their pitch: the wide block in each, on the inner side, as the two
- * channels are laid out as mirror images.
- */
-const SWEEPS: readonly DieRegion[] = [
-  { x: 214, y: 196, width: 120, height: 118, label: "sweep" },
-  { x: 370, y: 196, width: 120, height: 118, label: "sweep" },
-];
-
-/**
- * The 6502's own signals, where each joins the rest of the die along the
- * top of its corner, as fractions of the 6502's width.
- */
-const CORE_SIGNAL_PLACES: readonly (readonly [string, number])[] = [
-  ["NMI", 0.02],
-  ["IRQ", 0.155],
-  ["Φ1", 0.216],
-  ["RDY", 0.269],
-  ["RES", 0.376],
-  ["Φ2", 0.471],
-  ["SO", 0.576],
-  ["Φ0", 0.709],
-  ["R/W", 0.91],
-];
-
-const CORE_SIGNALS: readonly Mark[] = CORE_SIGNAL_PLACES.map(([label, along]) => ({
-  label,
-  x: CORE.x + 10 + along * (CORE.width - 40),
-  y: CORE.y + 13,
-}));
-
-/** The 2A03's die, around and under its units. */
-export const CPU_PLAN: FloorPlan = {
-  width: CPU_DIE_WIDTH,
-  height: CPU_DIE_HEIGHT,
-  dies: [DIE],
-  padSize: PAD_SIZE,
-  pads: placePads(DIE, PAD_SIZE, PAD_PLACES),
-  regions: REGIONS,
-  outlines: [{ ...CORE, label: "6502" }],
-  parts: SWEEPS,
-  marks: CORE_SIGNALS,
-  // The bus from the `$4000`–`$401F` decoder down the 6502's left side.
-  buses: ["M581 404V846"],
-  textures: [
-    // The decode PLA's rows, the datapath's eight bit rows, and the random logic's wiring.
-    { kind: "rows", path: rows(BLOCK_BOXES.decode, 13) },
-    { kind: "rows", path: rows(DATAPATH, 8) },
-    { kind: "tangle", path: tangle(RANDOM_LOGIC, 60, 6502) },
-  ],
-};
+/** The 2A03 opened. */
+export const CPU_PLAN: ChipPlan = planSoleChip(CHIP, PARTS);

@@ -9,6 +9,7 @@ import {
 } from "../../boards/catalogue";
 import type { BankWindows, SupportedBoard } from "../../emulator";
 import { BoardRow } from "./BoardRow";
+import { MapLegend } from "./MapLegend";
 
 /** The board running now, if a game is open. */
 export interface RunningBoard {
@@ -87,6 +88,7 @@ export const BoardLibrary = memo(function BoardLibrary({
               : `${String(found.length)} of ${String(BOARD_ENTRIES.length)} boards`}
           </span>
         </div>
+        <MapLegend />
       </div>
       <div className="library__body">
         {runningEntry !== undefined && found.includes(runningEntry) && (

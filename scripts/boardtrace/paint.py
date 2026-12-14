@@ -1,5 +1,5 @@
 """A board's paint: the owner's corrections to how the tracer reads its
-photograph, made in an image editor.
+photograph, made in the app's Board Paint tool or in an image editor.
 
 Colour cannot tell tracks under lettering from a pour, a shadow from bare
 board, nor a letter's bowl from a pad; someone looking at the photograph
@@ -28,6 +28,7 @@ writes contact sheets (sheet-N.png) of every painted place: the
 photograph, the tracing without the paint, and with it.
 """
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -39,11 +40,15 @@ from . import config as configs
 from . import font
 from .photo import photograph
 
-# What a pixel of a reading or of the paint says, and each one's colour
-# (BGR): nothing (not traced; in the paint, as the tracer reads it), bare
-# board, copper, metal.
+# What a pixel of a reading or of the paint says: nothing (not traced; in
+# the paint, as the tracer reads it), bare board, copper, metal. Each one's
+# colour (here BGR) is in the one palette the app's Board Paint tool paints
+# with, so a reading saved there is in these colours exactly.
 NONE, BARE, COPPER, METAL = 0, 1, 2, 3
-PALETTE = np.array([(0, 0, 0), (46, 70, 20), (92, 150, 86), (190, 190, 180)], np.uint8)
+PALETTE_FILE = Path(__file__).resolve().parents[2] / "web" / "src" / "views" / "paint" / "palette.json"
+PALETTE = np.array(
+    [colour["rgb"][::-1] for colour in json.loads(PALETTE_FILE.read_text(encoding="utf-8"))["colours"]], np.uint8
+)
 # The tracing's other colours on a sheet: plating and the printing.
 _PLATING, _INK = (150, 150, 140), (255, 255, 255)
 # How wide a sheet's picture is at least, in its own pixels (a small box is

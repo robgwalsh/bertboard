@@ -7,6 +7,8 @@ import { useWorkbench, useWorkbenchState } from "./workbench-context";
 
 interface BuildDialogProps {
   readonly onClose: () => void;
+  /** Called when a new project is chosen, before it opens. */
+  readonly onNewProject: () => void;
   /** Called when a game made here is chosen, before its source opens. */
   readonly onOpenGame: () => void;
 }
@@ -17,7 +19,11 @@ interface BuildDialogProps {
  * here included, as they come with their source. Memoised, as the page draws
  * again with every frame of a game running behind it.
  */
-export const BuildDialog = memo(function BuildDialog({ onClose, onOpenGame }: BuildDialogProps) {
+export const BuildDialog = memo(function BuildDialog({
+  onClose,
+  onNewProject,
+  onOpenGame,
+}: BuildDialogProps) {
   const workbench = useWorkbench();
   const { project, saved } = useWorkbenchState();
   const picker = useProjectPicker(onClose);
@@ -41,7 +47,7 @@ export const BuildDialog = memo(function BuildDialog({ onClose, onOpenGame }: Bu
           title="New project"
           detail="An empty game: start-up, a game loop, the controller and a memory map"
           onClick={() => {
-            onClose();
+            onNewProject();
             void workbench.create("blank");
           }}
         />
@@ -58,7 +64,7 @@ export const BuildDialog = memo(function BuildDialog({ onClose, onOpenGame }: Bu
             void workbench.create("tutorial");
           }}
         />
-        <CoolGames action="Open" onChoose={onOpenGame} />
+        <CoolGames onChoose={onOpenGame} />
         {picker.input}
       </div>
     </PageDialog>

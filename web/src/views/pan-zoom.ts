@@ -5,8 +5,6 @@
  * once the view rests.
  */
 
-import type { ZoomStart } from "./hardware-zoom";
-
 /**
  * How a drawing is viewed: scaled by `scale` about its top left corner,
  * then moved by `x` and `y`, as fractions of its own width and height.
@@ -39,7 +37,7 @@ export interface Rect {
 /** The whole drawing, fitted to its place. */
 export const FIT: View = { x: 0, y: 0, scale: 1 };
 
-/** The furthest in a drawing can be zoomed. */
+/** The furthest in a drawing can be zoomed, unless it has more to show. */
 export const MAX_SCALE = 2.5;
 
 /** How much a zoom button zooms. */
@@ -52,9 +50,9 @@ function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high);
 }
 
-/** `view` kept in bounds: no further out than fitted, no further in than `MAX_SCALE`, and never showing past the drawing's edges. */
-export function bounded(view: View): View {
-  const scale = clamp(view.scale, 1, MAX_SCALE);
+/** `view` kept in bounds: no further out than fitted, no further in than `furthest`, and never showing past the drawing's edges. */
+export function bounded(view: View, furthest = MAX_SCALE): View {
+  const scale = clamp(view.scale, 1, furthest);
   return { x: clamp(view.x, 1 - scale, 0), y: clamp(view.y, 1 - scale, 0), scale };
 }
 
@@ -80,15 +78,46 @@ export function placeOf(view: View, shown: Rect, clientX: number, clientY: numbe
 }
 
 /** `view` zoomed by `factor` about `at`, which stays where it is on the page. */
-export function zoomAt(view: View, at: Fraction, factor: number): View {
-  const scale = clamp(view.scale * factor, 1, MAX_SCALE);
+export function zoomAt(view: View, at: Fraction, factor: number, furthest = MAX_SCALE): View {
+  const scale = clamp(view.scale * factor, 1, furthest);
   const ratio = scale / view.scale;
-  return bounded({ x: at.x - (at.x - view.x) * ratio, y: at.y - (at.y - view.y) * ratio, scale });
+  return bounded(
+    { x: at.x - (at.x - view.x) * ratio, y: at.y - (at.y - view.y) * ratio, scale },
+    furthest,
+  );
 }
 
 /** `view` moved by `dx` and `dy`, as fractions of the drawing's place. */
-export function panBy(view: View, dx: number, dy: number): View {
-  return bounded({ ...view, x: view.x + dx, y: view.y + dy });
+export function panBy(view: View, dx: number, dy: number, furthest = MAX_SCALE): View {
+  return bounded({ ...view, x: view.x + dx, y: view.y + dy }, furthest);
+}
+
+/** A width and a height. */
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** How many CSS pixels a drawing's unit takes when the whole of it is fitted to `place`. */
+export function fittedScale(place: Size, drawing: Size): number {
+  return Math.min(place.width / drawing.width, place.height / drawing.height);
+}
+
+/** The view of a drawing, fitted to and centred in `place`, that fills the place with the part of it in `region`. */
+export function viewOnto(
+  place: Size,
+  drawing: Size,
+  region: Size & { readonly x: number; readonly y: number },
+  furthest = MAX_SCALE,
+): View {
+  const unit = fittedScale(place, drawing);
+  const scale = fittedScale(place, region) / unit;
+  // Where the region's middle is along one side of the place, as a fraction of it, unzoomed.
+  const along = (room: number, length: number, middle: number) =>
+    0.5 + ((middle - length / 2) * unit) / room;
+  const x = along(place.width, drawing.width, region.x + region.width / 2);
+  const y = along(place.height, drawing.height, region.y + region.height / 2);
+  return bounded({ x: 0.5 - x * scale, y: 0.5 - y * scale, scale }, furthest);
 }
 
 /** How near its place's edge, as a fraction of the place, what is brought into view may be. */
@@ -116,14 +145,4 @@ export function bringInto(view: View, from: Fraction, to: Fraction): View {
 export function wheelFactor(deltaY: number, deltaMode: number, pinch: boolean): number {
   const pixels = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY;
   return Math.exp(-pixels * (pinch ? 0.01 : 0.0015));
-}
-
-/** Where a part at `start` in the drawing is on its place, under `view`. */
-export function viewedStart(start: ZoomStart, view: View): ZoomStart {
-  return {
-    x: start.x * view.scale + view.x,
-    y: start.y * view.scale + view.y,
-    scaleX: start.scaleX * view.scale,
-    scaleY: start.scaleY * view.scale,
-  };
 }

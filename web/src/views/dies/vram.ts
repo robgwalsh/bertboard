@@ -97,7 +97,6 @@ export function vramDie({ snapshot, cycle, v, pages }: VramInput): Die<VramBlock
           ],
           facts: [{ label: "Shown", value: shown }],
         },
-        opens: false,
       };
     }),
   };

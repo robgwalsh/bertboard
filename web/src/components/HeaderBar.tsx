@@ -1,10 +1,9 @@
 import { useRef, type ReactNode } from "react";
-import { BarMenu } from "./BarMenu";
+import { BarMenu, type BarMenuItem } from "./BarMenu";
 import { BuildStatus } from "./BuildControls";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ControlsDialog } from "./ControlsDialog";
 import { DownloadMenu } from "./DownloadMenu";
-import { SaveControls } from "./SaveControls";
 import { useSessionState } from "./session-context";
 import { useWorkbenchState } from "./workbench-context";
 
@@ -35,6 +34,8 @@ interface HeaderBarProps {
   /** Whether the Pixel Provenance tool is on: its window open, the screen picking pixels. */
   readonly pixelTool: boolean;
   readonly onTogglePixelTool: () => void;
+  /** Opens Board Paint, the editor for a traced board's reading. */
+  readonly onOpenPaint: () => void;
 }
 
 /** A spanner, for the Tools menu. */
@@ -52,6 +53,16 @@ function Crosshair() {
     <svg viewBox="0 0 16 16" aria-hidden="true" className="bar-menu__icon">
       <circle cx="8" cy="8" r="5" />
       <path d="M8 1v4M8 11v4M1 8h4M11 8h4" />
+    </svg>
+  );
+}
+
+/** A brush, for Board Paint. */
+function Brush() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="bar-menu__icon">
+      <path d="M13.5 2.5 7 9l-1.5-.2L5.3 10.5 12 4z" />
+      <path d="M5.3 10.5c-1.6 0-2 1.2-2 2 0 .7-.5 1-1 1.2 1.6.6 4.3-.2 4.3-2z" />
     </svg>
   );
 }
@@ -133,11 +144,11 @@ function Opened({ dialog, button, name, onClose }: OpenedProps) {
 /**
  * The controls along the top, floating over the page: the Play and Build
  * buttons, the one that what is open belongs to joined to its name and a
- * close button; the Learn button; the battery save, the keys, and, once a
- * game is loaded, the Download and Tools menus; and, once something is open,
- * one strip at the right of switches for the code and the Hardware panel. They are as large as Play and Build, and
- * take turns. With nothing open the page is the Hardware panel, so there is
- * nothing to switch.
+ * close button; the Learn button; the keys, the Download menu once a game is
+ * loaded, and the Tools menu; and, once something is open, one strip at the
+ * right of switches for the code and the Hardware panel. They are as large as
+ * Play and Build, and take turns. With nothing open the page is the Hardware
+ * panel, so there is nothing to switch.
  */
 export function HeaderBar({
   working,
@@ -149,6 +160,7 @@ export function HeaderBar({
   onToggleHardware,
   pixelTool,
   onTogglePixelTool,
+  onOpenPaint,
 }: HeaderBarProps) {
   const { project } = useWorkbenchState();
   const { program } = useSessionState();
@@ -170,16 +182,16 @@ export function HeaderBar({
         )}
         <Launch dialog="learn" onOpen={onOpen} />
         {project !== undefined && <BuildStatus />}
-        <SaveControls />
         <div className="strip">
           <ControlsDialog />
         </div>
-        {program !== undefined && (
-          <>
-            <DownloadMenu key={program.id} program={program} />
-            <ToolsMenu pixelTool={pixelTool} onTogglePixelTool={onTogglePixelTool} />
-          </>
-        )}
+        {program !== undefined && <DownloadMenu key={program.id} program={program} />}
+        <ToolsMenu
+          game={program !== undefined}
+          pixelTool={pixelTool}
+          onTogglePixelTool={onTogglePixelTool}
+          onOpenPaint={onOpenPaint}
+        />
       </div>
       {working && (
         <div className="app-bar__group app-bar__group--end">
@@ -207,24 +219,35 @@ export function HeaderBar({
   );
 }
 
-type ToolsMenuProps = Pick<HeaderBarProps, "pixelTool" | "onTogglePixelTool">;
+interface ToolsMenuProps extends Pick<
+  HeaderBarProps,
+  "pixelTool" | "onTogglePixelTool" | "onOpenPaint"
+> {
+  /** Whether a game is loaded, for the tools that work on one. */
+  readonly game: boolean;
+}
 
-/** The square Tools button, and the dropdown of tools it opens. */
-function ToolsMenu({ pixelTool, onTogglePixelTool }: ToolsMenuProps) {
+/** The square Tools button, and the dropdown of tools it opens: those for the running game only while there is one. */
+function ToolsMenu({ game, pixelTool, onTogglePixelTool, onOpenPaint }: ToolsMenuProps) {
+  const pixel: BarMenuItem = {
+    label: "Pixel Provenance",
+    title: "Explain a pixel: pick one on the console's screen",
+    icon: <Crosshair />,
+    checked: pixelTool,
+    onSelect: onTogglePixelTool,
+  };
+  const paint: BarMenuItem = {
+    label: "Board Paint",
+    title: "Paint corrections on a traced board's reading",
+    icon: <Brush />,
+    onSelect: onOpenPaint,
+  };
   return (
     <BarMenu
       label="Tools"
       icon={<Spanner />}
       active={pixelTool}
-      items={[
-        {
-          label: "Pixel Provenance",
-          title: "Explain a pixel: pick one on the console's screen",
-          icon: <Crosshair />,
-          checked: pixelTool,
-          onSelect: onTogglePixelTool,
-        },
-      ]}
+      items={game ? [pixel, paint] : [paint]}
     />
   );
 }

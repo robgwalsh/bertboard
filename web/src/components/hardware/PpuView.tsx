@@ -1,6 +1,6 @@
 import type { PpuState } from "../../chip-state";
 import type { Rgb } from "../../emulator";
-import { dollar } from "../../views/dies/die";
+import { bit, dollar } from "../../views/dies/die";
 import { PPU_PLAN } from "../../views/dies/ppu-floorplan";
 import {
   PRE_RENDER_LINE,
@@ -12,8 +12,10 @@ import {
   sprites,
   type PpuBlock,
 } from "../../views/dies/ppu";
+import { ppuLevels } from "../../views/dies/runs";
 import type { ChipViewProps } from "./chip-view";
-import { DieWithRegisters } from "./DieWithRegisters";
+import { OpenedChip } from "./OpenedChip";
+import { Registers } from "./Registers";
 
 const DOTS = 341;
 const LINES = 262;
@@ -49,54 +51,33 @@ function BeamDiagram({ scanline, dot }: { readonly scanline: number; readonly do
   );
 }
 
-const FLAGS = (sprite: ReturnType<typeof sprites>[number]): string =>
-  [sprite.behind && "behind", sprite.flipX && "flip X", sprite.flipY && "flip Y"]
-    .filter((flag) => flag !== false)
-    .join(", ");
-
-/** OAM's 64 sprites, those on the beam's line marked, those parked off screen dimmed. */
-function SpriteTable({ ppu }: { readonly ppu: PpuState }) {
+/** The sprites in OAM where they are on the picture, those on the beam's line marked. */
+function SpriteMap({ ppu }: { readonly ppu: PpuState }) {
   const onLine = new Set(ppu.lineSprites);
+  const height = bit(ppu.control, 5) ? 16 : 8;
+  const shown = sprites(ppu.oam).filter((sprite) => !sprite.hidden);
+  const about = `${String(shown.length)} of 64 sprites on the picture`;
   return (
-    <section className="registers-table" aria-label="OAM">
-      <h3 className="registers-table__title">OAM: 64 sprites</h3>
-      <p className="registers-table__summary">
-        Each sprite is four bytes: Y (one less than its top line), tile, attributes and X. Sprites
-        with Y of $EF or more are below the picture, which is how games hide them.
-      </p>
-      <table className="sprite-table">
-        <thead>
-          <tr>
-            <th scope="col">#</th>
-            <th scope="col">Y</th>
-            <th scope="col">Tile</th>
-            <th scope="col">X</th>
-            <th scope="col">Palette</th>
-            <th scope="col">Flags</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sprites(ppu.oam).map((sprite) => (
-            <tr
-              key={sprite.index}
-              className={[
-                sprite.hidden && "sprite-table--hidden",
-                onLine.has(sprite.index) && "sprite-table--line",
-              ]
-                .filter((name) => name !== false)
-                .join(" ")}
-            >
-              <th scope="row">{sprite.index}</th>
-              <td>{sprite.y}</td>
-              <td>{dollar(sprite.tile, 2)}</td>
-              <td>{sprite.x}</td>
-              <td>{4 + sprite.palette}</td>
-              <td>{FLAGS(sprite)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+    <figure className="sprite-map">
+      <svg viewBox="0 0 256 240" role="img" aria-label={about}>
+        <rect width="256" height="240" className="sprite-map__picture" />
+        {shown.map((sprite) => (
+          <rect
+            key={sprite.index}
+            x={sprite.x}
+            y={sprite.y + 1}
+            width="8"
+            height={height}
+            className={
+              onLine.has(sprite.index)
+                ? "sprite-map__sprite sprite-map__sprite--line"
+                : "sprite-map__sprite"
+            }
+          />
+        ))}
+      </svg>
+      <figcaption>{about}</figcaption>
+    </figure>
   );
 }
 
@@ -109,12 +90,7 @@ function PaletteSwatches({
   readonly colours: readonly Rgb[];
 }) {
   return (
-    <section className="registers-table" aria-label="Palette RAM">
-      <h3 className="registers-table__title">Palette RAM, $3F00–$3F1F</h3>
-      <p className="registers-table__summary">
-        Entry 0 of palette 0 is the backdrop, drawn wherever nothing opaque is. Entry 0 of the other
-        palettes is never drawn: their colour 0 is transparent.
-      </p>
+    <section aria-label="Palette RAM">
       <div className="palettes">
         {[0, 1, 2, 3, 4, 5, 6, 7].map((palette) => (
           <div key={palette} className="palettes__palette">
@@ -142,43 +118,42 @@ function PaletteSwatches({
   );
 }
 
-/** Inside the 2C02: its register port, scroll registers, pipelines and memories. */
-export function PpuView({
-  snapshot,
-  traffic,
-  chips,
-  cycle,
-  inspector,
-  partProps,
-  hovered,
-}: ChipViewProps) {
+/** Inside the 2C02, its package cut open on its die: its register port, scroll registers, pipelines and memories. */
+export function PpuView({ snapshot, traffic, chips, cycle, inspector, tips }: ChipViewProps) {
   const ppu = chips.ppu;
+  const groups = ppuGroups(ppu);
   const scanline = cycle?.scanline ?? ppu.scanline;
   const dot = cycle?.dot ?? ppu.dot;
   const rendering = cycle?.rendering ?? (ppu.mask & 0x18) !== 0;
   return (
-    <DieWithRegisters<PpuBlock>
+    <OpenedChip<PpuBlock>
+      levels={cycle && [ppuLevels(cycle)]}
       die={ppuDie({ snapshot, traffic, cycle, ppu })}
       label="The 2C02's die: each unit lit where the beam and the selected cycle had it at work"
-      initial="port"
-      groups={ppuGroups(ppu)}
-      lead={
-        <div className="beam-row">
-          <BeamDiagram scanline={scanline} dot={dot} />
-          <p className="beam-row__text">
-            Line {scanline}, dot {dot}. {phaseText(beamPhase(scanline, dot, rendering), scanline)}
-          </p>
-        </div>
-      }
-      more={(focused) =>
-        focused === "oam" ? (
-          <SpriteTable ppu={ppu} />
-        ) : focused === "palette" ? (
-          <PaletteSwatches ppu={ppu} colours={inspector.palette} />
-        ) : null
-      }
-      partProps={partProps}
-      hovered={hovered}
+      details={(unit, only) => {
+        switch (unit) {
+          case "port":
+          case "scroll":
+            return <Registers group={groups[unit]} only={only} />;
+          case "oam":
+            return <SpriteMap ppu={ppu} />;
+          case "palette":
+            return <PaletteSwatches ppu={ppu} colours={inspector.palette} />;
+          case "video":
+            return (
+              <div className="beam-row">
+                <BeamDiagram scanline={scanline} dot={dot} />
+                <p className="beam-row__text">
+                  Line {scanline}, dot {dot}.{" "}
+                  {phaseText(beamPhase(scanline, dot, rendering), scanline)}
+                </p>
+              </div>
+            );
+          default:
+            return null;
+        }
+      }}
+      tips={tips}
       plan={PPU_PLAN}
     />
   );

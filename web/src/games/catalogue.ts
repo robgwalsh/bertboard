@@ -10,7 +10,6 @@ import type { OpenedFile } from "../files";
 export interface GameManifest {
   readonly title: string;
   readonly description: string;
-  readonly controls: string;
 }
 
 /** A file of a game's project: its path, starting with the game's folder, and where to fetch it. */
@@ -33,7 +32,7 @@ export type ByteLoader = (url: string) => Promise<Uint8Array>;
 /**
  * Reads a `game.json`.
  *
- * @throws Error if it is not JSON with a string title, description and controls
+ * @throws Error if it is not JSON with a string title and description
  */
 export function parseManifest(text: string): GameManifest {
   const value: unknown = JSON.parse(text);
@@ -43,13 +42,11 @@ export function parseManifest(text: string): GameManifest {
     "title" in value &&
     typeof value.title === "string" &&
     "description" in value &&
-    typeof value.description === "string" &&
-    "controls" in value &&
-    typeof value.controls === "string"
+    typeof value.description === "string"
   ) {
-    return { title: value.title, description: value.description, controls: value.controls };
+    return { title: value.title, description: value.description };
   }
-  throw new Error("game.json needs a title, a description and controls, each a string");
+  throw new Error("game.json needs a title and a description, each a string");
 }
 
 /** The folder and file name at the end of a path: `games/gorlorn/gorlorn.s` gives `gorlorn` and `gorlorn.s`. */

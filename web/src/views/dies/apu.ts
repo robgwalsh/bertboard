@@ -1,7 +1,7 @@
 /**
- * The APU, the sound half of the 2A03, as the Hardware panel draws it: its
- * five channels, the frame counter and the length counters, on its corner
- * of the die (`apu-floorplan.ts`), each channel's registers decoded, with
+ * The APU, the sound half of the 2A03, which is one chip with the CPU: its
+ * five channels, the frame counter and the length counters, on its side
+ * of the die (`cpu-floorplan.ts`), each channel's registers decoded, with
  * the pitch its timer makes.
  *
  * - https://www.nesdev.org/wiki/APU
@@ -14,21 +14,7 @@
  */
 
 import type { ApuState, EnvelopeState, LengthState, PulseState } from "../../chip-state";
-import type { FrameSnapshot } from "../../emulator";
-import { AccessKind } from "../../trace/events";
-import {
-  countEvents,
-  dollar,
-  field,
-  heatOf,
-  row,
-  yesNo,
-  type CycleAt,
-  type Die,
-  type Field,
-  type RegisterGroup,
-} from "./die";
-import { APU_BLOCKS, APU_BOXES, APU_DIE_HEIGHT, APU_DIE_WIDTH } from "./apu-floorplan";
+import { dollar, field, row, yesNo, type Field, type RegisterGroup } from "./die";
 import type { PartInfo } from "../hardware-parts";
 
 export type ApuBlock =
@@ -87,20 +73,6 @@ export function apuBlockOf(addr: number): ApuBlock | undefined {
   return undefined;
 }
 
-/** The block a cycle used: a register write, a `$4015` read, or a sample fetch. */
-export function apuBlockUsed(cycle: CycleAt): ApuBlock | undefined {
-  if (cycle.kind === AccessKind.DmcRead || cycle.kind === AccessKind.DmcHalted) {
-    return "dmc";
-  }
-  if (cycle.kind === AccessKind.Write) {
-    return apuBlockOf(cycle.addr);
-  }
-  if (cycle.kind === AccessKind.Read && cycle.addr === 0x4015) {
-    return "length";
-  }
-  return undefined;
-}
-
 function envelopeFields(envelope: EnvelopeState): Field[] {
   return [
     field(
@@ -145,31 +117,17 @@ function pulseGroup(pulse: PulseState, base: number, number: 1 | 2): RegisterGro
     (sweep.enabled ? 0x80 : 0) | (sweep.period << 4) | (sweep.negate ? 0x08 : 0) | sweep.shift;
   return {
     title: `Pulse ${String(number)}`,
-    summary:
-      "A square wave: the duty sets its tone, the timer its pitch, the envelope its volume, and the sweep can bend its pitch.",
     rows: [
-      row(
-        address(0),
-        "Duty, envelope",
-        dollar(envelopeByte(pulse.duty, envelope), 2),
-        [
-          field("7–6", "Duty", `${String(DUTY_PERCENT[pulse.duty] ?? 0)}% high`),
-          ...envelopeFields(envelope),
-        ],
-        "write-only: as last written",
-      ),
-      row(
-        address(1),
-        "Sweep",
-        dollar(sweepByte, 2),
-        [
-          field("7", "Enabled", yesNo(sweep.enabled)),
-          field("6–4", "Period", `every ${String(sweep.period + 1)} half frames`),
-          field("3", "Negate", sweep.negate ? "pitch bends up" : "pitch bends down"),
-          field("2–0", "Shift", `the period changes by itself ÷ ${String(1 << sweep.shift)}`),
-        ],
-        "write-only: as last written",
-      ),
+      row(address(0), "Duty, envelope", dollar(envelopeByte(pulse.duty, envelope), 2), [
+        field("7–6", "Duty", `${String(DUTY_PERCENT[pulse.duty] ?? 0)}% high`),
+        ...envelopeFields(envelope),
+      ]),
+      row(address(1), "Sweep", dollar(sweepByte, 2), [
+        field("7", "Enabled", yesNo(sweep.enabled)),
+        field("6–4", "Period", `every ${String(sweep.period + 1)} half frames`),
+        field("3", "Negate", sweep.negate ? "pitch bends up" : "pitch bends down"),
+        field("2–0", "Shift", `the period changes by itself ÷ ${String(1 << sweep.shift)}`),
+      ]),
       row(
         `${address(2)}/${address(3)}`,
         "Timer",
@@ -193,18 +151,10 @@ export function apuGroups(apu: ApuState): Record<ApuBlock, RegisterGroup> {
     (channel) => channel?.length.enabled ?? false,
   );
   return {
-    pulse1:
-      pulse1 === undefined
-        ? { title: "Pulse 1", summary: "", rows: [] }
-        : pulseGroup(pulse1, 0x4000, 1),
-    pulse2:
-      pulse2 === undefined
-        ? { title: "Pulse 2", summary: "", rows: [] }
-        : pulseGroup(pulse2, 0x4004, 2),
+    pulse1: pulse1 === undefined ? { title: "Pulse 1", rows: [] } : pulseGroup(pulse1, 0x4000, 1),
+    pulse2: pulse2 === undefined ? { title: "Pulse 2", rows: [] } : pulseGroup(pulse2, 0x4004, 2),
     triangle: {
       title: "Triangle",
-      summary:
-        "A fixed-volume triangle wave, an octave below a pulse with the same period. The linear counter times notes finely; there is no volume control.",
       rows: [
         row(
           "$4008",
@@ -218,7 +168,6 @@ export function apuGroups(apu: ApuState): Record<ApuBlock, RegisterGroup> {
               `${String(triangle.linearReload)} quarter frames; now at ${String(triangle.linearCounter)}`,
             ),
           ],
-          "write-only: as last written",
         ),
         row("$400A/$400B", "Timer", dollar(triangle.timerPeriod, 3), [
           field("10–0", "Pitch", pitch(triangleHz(triangle.timerPeriod))),
@@ -229,15 +178,12 @@ export function apuGroups(apu: ApuState): Record<ApuBlock, RegisterGroup> {
     },
     noise: {
       title: "Noise",
-      summary:
-        "A 15-bit shift register clocked at one of 16 rates: hiss for drums and explosions, or a short metallic loop.",
       rows: [
         row(
           "$400C",
           "Envelope",
           dollar(envelopeByte(0, noise.envelope), 2),
           envelopeFields(noise.envelope),
-          "write-only: as last written",
         ),
         row("$400E", "Mode, period", noise.short ? "short" : "long", [
           field("7", "Mode", noise.short ? "short: a 93-step metallic loop" : "long: hiss"),
@@ -250,8 +196,6 @@ export function apuGroups(apu: ApuState): Record<ApuBlock, RegisterGroup> {
     },
     dmc: {
       title: "DMC",
-      summary:
-        "The sample player: it fetches bytes from the cartridge by DMA and plays them a bit at a time, each bit stepping the level up or down by 2.",
       rows: [
         row("$4010", "Flags, rate", `${Math.round(dmcRate).toLocaleString("en-US")} bits/s`, [
           field("7", "IRQ", dmc.irqEnabled ? "on at the end of a sample" : "off"),
@@ -266,8 +210,6 @@ export function apuGroups(apu: ApuState): Record<ApuBlock, RegisterGroup> {
     },
     "frame-counter": {
       title: "Frame counter",
-      summary:
-        "The APU's slow clock: four times a frame it steps the envelopes and the triangle's linear counter, twice it steps the length counters and sweeps.",
       rows: [
         row("$4017", "Mode", frameCounter.fiveStep ? "5-step" : "4-step", [
           field(
@@ -289,8 +231,6 @@ export function apuGroups(apu: ApuState): Record<ApuBlock, RegisterGroup> {
     },
     length: {
       title: "Length counters and status",
-      summary:
-        "$4015 switches each channel on or off and reports which still have length left: a channel's length counter silences it when it runs out, unless halted.",
       rows: [
         row(
           "$4015",
@@ -310,15 +250,8 @@ export function apuGroups(apu: ApuState): Record<ApuBlock, RegisterGroup> {
   };
 }
 
-/** What the APU view needs. */
-export interface ApuInput {
-  readonly snapshot: FrameSnapshot;
-  readonly cycle: CycleAt | undefined;
-  readonly apu: ApuState;
-}
-
 /** What a channel is playing, in a few words. */
-export function waveLine(output: number, length: LengthState): string {
+function waveLine(output: number, length: LengthState): string {
   if (!length.enabled) {
     return "off";
   }
@@ -326,18 +259,18 @@ export function waveLine(output: number, length: LengthState): string {
 }
 
 /** Each unit's tooltip. */
-const INFO: Readonly<Record<ApuBlock, PartInfo>> = {
+export const APU_INFO: Readonly<Record<ApuBlock, PartInfo>> = {
   pulse1: {
     name: "Pulse channel 1",
-    part: "$4000–$4003",
+    part: "APU, $4000–$4003",
     paragraphs: [
-      "A square wave with four duty cycles, a volume envelope, a length counter and a sweep unit that slides the pitch. Most NES melodies are played on the two pulses. On the die it is pulse 2's mirror image, its sweep's adders on the inner side.",
+      "A square wave with four duty cycles, a volume envelope, a length counter and a sweep unit that slides the pitch; the sweep is a barrel shifter and an adder, which take up half of it. Most NES melodies are played on the two pulses. On the die it is pulse 2's mirror image.",
     ],
     facts: [{ label: "Range", value: "about 54 Hz to 12 kHz" }],
   },
   pulse2: {
     name: "Pulse channel 2",
-    part: "$4004–$4007",
+    part: "APU, $4004–$4007",
     paragraphs: [
       "The second square wave, the same as the first but for one detail of its sweep: it adds the two's complement when bending up, pulse 1 the one's complement, so their pitches bend a hair apart.",
     ],
@@ -345,7 +278,7 @@ const INFO: Readonly<Record<ApuBlock, PartInfo>> = {
   },
   triangle: {
     name: "Triangle channel",
-    part: "$4008–$400B",
+    part: "APU, $4008–$400B",
     paragraphs: [
       "A 32-step triangle wave with no volume control, usually the bass line. Its linear counter gives finer note lengths than the length counter.",
     ],
@@ -353,7 +286,7 @@ const INFO: Readonly<Record<ApuBlock, PartInfo>> = {
   },
   noise: {
     name: "Noise channel",
-    part: "$400C–$400F",
+    part: "APU, $400C–$400F",
     paragraphs: [
       "Pseudo-random bits from a 15-bit shift register (the LFSR), for drums, wind and explosions. Its timer's period comes from a table of 16 (the lookup); short mode feeds back from another bit for a metallic tone.",
     ],
@@ -361,15 +294,15 @@ const INFO: Readonly<Record<ApuBlock, PartInfo>> = {
   },
   dmc: {
     name: "Delta modulation channel",
-    part: "$4010–$4013",
+    part: "APU, $4010–$4013",
     paragraphs: [
-      "Plays 1-bit delta samples from the cartridge, fetched by sample DMA: drums, voices. Its buffer holds the next byte while the shift register plays the last. Writing $4011 sets the level directly, which some games use to play raw samples.",
+      "Plays 1-bit delta samples from the cartridge, fetched by sample DMA: drums, voices. Its buffer holds the next byte while the shift register plays the last. Its parts are scattered between the triangle, the noise and the DMA units. Writing $4011 sets the level directly, which some games use to play raw samples.",
     ],
     facts: [{ label: "Level", value: "7 bits, 0–127" }],
   },
   "frame-counter": {
     name: "Frame counter",
-    part: "$4017",
+    part: "APU, $4017",
     paragraphs: [
       "Divides the CPU clock down to about 240 Hz with a shift register (the LFSR) and steps the envelopes, sweeps and length counters. In 4-step mode it can raise an IRQ every frame.",
     ],
@@ -377,10 +310,10 @@ const INFO: Readonly<Record<ApuBlock, PartInfo>> = {
   },
   length: {
     name: "Length counters and status",
-    part: "$4015",
+    part: "APU, $4015",
     paragraphs: [
-      "The four length counters side by side, each loaded from a shared table of 32 lengths when its channel's last register is written, and counted down twice a frame. $4015 switches channels on and off and reads back which still have length left.",
-      "The channels are mixed apart from here, in two DACs: the pulses' near the top edge, the other three's at the left, each wired to its own pin.",
+      "The four length counters in a stack (from the bottom: noise, triangle, pulse 2, pulse 1), each loaded from a shared table of 32 lengths above them when its channel's last register is written, and counted down twice a frame. $4015 switches channels on and off and reads back which still have length left.",
+      "The channels are mixed apart from here, in two DACs: the pulses' and the other three's, each wired to its own pin.",
     ],
     facts: [],
   },
@@ -398,7 +331,7 @@ function pulseLines(pulse: PulseState | undefined, registers: string): string[] 
 }
 
 /** The APU's units: the lines under each one's name. */
-function apuLines(apu: ApuState): Record<ApuBlock, readonly string[]> {
+export function apuLines(apu: ApuState): Record<ApuBlock, readonly string[]> {
   const [pulse1, pulse2] = apu.pulse;
   const { triangle, noise, dmc } = apu;
   const count = (length: LengthState | undefined) =>
@@ -430,7 +363,8 @@ function apuLines(apu: ApuState): Record<ApuBlock, readonly string[]> {
   };
 }
 
-const TITLES: Readonly<Record<ApuBlock, string>> = {
+/** The units' names on the die. */
+export const APU_TITLES: Readonly<Record<ApuBlock, string>> = {
   pulse1: "Pulse 1",
   pulse2: "Pulse 2",
   "frame-counter": "Frame counter",
@@ -439,27 +373,3 @@ const TITLES: Readonly<Record<ApuBlock, string>> = {
   dmc: "DMC",
   length: "Length counters",
 };
-
-/** The APU as its corner of the 2A03's die. */
-export function apuDie({ snapshot, cycle, apu }: ApuInput): Die<ApuBlock> {
-  const counts = countEvents<ApuBlock>(snapshot, (addr, kind) =>
-    kind === AccessKind.DmcRead ? "dmc" : kind === AccessKind.Write ? apuBlockOf(addr) : undefined,
-  );
-  const used = cycle === undefined ? undefined : apuBlockUsed(cycle);
-  const lines = apuLines(apu);
-  return {
-    width: APU_DIE_WIDTH,
-    height: APU_DIE_HEIGHT,
-    blocks: APU_BLOCKS.map((id) => ({
-      id,
-      ...APU_BOXES[id],
-      tone: "apu",
-      title: TITLES[id],
-      lines: lines[id],
-      lit: used === id,
-      heat: heatOf(counts.get(id) ?? 0),
-      info: INFO[id],
-      opens: false,
-    })),
-  };
-}

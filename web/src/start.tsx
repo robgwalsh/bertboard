@@ -23,6 +23,7 @@ import { SessionContext } from "./components/session-context";
 import { WorkbenchContext } from "./components/workbench-context";
 import { EmulatorModule } from "./emulator";
 import { fetchBytes } from "./games/catalogue";
+import { GAMES } from "./games/catalogue";
 import { indexedDbLibraryStore } from "./library/browser-library";
 import { logPlays } from "./library/play-log";
 import { gameRunner } from "./library/runner";
@@ -60,6 +61,7 @@ export function starter(
     );
     void workbench.restore();
     const library = new Library({
+      games: GAMES,
       store: indexedDbLibraryStore(indexedDB),
       states: browserPlatform.states,
       runner: gameRunner(session, workbench),

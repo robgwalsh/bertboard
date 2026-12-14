@@ -1,0 +1,9 @@
+{
+  "about": "The colours of a tracer's reading of a board, by index: what a pixel of reading.png or of a board's paint says. The first is not a colour to paint with: in a reading it is where nothing is traced, in the paint where the tracer's reading stands. Read by scripts/boardtrace/paint.py and by the app's Board Paint tool, so the two cannot disagree. Each rgb is red, green, blue.",
+  "colours": [
+    { "name": "none", "label": "Not traced", "rgb": [0, 0, 0] },
+    { "name": "bare", "label": "Bare board", "rgb": [20, 70, 46] },
+    { "name": "copper", "label": "Copper", "rgb": [86, 150, 92] },
+    { "name": "metal", "label": "Metal", "rgb": [180, 190, 190] }
+  ]
+}

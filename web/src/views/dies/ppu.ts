@@ -14,7 +14,7 @@
 import type { PpuState } from "../../chip-state";
 import type { FrameSnapshot } from "../../emulator";
 import type { FrameTraffic } from "../../trace/traffic";
-import { PPU_BLOCKS, PPU_BOXES, PPU_DIE_HEIGHT, PPU_DIE_WIDTH } from "./ppu-floorplan";
+import { PPU_BLOCKS, PPU_PLAN, PPU_UNITS } from "./ppu-floorplan";
 import { AccessKind } from "../../trace/events";
 import {
   binary8,
@@ -170,51 +170,34 @@ function loopyFields(value: number): ReturnType<typeof field>[] {
   ];
 }
 
-/** The register tables of each PPU block. */
-export function ppuGroups(
-  ppu: PpuState,
-): Record<Exclude<PpuBlock, "oam" | "palette">, RegisterGroup> {
+/** The registers of the PPU's blocks that hold any. */
+export function ppuGroups(ppu: PpuState): Record<"port" | "scroll", RegisterGroup> {
   const { control, mask, status } = ppu;
-  const lastWritten = "write-only: as last written";
   return {
     port: {
       title: "Registers",
-      summary:
-        "The CPU reaches the PPU only through these eight registers, repeated every 8 bytes up to $3FFF.",
       rows: [
-        row(
-          "$2000",
-          "PPUCTRL",
-          `${dollar(control, 2)} ${binary8(control)}`,
-          [
-            field("7", "NMI", bit(control, 7) ? "on: NMI at vertical blank" : "off"),
-            field("6", "EXT", bit(control, 6) ? "output" : "input (unused on the NES)"),
-            field("5", "Sprite size", bit(control, 5) ? "8 × 16" : "8 × 8"),
-            field("4", "Background tiles", bit(control, 4) ? "$1000" : "$0000"),
-            field("3", "Sprite tiles", bit(control, 3) ? "$1000" : "$0000"),
-            field("2", "$2007 step", bit(control, 2) ? "32: down a row" : "1: across"),
-            field("1–0", "Nametable", dollar(0x2000 + bits(control, 1, 0) * 0x400, 4)),
-          ],
-          lastWritten,
-        ),
-        row(
-          "$2001",
-          "PPUMASK",
-          `${dollar(mask, 2)} ${binary8(mask)}`,
-          [
-            field(
-              "7–5",
-              "Emphasis",
-              ["blue", "green", "red"].filter((_, i) => bit(mask, 7 - i)).join(", ") || "none",
-            ),
-            field("4", "Sprites", bit(mask, 4) ? "shown" : "hidden"),
-            field("3", "Background", bit(mask, 3) ? "shown" : "hidden"),
-            field("2", "Sprites, left 8", bit(mask, 2) ? "shown" : "hidden"),
-            field("1", "Background, left 8", bit(mask, 1) ? "shown" : "hidden"),
-            field("0", "Greyscale", yesNo(bit(mask, 0))),
-          ],
-          lastWritten,
-        ),
+        row("$2000", "PPUCTRL", `${dollar(control, 2)} ${binary8(control)}`, [
+          field("7", "NMI", bit(control, 7) ? "on: NMI at vertical blank" : "off"),
+          field("6", "EXT", bit(control, 6) ? "output" : "input (unused on the NES)"),
+          field("5", "Sprite size", bit(control, 5) ? "8 × 16" : "8 × 8"),
+          field("4", "Background tiles", bit(control, 4) ? "$1000" : "$0000"),
+          field("3", "Sprite tiles", bit(control, 3) ? "$1000" : "$0000"),
+          field("2", "$2007 step", bit(control, 2) ? "32: down a row" : "1: across"),
+          field("1–0", "Nametable", dollar(0x2000 + bits(control, 1, 0) * 0x400, 4)),
+        ]),
+        row("$2001", "PPUMASK", `${dollar(mask, 2)} ${binary8(mask)}`, [
+          field(
+            "7–5",
+            "Emphasis",
+            ["blue", "green", "red"].filter((_, i) => bit(mask, 7 - i)).join(", ") || "none",
+          ),
+          field("4", "Sprites", bit(mask, 4) ? "shown" : "hidden"),
+          field("3", "Background", bit(mask, 3) ? "shown" : "hidden"),
+          field("2", "Sprites, left 8", bit(mask, 2) ? "shown" : "hidden"),
+          field("1", "Background, left 8", bit(mask, 1) ? "shown" : "hidden"),
+          field("0", "Greyscale", yesNo(bit(mask, 0))),
+        ]),
         row(
           "$2002",
           "PPUSTATUS",
@@ -240,8 +223,6 @@ export function ppuGroups(
           [],
           "the OAM byte at OAMADDR",
         ),
-        row("$2005", "PPUSCROLL", "see Scroll", [], "two writes: X, then Y, into t and x"),
-        row("$2006", "PPUADDR", "see Scroll", [], "two writes: high, then low, into t, then v"),
         row(
           "$2007",
           "PPUDATA",
@@ -253,8 +234,6 @@ export function ppuGroups(
     },
     scroll: {
       title: "Scroll registers",
-      summary:
-        "Four internal registers, named v, t, x and w on NESdev. While rendering, v is the address of the tile being fetched; the CPU's scroll and address writes go to t, which the PPU copies into v at set dots.",
       rows: [
         row(undefined, "v", dollar(ppu.v, 4), loopyFields(ppu.v), "the current address"),
         row(undefined, "t", dollar(ppu.t, 4), loopyFields(ppu.t), "the scroll the CPU wrote"),
@@ -276,115 +255,24 @@ export function ppuGroups(
         ),
       ],
     },
-    background: {
-      title: "Background",
-      summary:
-        "Every 8 dots the PPU fetches a nametable byte, an attribute byte and two pattern bytes, and loads them into 16-bit shift registers that put out a pixel a dot.",
-      rows: [
-        row(undefined, "Tile table", bit(control, 4) ? "$1000" : "$0000"),
-        row(undefined, "Shown", yesNo(bit(mask, 3))),
-        row(
-          undefined,
-          "Fetching from",
-          dollar(0x2000 | (ppu.v & 0x0fff), 4),
-          [],
-          "nametable byte at v",
-        ),
-      ],
-    },
-    evaluation: {
-      title: "Sprite evaluation",
-      summary:
-        "On dots 65–256 of each line the PPU scans all 64 sprites for the ones on the next line and copies up to eight into secondary OAM.",
-      rows: [
-        row(undefined, "Size", bit(control, 5) ? "8 × 16" : "8 × 8"),
-        row(
-          undefined,
-          "Overflow",
-          yesNo(bit(status, 5)),
-          [],
-          "more than 8 found, by the PPU's buggy check",
-        ),
-      ],
-    },
-    sprites: {
-      title: "Sprite units",
-      summary:
-        "Eight units, each holding one sprite's pattern row, attributes and X counter for the line being drawn.",
-      rows: [
-        row(
-          undefined,
-          "On this line",
-          ppu.lineSprites.length === 0
-            ? "none"
-            : Array.from(ppu.lineSprites, (n) => `#${String(n)}`).join(" "),
-          [],
-          `${String(ppu.lineSprites.length)} of 8`,
-        ),
-        row(
-          undefined,
-          "Tile table",
-          bit(control, 5) ? "chosen by each tile" : bit(control, 3) ? "$1000" : "$0000",
-        ),
-        row(undefined, "Shown", yesNo(bit(mask, 4))),
-      ],
-    },
-    mux: {
-      title: "Priority multiplexer",
-      summary:
-        "Picks each pixel's colour: the front sprite's if it is opaque and in front of the background or the background is transparent, else the background's, else the backdrop.",
-      rows: [row(undefined, "Sprite 0 hit", yesNo(bit(status, 6)))],
-    },
-    video: {
-      title: "Video out",
-      summary:
-        "Turns each pixel's colour index into a composite video signal, 256 × 240 pixels, 60 times a second.",
-      rows: [
-        row(undefined, "Beam", `line ${String(ppu.scanline)}, dot ${String(ppu.dot)}`),
-        row(
-          undefined,
-          "Frame",
-          ppu.oddFrame ? "odd" : "even",
-          [],
-          "odd frames are a dot shorter while rendering",
-        ),
-      ],
-    },
   };
 }
 
-/** One sprite of OAM, decoded. */
+/** A sprite of OAM: where it is on the picture. */
 export interface Sprite {
   readonly index: number;
-  readonly y: number;
-  readonly tile: number;
-  readonly attributes: number;
   readonly x: number;
-  readonly palette: number;
-  readonly behind: boolean;
-  readonly flipX: boolean;
-  readonly flipY: boolean;
-  /** Whether its Y puts it below the picture, which is how games hide sprites. */
+  /** One less than its top line. */
+  readonly y: number;
+  /** Whether it is parked below the picture, which is how games hide one. */
   readonly hidden: boolean;
 }
 
-/** The 64 sprites in OAM. */
+/** OAM's 64 sprites. */
 export function sprites(oam: Uint8Array): Sprite[] {
   return Array.from({ length: 64 }, (_, index) => {
     const y = oam[index * 4] ?? 0;
-    const attributes = oam[index * 4 + 2] ?? 0;
-    return {
-      index,
-      y,
-      tile: oam[index * 4 + 1] ?? 0,
-      attributes,
-      x: oam[index * 4 + 3] ?? 0,
-      palette: attributes & 3,
-      behind: bit(attributes, 5),
-      flipX: bit(attributes, 6),
-      flipY: bit(attributes, 7),
-      hidden: y >= 0xef,
-    };
+    return { index, x: oam[index * 4 + 3] ?? 0, y, hidden: y >= 0xef };
   });
 }
 
@@ -420,19 +308,18 @@ export function ppuDie({ snapshot, traffic, cycle, ppu }: PpuInput): Die<PpuBloc
     info: DieBlock["info"],
   ): DieBlock<PpuBlock> => ({
     id,
-    ...PPU_BOXES[id],
+    ...PPU_UNITS[id],
     tone: "ppu",
     title,
     lines,
     lit: used.has(id),
     heat: heatOf(counts[id]),
     info,
-    opens: false,
   });
   return {
-    width: PPU_DIE_WIDTH,
-    height: PPU_DIE_HEIGHT,
-    // In the floor plan's order, which is how a reader goes through the die.
+    width: PPU_PLAN.width,
+    height: PPU_PLAN.height,
+    // In the plan's order, which is how a reader goes through the die.
     blocks: [
       block(
         "port",

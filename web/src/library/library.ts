@@ -4,6 +4,7 @@
  * nothing on disk is watched.
  */
 import type { OpenedFile } from "../files";
+import type { BuiltinGame } from "../games/catalogue";
 import { isSave } from "../loader";
 import { expandArchives } from "../project/archive";
 import {
@@ -33,6 +34,23 @@ export interface LibraryEntry {
    * opens with its folder's name.
    */
   readonly files: readonly ProjectFile[];
+}
+
+/** A game made in this repository, which the library lists beside the user's own. */
+export interface MadeGame {
+  /** Its folder's name, which no SHA-256 is. */
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "made";
+  readonly game: BuiltinGame;
+}
+
+/** A game as the library lists it: the user's own, or one made here. */
+export type ListedGame = LibraryEntry | MadeGame;
+
+/** A game made here, as the library lists it. */
+export function madeGame(game: BuiltinGame): MadeGame {
+  return { id: game.id, name: game.title, kind: "made", game };
 }
 
 /** The last time an entry was played. */
@@ -162,9 +180,9 @@ export function entrySize(entry: LibraryEntry): number {
 
 /** The entries whose names contain `filter`, ignoring case and the spaces around it; all of them for an empty filter. */
 export function filterEntries(
-  entries: readonly LibraryEntry[],
+  entries: readonly ListedGame[],
   filter: string,
-): readonly LibraryEntry[] {
+): readonly ListedGame[] {
   const wanted = filter.trim().toLocaleLowerCase();
   return wanted === ""
     ? entries
@@ -186,9 +204,9 @@ export function lastPlayed(
 
 /** `entries` with the last played first, and those `playedAt` has no time for after them, in the order they came. */
 export function byLastPlayed(
-  entries: readonly LibraryEntry[],
-  playedAt: (entry: LibraryEntry) => number | undefined,
-): readonly LibraryEntry[] {
+  entries: readonly ListedGame[],
+  playedAt: (entry: ListedGame) => number | undefined,
+): readonly ListedGame[] {
   const times = new Map(entries.map((entry) => [entry, playedAt(entry) ?? 0]));
   return [...entries].sort((a, b) => (times.get(b) ?? 0) - (times.get(a) ?? 0));
 }

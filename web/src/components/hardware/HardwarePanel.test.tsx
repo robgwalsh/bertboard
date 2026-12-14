@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cartridge } from "../../emulator";
 import { Button } from "../../input/buttons";
 import { frameOf, idleChips } from "../../test/chips";
+import { FakeResizeObserver } from "../../test/resize-observer";
 import { AccessKind } from "../../trace/events";
 import { NO_VIDEO_TRAFFIC, type FrameTraffic } from "../../trace/traffic";
 import type { PortRead } from "../../views/controller-model";
@@ -69,10 +70,12 @@ function polled(held: number, shifted = 0): PadsState {
 
 // The controllers are drawn in these tests unless one puts them away.
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   localStorage.setItem(LAYOUT_KEYS.controllers, "on");
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   localStorage.clear();
 });
@@ -347,72 +350,177 @@ describe("HardwarePanel", () => {
     expect(zoom.textContent).toBe("BoardCPU");
     expect(within(zoom).getByText("CPU").getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("group", { name: /^Bytes on each wire/ })).toBeNull();
-    expect(screen.getByRole("region", { name: "Registers" })).toBeDefined();
 
     fireEvent.keyDown(screen.getByRole("group", { name: /^The 2A03's die/ }), { key: "Escape" });
     expect(screen.queryByRole("navigation", { name: "Zoom" })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /^CPU:/ }));
   });
 
-  it("opens a focused part with Enter, and goes further in from there", () => {
-    renderPanel();
-    fireEvent.keyDown(screen.getByRole("button", { name: /^CPU:/ }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("button", { name: /^Noise ▸/ }));
-    const zoom = screen.getByRole("navigation", { name: "Zoom" });
-    expect(zoom.textContent).toBe("BoardCPUAPU");
-    expect(screen.getByRole("region", { name: "Noise" })).toBeDefined();
+  describe("where the browser can show a move", () => {
+    /** Ends every animation started. */
+    let land: () => void;
 
-    fireEvent.click(within(zoom).getByRole("button", { name: "CPU" }));
-    expect(screen.getByRole("navigation", { name: "Zoom" }).textContent).toBe("BoardCPU");
+    beforeEach(() => {
+      const landings: (() => void)[] = [];
+      land = () => {
+        for (const landing of landings.splice(0)) {
+          landing();
+        }
+      };
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      Object.defineProperty(Element.prototype, "animate", {
+        configurable: true,
+        value: () => ({
+          finished: new Promise<void>((done) => landings.push(done)),
+          cancel: () => undefined,
+        }),
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, "animate");
+    });
+
+    const board = () => screen.queryByRole("group", { name: /^Bytes on each wire/ });
+    const inside = () => screen.queryByRole("group", { name: /^The 2C02's die/ });
+
+    it("keeps the board until the part opened has been flown to, and the part on the way back", async () => {
+      renderPanel();
+      fireEvent.click(screen.getByRole("button", { name: /^PPU, the graphics chip/ }));
+      expect(board()).not.toBeNull();
+      expect(inside()).not.toBeNull();
+      await waitFor(() => {
+        land();
+        expect(board()).toBeNull();
+      });
+      expect(inside()).not.toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Board" }));
+      expect(inside()).not.toBeNull();
+      await waitFor(() => {
+        land();
+        expect(inside()).toBeNull();
+      });
+      expect(board()).not.toBeNull();
+    });
+
+    it("leaves the board in its place when a move is called off", () => {
+      renderPanel();
+      fireEvent.click(screen.getByRole("button", { name: /^PPU, the graphics chip/ }));
+      const scene = board()?.parentElement;
+      expect(scene?.style.position).toBe("absolute");
+      fireEvent.click(screen.getByRole("button", { name: "Board" }));
+      expect(inside()).toBeNull();
+      expect(scene?.isConnected).toBe(true);
+      expect(scene?.style.position).toBe("");
+    });
   });
 
-  it("shows the registers of the block opened, and explains each block", () => {
+  it("opens a focused part with Enter, and shows the APU's units on the CPU's own drawing", () => {
+    renderPanel();
+    fireEvent.keyDown(screen.getByRole("button", { name: /^CPU:/ }), { key: "Enter" });
+    const drawing = screen.getByRole("group", { name: /^The 2A03's die/ });
+    const noise = screen.getByRole("button", { name: /^Noise/ });
+    fireEvent.click(noise);
+    expect(screen.getByRole("navigation", { name: "Zoom" }).textContent).toBe("BoardCPU");
+    expect(screen.getByRole("group", { name: /^The 2A03's die/ })).toBe(drawing);
+    expect(noise.getAttribute("aria-pressed")).toBe("true");
+    const drawer = screen.getByRole("dialog", { name: "Noise channel" });
+    expect(within(drawer).getByRole("group", { name: "Envelope" })).toBeDefined();
+  });
+
+  it("explains an opened chip's parts and pins, and opens a unit from its parts", () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /^CPU:/ }));
+    const drawing = screen.getByRole("group", { name: /^The 2A03's die/ });
+
+    const adder = within(drawing).getByRole("img", { name: "Adder and logic" });
+    fireEvent.pointerOver(adder);
+    expect(screen.getByRole("tooltip").textContent).toContain("Adder hold register");
+    fireEvent.pointerOut(adder);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.click(adder);
+    expect(screen.getByRole("button", { name: /^ALU/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(adder);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // A part shows the registers it holds, and no others of its unit's.
+    fireEvent.pointerOver(within(drawing).getByRole("img", { name: "X register" }));
+    const tooltip = screen.getByRole("tooltip");
+    expect(within(tooltip).getByRole("group", { name: "X" })).toBeDefined();
+    expect(within(tooltip).queryByRole("group", { name: "Y" })).toBeNull();
+
+    fireEvent.pointerOver(within(drawing).getByRole("img", { name: "Pin 33, /NMI" }));
+    const about = screen.getByRole("tooltip").textContent;
+    expect(about).toContain("CPU pin 33");
+    expect(about).toContain("The 6502's input circuits");
+  });
+
+  it("shows a unit's registers while it is pointed at, and keeps them once it is clicked", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: /^PPU/ }));
     const port = screen.getByRole("button", { name: /^Registers: CTRL/ });
-    expect(port.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("rowheader", { name: "PPUCTRL" })).toBeDefined();
-
     const scroll = screen.getByRole("button", { name: /^Scroll v t x w/ });
-    fireEvent.click(scroll);
-    expect(scroll.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("region", { name: "Scroll registers" })).toBeDefined();
 
     fireEvent.pointerEnter(scroll);
-    expect(screen.getByRole("tooltip").textContent).toContain("Scroll registers");
-    fireEvent.keyDown(scroll, { key: "Escape" });
+    expect(within(screen.getByRole("tooltip")).getByRole("group", { name: "v" })).toBeDefined();
+    fireEvent.pointerLeave(scroll);
     expect(screen.queryByRole("tooltip")).toBeNull();
+
+    fireEvent.click(port);
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getByRole("group", { name: "PPUCTRL" })).toBeDefined();
+    expect(port.getAttribute("aria-pressed")).toBe("true");
+    // Pointing elsewhere on the way to it does not change it.
+    fireEvent.pointerEnter(scroll);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(
+      within(screen.getByRole("dialog")).getByRole("group", { name: "PPUCTRL" }),
+    ).toBeDefined();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    fireEvent.pointerLeave(scroll);
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("navigation", { name: "Zoom" })).toBeDefined();
   });
 
-  it("puts an opened part's tables beside it, behind a handle that is dragged or keyed", () => {
-    localStorage.clear();
-    renderPanel();
+  it("explains parts in a dock that stays, where it has a wide page to itself", () => {
+    vi.stubGlobal("innerWidth", 1600);
+    render(
+      <HardwarePanel
+        traffic={IDLE}
+        cartridge={MMC3}
+        snapshot={FRAME}
+        inspector={INSPECTOR}
+        route={undefined}
+        pads={UNREAD}
+        selected={undefined}
+        idle
+      />,
+    );
+    const dock = screen.getByRole("complementary", { name: "About this part" });
+    expect(dock.textContent).toContain("The NES's mainboard");
+
+    // It goes on explaining the last part pointed at.
+    const ppu = screen.getByRole("button", { name: /^PPU/ });
+    fireEvent.pointerEnter(ppu);
+    fireEvent.pointerLeave(ppu);
+    expect(dock.textContent).toContain("PPU, the graphics chip");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    // An opened chip's units show their registers there, kept on a click.
     fireEvent.click(screen.getByRole("button", { name: /^CPU:/ }));
-    const handle = screen.getByRole("separator", { name: "Resize the drawing and its tables" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("55");
-
-    fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("57");
-    fireEvent.keyDown(handle, { key: "Home" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("30");
-
-    const split = handle.parentElement;
-    if (split === null) {
-      throw new Error("The handle is not in its split.");
-    }
-    split.getBoundingClientRect = () => new DOMRect(100, 0, 1000, 600);
-    handle.setPointerCapture = vi.fn();
-    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 400 });
-    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 500 });
-    expect(handle.getAttribute("aria-valuenow")).toBe("40");
-    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 700 });
-    expect(handle.getAttribute("aria-valuenow")).toBe("60");
-
-    fireEvent.click(screen.getByRole("button", { name: "Board" }));
-    fireEvent.click(screen.getByRole("button", { name: /^PPU/ }));
-    expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("60");
-    localStorage.clear();
+    expect(dock.textContent).toContain("Ricoh RP2A03");
+    const noise = screen.getByRole("button", { name: /^Noise/ });
+    fireEvent.click(noise);
+    fireEvent.pointerEnter(screen.getByRole("button", { name: /^PC/ }));
+    expect(within(dock).getByRole("group", { name: "Envelope" })).toBeDefined();
+    // Escape lets it go first, and only then goes back to the board.
+    fireEvent.keyDown(noise, { key: "Escape" });
+    expect(within(dock).queryByRole("group", { name: "Envelope" })).toBeNull();
+    fireEvent.keyDown(noise, { key: "Escape" });
+    expect(screen.queryByRole("navigation", { name: "Zoom" })).toBeNull();
+    expect(dock.textContent).toContain("click a chip to open it");
   });
 
   it("says why it cannot show a part's insides", () => {

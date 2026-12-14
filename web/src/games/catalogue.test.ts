@@ -28,18 +28,17 @@ const FRAMES = 120;
 /** What a game folder holds that its project is built from. */
 const PROJECT_FILE = /\.(s|inc|cfg|chr|nam)$/;
 
-const MANIFEST = JSON.stringify({ title: "Shooter", description: "Shoot.", controls: "A fires." });
+const MANIFEST = JSON.stringify({ title: "Shooter", description: "Shoot." });
 
 describe("parseManifest", () => {
-  it("reads a game's title, description and controls", () => {
+  it("reads a game's title and description", () => {
     expect(parseManifest(MANIFEST)).toEqual({
       title: "Shooter",
       description: "Shoot.",
-      controls: "A fires.",
     });
   });
 
-  it("refuses a manifest missing any of them", () => {
+  it("refuses a manifest missing either", () => {
     expect(() => parseManifest(JSON.stringify({ title: "Shooter" }))).toThrow(/needs a title/);
     expect(() => parseManifest("[]")).toThrow(/needs a title/);
   });

@@ -27,7 +27,6 @@ const GAME: BuiltinGame = {
   id: "shooter",
   title: "Shooter",
   description: "Shoot everything.",
-  controls: "A fires.",
   screenshot: "/shooter.png",
   files: [{ path: "shooter/main.s", url: "/main.s" }],
 };
@@ -36,6 +35,7 @@ const GAME: BuiltinGame = {
 async function setUp() {
   const runner = new FakeRunner();
   const library = new Library({
+    games: [GAME],
     store: new MemoryLibraryStore(),
     states: new MemoryStateStore(),
     runner,
@@ -46,16 +46,14 @@ async function setUp() {
 }
 
 describe("CoolGames", () => {
-  it("shows the games made here, and plays one", async () => {
+  it("shows the games made here, and opens one", async () => {
     const { library, opened } = await setUp();
-    let played = 0;
+    let chosen = 0;
     render(
       <LibraryContext value={library}>
         <CoolGames
-          games={[GAME]}
-          action="Play"
           onChoose={() => {
-            played += 1;
+            chosen += 1;
           }}
         />
       </LibraryContext>,
@@ -64,11 +62,11 @@ describe("CoolGames", () => {
     expect(screen.getByRole("heading", { name: "Shooter" })).toBeDefined();
     expect(screen.getByText("Shoot everything.")).toBeDefined();
     act(() => {
-      screen.getByRole("button", { name: "Play Shooter" }).click();
+      screen.getByRole("button", { name: "Open Shooter" }).click();
     });
     await waitFor(() => {
       expect(opened).toEqual([["shooter/main.s"]]);
     });
-    expect(played, "the page hears that a game is being played").toBe(1);
+    expect(chosen, "the page hears that a game is being opened").toBe(1);
   });
 });

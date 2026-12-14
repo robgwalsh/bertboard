@@ -123,7 +123,7 @@ stays whole, because a late frame shows the last one again.
 | `math.s`, `stats.s`, `sound.s` | Random numbers, sines and decimal counters; the saved statistics; sound effects |
 | `gorlorn.cfg` | The memory map: 32 KB of program, 16 KB of tiles, 8 KB of cartridge RAM (saved statistics, then work RAM) |
 | `art/` | The tiles as indexed PNGs, and `build.sh`, which converts them to the `.chr` (tiles) and `.nam` (nametable map) files with `nes chr` |
-| `game.json`, `screenshot.png` | The Game Browser's entry |
+| `game.json`, `screenshot.png` | The web app's Game Library entry |
 
 The logo and the death text were converted from the original's images; the
 sprites, font and grid were drawn for this version.

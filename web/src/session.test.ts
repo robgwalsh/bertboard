@@ -169,7 +169,7 @@ describe("Session", () => {
     again.dispose();
   });
 
-  it("moves saves in and out as .sav files, and erases them", async () => {
+  it("moves saves in and out as .sav files", async () => {
     const { session, platform } = started();
     const key = await romKey(batteryImage());
     const sav = new Uint8Array(0x2000);
@@ -177,7 +177,7 @@ describe("Session", () => {
     // Opened with its ROM, a .sav becomes the game's save.
     await session.open([opened("saver.nes", batteryImage()), opened("saver.sav", sav)]);
     expect(platform.saves.games.get(key)?.ram[0]).toBe(200);
-    let time = runFrames(platform, 0, 5);
+    runFrames(platform, 0, 5);
     const exported = session.saveFile();
     expect(exported?.name).toBe("saver.sav");
     expect(exported?.bytes[0]).toBeGreaterThan(200);
@@ -192,15 +192,6 @@ describe("Session", () => {
     expect(session.getState().error).toBe(
       "wrong.sav was not loaded: it is 16 bytes, but the cartridge's battery-backed RAM is 8192.",
     );
-
-    // Erased, the game restarts with blank RAM, and the next save starts afresh.
-    time = runFrames(platform, time, 3);
-    await session.eraseSave();
-    expect(platform.saves.games.has(key)).toBe(false);
-    expect(session.saveFile()?.bytes[0]).toBe(0);
-    runFrames(platform, time, 3);
-    session.pause();
-    expect(platform.saves.games.get(key)?.ram[0]).toBeLessThan(5);
     session.dispose();
   });
 

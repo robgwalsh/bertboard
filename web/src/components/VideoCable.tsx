@@ -10,10 +10,10 @@ import { cableRoute } from "../views/video-cable";
  * panes, so the parts' tooltips stay on top of it.
  *
  * The board moves without saying so: the page is resized, the console's
- * width follows its height a frame later, a part closes back into the board
- * with an animation. So the cable is drawn again after any resize, change
- * of what is shown, scroll or zoom in its page, and on every frame of the
- * board's animation, which is cheap: it reads four rectangles.
+ * width follows its height a frame later. So the cable is drawn again after
+ * any resize, change of what is shown, scroll or zoom in its page, which is
+ * cheap: it reads four rectangles. While the board is moving to or from an
+ * opened part it has no plug, so there is no cable.
  */
 export function VideoCable() {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -27,8 +27,6 @@ export function VideoCable() {
       return;
     }
     let frame = 0;
-    // What holds the board while it is being animated (a part closing back into it).
-    let moving: Element | undefined;
     const resizes = new ResizeObserver(() => {
       redraw();
     });
@@ -53,11 +51,6 @@ export function VideoCable() {
           resizes.observe(end);
         }
       }
-      if (moving?.isConnected === true && moving.getAnimations().length > 0) {
-        redraw();
-      } else {
-        moving = undefined;
-      }
     };
     // At most one drawing a frame. A change while one waits joins it rather
     // than putting it off, or a page that changes every frame (as a running
@@ -70,21 +63,9 @@ export function VideoCable() {
         });
       }
     }
-    // Only the board's own movement is followed, frame by frame: its wires' flow never ends.
-    const started = (event: AnimationEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.querySelector("[data-video-out]") !== null
-      ) {
-        moving = event.target;
-        redraw();
-      }
-    };
     const changes = new MutationObserver(redraw);
     resizes.observe(page);
     changes.observe(page, { childList: true, subtree: true, attributeFilter: ["hidden"] });
-    page.addEventListener("animationstart", started);
-    page.addEventListener("animationend", redraw);
     page.addEventListener("scroll", redraw, true);
     page.addEventListener(VIEW_CHANGED, redraw);
     redraw();
@@ -92,8 +73,6 @@ export function VideoCable() {
       cancelAnimationFrame(frame);
       resizes.disconnect();
       changes.disconnect();
-      page.removeEventListener("animationstart", started);
-      page.removeEventListener("animationend", redraw);
       page.removeEventListener("scroll", redraw, true);
       page.removeEventListener(VIEW_CHANGED, redraw);
     };

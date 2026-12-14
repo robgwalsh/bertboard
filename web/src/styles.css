@@ -31,8 +31,7 @@ body {
   margin: 0;
 }
 
-button,
-.button {
+button {
   min-height: 32px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
@@ -43,8 +42,7 @@ button,
   cursor: pointer;
 }
 
-button:hover:not(:disabled),
-.button:hover {
+button:hover:not(:disabled) {
   border-color: var(--faint);
 }
 
@@ -52,19 +50,6 @@ button:hover:not(:disabled),
 .button--primary {
   border-color: var(--amber);
   color: var(--amber);
-}
-
-/* A label or link styled as a button, for file inputs and the credits. */
-.button {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-.button--danger {
-  border-color: #ff8a9a;
-  color: #ffb3c0;
 }
 
 button:disabled {
@@ -118,10 +103,10 @@ kbd {
 
 /* The bar: no bar at all, but its controls floating over the pegboard:
    the Play and Build buttons, the one that what is open belongs to joined to its
-   name and a close button; the battery save, the keys, and the Download and
-   Tools menus; and, once something is open, at the right one strip of
-   switches for the panes. Every control is a 34px button in spaced
-   capitals, coloured by its strip's tone: outlined, or filled while on. */
+   name and a close button; the keys, and the Download and Tools menus; and,
+   once something is open, at the right one strip of switches for the panes.
+   Every control is a 34px button in spaced capitals, coloured by its strip's
+   tone: outlined, or filled while on. */
 
 .app-bar {
   display: grid;
@@ -132,8 +117,7 @@ kbd {
 }
 
 /* Buttons in the bar's dialogs. */
-.app-bar button,
-.app-bar .button {
+.app-bar button {
   min-height: 28px;
   padding: 0 10px;
   font-size: 12px;
@@ -239,8 +223,7 @@ kbd {
   border-bottom-right-radius: 5px;
 }
 
-.strip > :is(button, .button),
-.app-bar .battery {
+.strip > button {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -257,13 +240,12 @@ kbd {
 }
 
 /* The border of the one under the pointer or focus shows whole. */
-.strip > :is(button, .button):is(:hover, :focus-visible) {
+.strip > button:is(:hover, :focus-visible) {
   position: relative;
   z-index: 1;
 }
 
-.strip > :is(button, .button):hover:not(:disabled),
-.app-bar .battery:hover:not(:disabled) {
+.strip > button:hover:not(:disabled) {
   border-color: var(--tone);
 }
 
@@ -295,22 +277,6 @@ kbd {
   stroke: currentcolor;
   stroke-width: 1.8;
   stroke-linecap: round;
-}
-
-/* The cartridge's battery: a control of what is open, but of neither button. */
-.app-bar .battery {
-  --tone: var(--muted);
-
-  border-radius: 5px;
-}
-
-.battery svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
 }
 
 /* The bar's big buttons, Play (amber), Build (cyan) and Learn (green), each
@@ -473,23 +439,6 @@ kbd {
 .dialog__text {
   margin: 0 0 16px;
   color: var(--muted);
-}
-
-.dialog__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.dialog__confirm p {
-  margin: 0 0 10px;
-  color: #ffb3c0;
-}
-
-.dialog form {
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* A question's answers, the safe one first and the one asked about last. */
@@ -748,64 +697,23 @@ kbd {
   color: var(--pink);
 }
 
-/* The Play dialog: Open ROM…, the games made here on a carousel, and the
-   user's library, which has the rest of the height and scrolls its list.
-   In a window too short for all three, the whole dialog scrolls. */
+/* The Play dialog: the game library, which scrolls its list. In a window
+   too short for it, the whole dialog scrolls. */
 .play {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 20px;
   min-height: 0;
   padding: 20px 24px;
   overflow-y: auto;
 }
 
-:is(.play, .build) h3 {
+.build h3 {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-}
-
-/* Clear of the close button at the right. */
-.play__header {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  padding-right: 36px;
-}
-
-.play__header h2 {
-  margin: 0;
-  font-size: 24px;
-}
-
-.play__header p {
-  margin: 0;
-  color: var(--faint);
-  font-size: 13px;
-}
-
-.play__open {
-  min-height: 44px;
-  padding: 0 28px;
-  border-color: var(--amber);
-  border-radius: 6px;
-  background: var(--amber);
-  box-shadow:
-    inset 0 -2px 0 rgb(0 0 0 / 22%),
-    0 0 18px color-mix(in srgb, var(--amber) 28%, transparent);
-  color: var(--ground);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.play__open:hover:not(:disabled) {
-  border-color: var(--white);
 }
 
 /* Cards side by side, scrolling sideways to rest at a card. */
@@ -864,8 +772,8 @@ kbd {
   }
 }
 
-/* A game made here: its screenshot, and beside it its name and Play button,
-   what it is and its last word. Two fill the dialog at its widest; on a
+/* A game made here: its screenshot, and beside it its name and Open button
+   and what it is. Two fill the dialog at its widest; on a
    narrower one the next card shows at the edge. */
 .game-card {
   box-sizing: border-box;
@@ -922,23 +830,7 @@ kbd {
   -webkit-line-clamp: 4;
 }
 
-/* The game's last word, set apart from the description: bold italic
-   capitals in a neon amber-to-pink, like Gorlorn's own screen. */
-.game-card__controls {
-  align-self: start;
-  background: linear-gradient(90deg, var(--amber), var(--pink));
-  background-clip: text;
-  color: transparent;
-  font-size: 11px;
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 15px;
-  text-transform: uppercase;
-  -webkit-line-clamp: 2;
-}
-
-/* The user's library: its tools, then its games, scrolling on their own. */
+/* The game library: its tools, then its games, scrolling on their own. */
 .game-library {
   display: flex;
   flex: 1 0 260px;
@@ -947,13 +839,20 @@ kbd {
   container-type: inline-size;
 }
 
+/* The dialog's header row, clear of its close button at the right. */
 .game-library__header {
   display: flex;
   flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin-bottom: 10px;
+  margin-bottom: 16px;
+  padding-right: 36px;
+}
+
+.game-library__header h2 {
+  margin: 0 8px 0 0;
+  font-size: 24px;
 }
 
 /* Narrows the list to the games whose names contain what is typed. */
@@ -1013,7 +912,7 @@ kbd {
 
 .game-library__empty {
   max-width: 72ch;
-  margin: 0;
+  margin: 0 0 12px;
   color: var(--muted);
 }
 
@@ -1027,6 +926,11 @@ kbd {
   border-radius: 8px;
   background: var(--inset);
   list-style: none;
+}
+
+.game-library__none {
+  padding: 16px;
+  color: var(--muted);
 }
 
 /* A game: all of the row but its saved states and its remove button plays
@@ -1045,6 +949,33 @@ kbd {
 
 .library-row:hover {
   background: #121a17;
+}
+
+/* Open ROM…, which stays at the top as the games scroll under it. */
+.library-row--rom {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding-right: 0;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--inset);
+  content-visibility: visible;
+}
+
+.library-row--rom + .library-row {
+  border-top: none;
+}
+
+.library-row--rom .library-row__name {
+  color: var(--amber);
+}
+
+.library-row__folder {
+  width: 34px;
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
 }
 
 .library-row__open {
@@ -1115,6 +1046,17 @@ kbd {
   font: 12px var(--mono);
 }
 
+/* Cut short rather than making the row as tall as the wordiest; the whole is its title. */
+.library-row__description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .library-row__played {
   flex: none;
   width: 132px;
@@ -1160,6 +1102,13 @@ kbd {
   border: 0;
   background: color-mix(in srgb, var(--red) 16%, transparent);
   color: var(--red);
+}
+
+/* The remove button's room, in the row of a game that cannot be removed. */
+.library-row__kept {
+  flex: none;
+  width: 22px;
+  margin-left: 16px;
 }
 
 .library-row__remove svg {
@@ -1520,22 +1469,18 @@ kbd {
    a part opened from it, whose tables scroll in their own column. */
 .explorer .xray__figure,
 .explorer .xray__figure > .xray__zoom,
-.explorer .xray__figure--board .xray__svg,
-.explorer .chip-split,
-.explorer .chip-split__drawing > .xray__svg,
+.explorer .xray__zoom--board .xray__svg,
+.explorer .chip-drawing,
+.explorer .chip-drawing > .xray__svg,
+.explorer .chip-drawing > .opened,
 .views .xray__figure,
 .views .xray__figure > .xray__zoom,
-.views .xray__figure--board .xray__svg,
-.views .chip-split,
-.views .chip-split__drawing > .xray__svg {
+.views .xray__zoom--board .xray__svg,
+.views .chip-drawing,
+.views .chip-drawing > .xray__svg,
+.views .chip-drawing > .opened {
   flex: 1 1 0;
   min-height: 0;
-}
-
-.explorer .chip-split__detail,
-.views .chip-split__detail {
-  min-height: 0;
-  overflow: auto;
 }
 
 /* The visualizers: the Hardware panel. Grids, so the panel is stretched to
@@ -1634,17 +1579,14 @@ kbd {
      height their width gives them, and the tables are as tall as they are. */
   .views .xray__figure,
   .views .xray__figure > .xray__zoom,
-  .views .xray__figure--board .xray__svg {
+  .views .xray__zoom--board .xray__svg {
     flex: 1 0 auto;
   }
 
-  .views .chip-split,
-  .views .chip-split__drawing > .xray__svg {
+  .views .chip-drawing,
+  .views .chip-drawing > .xray__svg,
+  .views .chip-drawing > .opened {
     flex: none;
-  }
-
-  .views .chip-split__detail {
-    overflow: visible;
   }
 }
 
@@ -2122,6 +2064,7 @@ kbd {
 }
 
 .xray__figure {
+  position: relative;
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
@@ -3231,7 +3174,7 @@ kbd {
    (`usePanZoom`): the place clips it, and while the view moves the browser
    slides its last picture of it, to draw it sharp once the view rests. */
 .xray__zoom,
-.chip-split__drawing {
+.chip-drawing {
   position: relative;
   overflow: hidden;
 }
@@ -3375,134 +3318,284 @@ kbd {
   outline-offset: 1px;
 }
 
-.xray__zoom--in {
-  animation: zoom-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+/* A move between the board and an opened part (`useZoomFlight`): both scenes
+   are there, and only the panel clips them. */
+.xray--moving {
+  overflow: clip;
 }
 
-.xray__zoom--out {
-  animation: zoom-out 220ms ease-out;
-  transform-origin: 50% 50%;
+.xray--moving .xray__zoom {
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
-@keyframes zoom-in {
-  from {
-    opacity: 0.3;
-    transform: translate(calc(var(--from-x) * 100%), calc(var(--from-y) * 100%))
-      scale(var(--from-scale-x), var(--from-scale-y));
-  }
+.xray--moving .chip-drawing,
+.xray--moving .opened__layer {
+  overflow: visible;
 }
 
-@keyframes zoom-out {
-  from {
-    opacity: 0;
-    transform: scale(1.12);
-  }
+.xray--moving .zoom-controls {
+  visibility: hidden;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .xray__zoom--in,
-  .xray__zoom--out {
-    animation: none;
-  }
+.xray--moving .xray__crumbs {
+  position: relative;
+  z-index: 1;
 }
 
-/*
- * An opened part: its drawing at the left, centred in the column as the
- * mainboard is in the panel, its tables at the right, and a handle between
- * them that moves the line (`ChipSplit`). The drawing's share of the width
- * is `--drawing-share`.
- */
-.chip-split {
-  --handle: 12px;
-
-  display: grid;
-  grid-template-columns:
-    minmax(0, calc(var(--drawing-share) * (100% - var(--handle))))
-    var(--handle)
-    minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-}
-
-.chip-split--dragging {
-  cursor: col-resize;
-  user-select: none;
-}
-
-.chip-split__drawing {
+/* An opened part: its drawing, centred in the panel as the mainboard is. */
+.chip-drawing {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  padding: 8px 0 8px 12px;
 }
 
-.chip-split__drawing > .xray__svg {
+.chip-drawing > .xray__svg {
   flex: none;
 }
 
-.chip-split__detail {
+/* An opened chip: its package cut open, over two layers moved together, the
+   lower drawn once and the upper with every frame. Where nothing gives it a
+   height it is as wide as its column and three quarters as high. */
+.opened {
+  position: relative;
+  flex: none;
+  aspect-ratio: 4 / 3;
   min-width: 0;
 }
 
-/* The handle: a groove down the middle that lights while held or focused. */
-.chip-split__handle {
-  position: relative;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.chip-split__handle::before {
+/* Each layer is the browser's to keep apart, so that drawing the upper one
+   again leaves the lower one's picture alone. The layer is not zoomed, what
+   is in it is: a zoomed layer would be a soft picture drawn large. */
+.opened__layer {
   position: absolute;
-  inset: 8px calc(50% - 1px);
-  border-radius: 1px;
-  background: var(--line);
-  content: "";
+  inset: 0;
+  overflow: hidden;
+  will-change: transform;
 }
 
-.chip-split__handle:hover::before,
-.chip-split--dragging .chip-split__handle::before {
-  inset-inline: calc(50% - 2px);
-  background: var(--line-strong);
+.opened__layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.chip-split__handle:focus-visible {
+/* The board the package is on, going on past the drawing's edges on every
+   side, so that it fills the panel however small a move has the drawing. */
+.opened__ground {
+  position: absolute;
+  inset: -1200%;
+  background: #143a2b;
+}
+
+.opened__live--far .die-part {
+  stroke: none;
+}
+
+.opened__pin {
+  fill: #b9c2bd;
+  stroke: #7d8782;
+  stroke-width: 2;
+}
+
+.opened__body {
+  fill: #17191a;
+  stroke: #33383a;
+  stroke-width: 4;
+}
+
+.opened__cut {
+  fill: #0b0d0e;
+  stroke: #2a2f31;
+  stroke-width: 3;
+}
+
+.opened__notch {
+  fill: #060707;
+  stroke: #2a2f31;
+  stroke-width: 0.2;
+}
+
+.opened__lead {
+  fill: none;
+  stroke: #8f9a98;
+  stroke-linejoin: round;
+}
+
+.opened__paddle {
+  fill: #59625f;
+}
+
+.opened__die {
+  fill: #12161c;
+}
+
+.opened__wire {
+  fill: #e2bf62;
+  stroke: #e2bf62;
+  stroke-width: 2;
+}
+
+/* The die's metal: aluminium, tinted by what it carries. */
+.metal--ground {
+  fill: #3d5a52;
+}
+
+.metal--power {
+  fill: #6e4a43;
+}
+
+.metal--signal {
+  fill: #566173;
+}
+
+.die-ground {
+  fill: transparent;
+}
+
+/* A unit: a tint over its metal that deepens with the frame's use of it,
+   and lights when the selected cycle used it. */
+.die-unit {
+  cursor: pointer;
   outline: none;
 }
 
-.chip-split__handle:focus-visible::before {
-  inset-inline: calc(50% - 2px);
-  background: var(--amber);
+.die-unit path {
+  fill: color-mix(in srgb, var(--tone) 60%, transparent);
+  fill-opacity: calc(0.1 + 0.45 * var(--heat, 0));
+  stroke: color-mix(in srgb, var(--tone) 75%, transparent);
+  stroke-width: calc(1.5px / var(--px));
 }
 
-/* In a narrow panel, the tables go under the drawing, and the two scroll
-   together. */
-@container (width < 640px) {
-  .chip-split {
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
-  }
+.die-unit--hovered path,
+.die-unit:focus-visible path {
+  stroke: var(--tone);
+  stroke-width: calc(2.5px / var(--px));
+}
 
-  .chip-split .chip-split__drawing {
-    flex: none;
-    padding-right: 12px;
-  }
+.die-unit--held path {
+  stroke: var(--tone);
+  stroke-width: calc(2.5px / var(--px));
+}
 
-  .chip-split .chip-split__drawing > .xray__svg {
-    flex: none;
-  }
+.die-unit--lit path {
+  fill: var(--tone);
+  fill-opacity: 0.6;
+  stroke: var(--tone);
+}
 
-  .chip-split .chip-split__detail {
-    overflow: visible;
-  }
+/* The parts of a die: faint outlines, all the pointer's to ask about. */
+.die-part {
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--tone) 45%, transparent);
+  stroke-width: calc(1px / var(--px));
+  cursor: help;
+}
 
-  .chip-split .chip-detail {
-    padding-left: 12px;
-  }
+.die-part[data-unit] {
+  cursor: pointer;
+}
 
-  .chip-split__handle {
-    display: none;
-  }
+.die-part--alone {
+  fill: rgb(10 13 17 / 0.45);
+  stroke-dasharray: calc(4px / var(--px)) calc(3px / var(--px));
+}
+
+.die-run {
+  cursor: help;
+}
+
+.die-run__reach {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.die-run__end {
+  fill: transparent;
+}
+
+.pin-levels,
+.die-lights,
+.chip-words {
+  pointer-events: none;
+}
+
+.pin-levels--high rect {
+  fill: var(--tone);
+}
+
+.pin-levels--low rect {
+  fill: #20262a;
+  stroke: var(--tone);
+  stroke-width: 3;
+}
+
+.die-lights__part {
+  fill: color-mix(in srgb, var(--tone) 30%, transparent);
+  stroke: var(--tone);
+  stroke-width: calc(2.5px / var(--px));
+}
+
+.die-lights__joined {
+  fill: color-mix(in srgb, var(--tone) 12%, transparent);
+  stroke: var(--tone);
+  stroke-width: calc(1.5px / var(--px));
+  stroke-dasharray: calc(5px / var(--px)) calc(3px / var(--px));
+}
+
+.die-lights__run {
+  fill: none;
+  stroke: var(--tone);
+  stroke-linejoin: round;
+}
+
+.die-lights__metal {
+  fill: var(--tone);
+}
+
+.chip-words text {
+  font-family: var(--mono);
+}
+
+.chip-words__plate {
+  fill: rgb(8 11 14 / 0.72);
+}
+
+.chip-words__unit {
+  fill: color-mix(in srgb, var(--tone) 70%, white);
+  font-weight: 600;
+}
+
+.chip-words__line {
+  fill: #c9d3d8;
+}
+
+.chip-words--lit .chip-words__unit,
+.chip-words--lit .chip-words__line {
+  fill: white;
+}
+
+.chip-words__part {
+  fill: #dfe6ea;
+  paint-order: stroke;
+  stroke: rgb(8 11 14 / 0.8);
+  stroke-width: 0.22em;
+  stroke-linejoin: round;
+}
+
+.chip-words__pin text {
+  fill: #c5d0cb;
+  text-anchor: middle;
+}
+
+.chip-words__pin .chip-words__number {
+  fill: #2a302e;
+  font-weight: 600;
 }
 
 .die .xray__chip {
@@ -3528,7 +3621,7 @@ kbd {
   stroke: none;
 }
 
-.die__block--focused rect:first-child {
+.die__block--held rect:first-child {
   stroke-dasharray: none;
   stroke-width: 3;
 }
@@ -3652,32 +3745,110 @@ kbd {
   stroke: #4b5964;
 }
 
-.chip-detail {
-  display: grid;
-  gap: 14px;
-  padding: 8px 12px 12px 4px;
+.drawer-note::first-letter {
+  text-transform: uppercase;
 }
 
-.registers-table__title {
-  margin: 0;
-  color: var(--muted);
-  font: 500 12px var(--mono);
-  letter-spacing: 0.04em;
-}
-
-.registers-table__summary {
-  margin: 4px 0 8px;
+.drawer-note {
   color: var(--muted);
   font-size: 12px;
   line-height: 17px;
 }
 
+/* Registers as cards, in as many columns as there is room for. */
+.register-cards {
+  columns: 215px;
+  column-gap: 22px;
+}
+
+.register-cards:has(> :only-child) {
+  columns: auto;
+  max-width: 460px;
+}
+
+.register-cards__card {
+  padding-bottom: 12px;
+  break-inside: avoid;
+}
+
+.register-cards .register-cards__head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  border-bottom: 1px solid var(--line-strong);
+  font: 12px/20px var(--mono);
+}
+
+.register-cards__address {
+  color: var(--faint);
+}
+
+.register-cards__name {
+  font-weight: 700;
+}
+
+.register-cards__value {
+  margin-left: auto;
+  color: var(--amber);
+  text-align: right;
+}
+
+.register-cards .register-cards__note {
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.register-cards__fields {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.register-cards__fields div {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.register-cards__fields dt {
+  flex: none;
+  color: var(--muted);
+}
+
+.register-cards__fields dd {
+  margin: 0;
+  text-align: right;
+}
+
+.register-cards__bits {
+  display: inline-block;
+  min-width: 2.2em;
+  color: var(--faint);
+  font: 10px var(--mono);
+}
+
+.registers-table__title {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font: 500 12px var(--mono);
+}
+
+.registers-table__summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .registers-table table,
-.sprite-table,
 .hex-dump {
-  width: 100%;
   border-collapse: collapse;
   font: 12px/18px var(--mono);
+}
+
+.registers-table table {
+  width: 100%;
 }
 
 .registers-table th,
@@ -3693,27 +3864,13 @@ kbd {
   font-weight: 400;
 }
 
-.registers-table__register th {
-  color: var(--text);
-}
-
-.registers-table__value {
-  color: var(--amber);
-  white-space: nowrap;
-}
-
 .registers-table__address {
   color: var(--faint);
   white-space: nowrap;
 }
 
-.registers-table__note,
-.registers-table__field td {
-  color: var(--muted);
-}
-
-.registers-table__field td:first-child {
-  padding-left: 12px;
+.registers-table__range {
+  white-space: nowrap;
 }
 
 .registers-table--lit td {
@@ -3721,18 +3878,35 @@ kbd {
   color: var(--text);
 }
 
-.sprite-table--hidden {
-  opacity: 0.4;
+.sprite-map {
+  width: min(100%, 256px);
+  margin: 0;
 }
 
-.sprite-table--line th,
-.sprite-table--line td {
-  color: var(--cyan);
+.sprite-map svg {
+  display: block;
+  width: 100%;
+}
+
+.sprite-map__picture {
+  fill: var(--inset);
+  stroke: var(--line-strong);
+}
+
+.sprite-map__sprite {
+  fill: color-mix(in srgb, var(--cyan) 25%, transparent);
+  stroke: var(--cyan);
+  stroke-width: 0.75;
+}
+
+.sprite-map__sprite--line {
+  fill: color-mix(in srgb, var(--amber) 40%, transparent);
+  stroke: var(--amber);
 }
 
 .beam-row {
   display: grid;
-  grid-template-columns: minmax(120px, 200px) 1fr;
+  grid-template-columns: minmax(120px, 220px) 1fr;
   gap: 12px;
   align-items: center;
 }
@@ -3856,7 +4030,7 @@ kbd {
 
 .pattern-tables {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 256px));
+  grid-template-columns: repeat(2, minmax(0, 192px));
   gap: 12px;
 }
 
@@ -3865,24 +4039,11 @@ kbd {
 }
 
 .pattern-tables__table figcaption,
-.ram-grid figcaption,
+.sprite-map figcaption,
 .nametables figcaption {
   margin-top: 4px;
   color: var(--muted);
   font: 12px var(--mono);
-}
-
-.ram-grid {
-  margin: 0;
-}
-
-.ram-grid .pixels {
-  max-width: 512px;
-}
-
-.hex-dump {
-  justify-self: start;
-  width: auto;
 }
 
 .hex-dump th {
@@ -3892,8 +4053,12 @@ kbd {
   text-align: left;
 }
 
+/* A byte is green as bright as the frame's reads of it, amber as its writes. */
 .hex-dump td {
   padding: 0 3px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--amber) calc(var(--write) * 55%), transparent) 0 0),
+    linear-gradient(color-mix(in srgb, var(--green) calc(var(--read) * 45%), transparent) 0 0);
   color: var(--text);
 }
 
@@ -3903,8 +4068,8 @@ kbd {
 }
 
 .nametables {
-  max-width: 512px;
-  margin: 0;
+  width: min(100%, 384px);
+  margin: 6px 0 0;
 }
 
 .nametables__plane {
@@ -4001,6 +4166,51 @@ kbd {
   flex-direction: column-reverse;
 }
 
+/* Wide and short, so it covers little of the drawing's height; wider when it
+   holds registers or a picture. `Tooltip` sets `--room`. */
+.tooltip {
+  /* The tab's words are dark, so a dark part's colour is lightened for them. */
+  --edge: oklch(from var(--part-tone) max(l, 0.62) c h);
+
+  container-type: inline-size;
+  width: min(800px, var(--room));
+}
+
+.tooltip:has(.tooltip__data > *) {
+  width: min(1120px, var(--room));
+}
+
+/* Kept open, it is a panel to point at, scroll and close. */
+.tooltip--held {
+  pointer-events: auto;
+}
+
+.tooltip__close {
+  position: absolute;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 20px/28px var(--mono);
+  cursor: pointer;
+}
+
+.tooltip[data-edge="bottom"] .tooltip__close {
+  top: 34px;
+}
+
+.tooltip[data-edge="top"] .tooltip__close {
+  top: 6px;
+}
+
+.tooltip__close:hover,
+.tooltip__close:focus-visible {
+  color: var(--text);
+}
+
 .tooltip p {
   margin: 0;
 }
@@ -4010,7 +4220,7 @@ kbd {
   overflow: hidden;
   padding: 0 14px;
   border-radius: 8px 8px 0 0;
-  background: var(--part-tone);
+  background: var(--edge);
   color: var(--ground);
   font: 700 12px/28px var(--mono);
   text-overflow: ellipsis;
@@ -4027,7 +4237,7 @@ kbd {
   align-items: flex-start;
   align-self: stretch;
   padding: 16px 20px 18px;
-  border: 2px solid var(--part-tone);
+  border: 2px solid var(--edge);
   border-bottom-width: 0;
   border-radius: 0 10px 0 0;
   background: var(--panel);
@@ -4077,6 +4287,153 @@ kbd {
 
 .tooltip__facts dd {
   margin: 0;
+}
+
+.tooltip__data:empty {
+  display: none;
+}
+
+/* With registers or a picture, the words and facts go in a column beside them. */
+.tooltip__drawer:has(.tooltip__data > *) {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(200px, 290px) minmax(0, 1fr);
+  gap: 10px 24px;
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.tooltip__data:not(:empty) {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  gap: 12px;
+  padding-right: 22px;
+}
+
+.tooltip__drawer:has(.tooltip__data > *) .tooltip__facts {
+  align-self: start;
+  max-width: none;
+  padding-left: 0;
+  border-left: 0;
+}
+
+@container (width < 620px) {
+  .tooltip__drawer:has(.tooltip__data > *) {
+    display: block;
+  }
+
+  .tooltip__data:not(:empty) {
+    margin-top: 12px;
+    padding-right: 0;
+  }
+
+  .tooltip__drawer:has(.tooltip__data > *) .tooltip__facts {
+    margin-top: 8px;
+  }
+
+  /* Kept open, it is there for its registers: the words were read on the way. */
+  .tooltip--held .tooltip__drawer:has(.tooltip__data > *) :is(.tooltip__text, .tooltip__facts) {
+    display: none;
+  }
+}
+
+/* The dock: the same explanations down the right of the window, where the
+   Hardware panel has the page to itself. The page makes room for it. */
+:root {
+  --dock: clamp(340px, 25vw, 460px);
+}
+
+body:has(> .part-dock) .app {
+  margin-right: var(--dock);
+}
+
+.part-dock {
+  --part-tone: var(--muted);
+  --edge: oklch(from var(--part-tone) max(l, 0.62) c h);
+
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--dock);
+  border-left: 1px solid var(--line-strong);
+  background: var(--panel);
+  container-type: inline-size;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.part-dock p {
+  margin: 0;
+}
+
+.part-dock__about {
+  flex: 1;
+  min-height: 0;
+  padding: 22px 22px 16px;
+  overflow: auto;
+}
+
+.part-dock .tooltip__tab {
+  color: var(--edge);
+  font: 700 12px/18px var(--mono);
+}
+
+.part-dock .tooltip__drawer.tooltip__drawer {
+  display: block;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.part-dock .tooltip__name {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--edge);
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.part-dock .tooltip__text {
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.part-dock .tooltip__drawer .tooltip__facts.tooltip__facts {
+  max-width: none;
+  margin-top: 16px;
+  padding-left: 0;
+  border-left: 0;
+  font-size: 13px;
+}
+
+.part-dock .tooltip__data:not(:empty) {
+  margin-top: 20px;
+}
+
+.part-dock__foot {
+  box-sizing: border-box;
+  min-height: 61px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.part-dock__foot button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--edge);
+  font: inherit;
+  cursor: pointer;
 }
 
 /* The drawer slides out of its edge. */
@@ -5592,6 +5949,46 @@ kbd {
   font-weight: 600;
 }
 
+/* The Board Library's key to its memory maps, each look shown by a small
+   slice drawn as the maps draw it. */
+.map-legend {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.map-legend__words {
+  margin: 0;
+}
+
+.map-legend__looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  list-style: none;
+}
+
+.map-legend__look {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-legend__look .map-legend__swatch {
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+
 /* A trick: its name, the games it is known from, the limit, then how. */
 .tricks {
   display: grid;
@@ -5712,4 +6109,165 @@ kbd {
 .study__table tbody th {
   font-weight: 400;
   text-align: left;
+}
+
+/* Board Paint: the editor for a traced board's reading, over the whole
+   window. A toolbar along the top, clear of the close button; the picture
+   in all the room under it; a line of notes along the foot. */
+.board-paint {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--ground);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.board-paint[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.board-paint__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 58px 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.board-paint__title {
+  margin: 0;
+  color: var(--amber);
+  font-size: 15px;
+}
+
+.board-paint__group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.board-paint__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 32px;
+  padding: 0 10px;
+  justify-content: center;
+}
+
+.board-paint__key[aria-pressed="true"] {
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  color: var(--amber);
+}
+
+.board-paint__swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--faint);
+  border-radius: 2px;
+}
+
+.board-paint__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.board-paint__field input[type="number"] {
+  box-sizing: border-box;
+  width: 56px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--inset);
+  color: var(--text);
+  font: 13px var(--mono);
+}
+
+.board-paint__number {
+  min-width: 44px;
+  color: var(--muted);
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.board-paint__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.board-paint__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.board-paint__start {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 15vh 24px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.board-paint__start p {
+  margin: 0;
+}
+
+.board-paint__start code {
+  color: var(--text);
+  font: 13px var(--mono);
+}
+
+.board-paint__foot {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.board-paint__foot p {
+  margin: 0;
+}
+
+.board-paint__notice {
+  flex: 1;
+  color: var(--amber);
+}
+
+.board-paint__where {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-paint__hint {
+  color: var(--faint);
 }

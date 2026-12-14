@@ -26,11 +26,6 @@ export class MemorySaveStore implements SaveStore {
     this.games.set(key, game);
     return Promise.resolve();
   }
-
-  remove(key: string): Promise<void> {
-    this.games.delete(key);
-    return Promise.resolve();
-  }
 }
 
 /** Saved states kept in memory, each game's newest first, stamped with the time in `now`. */

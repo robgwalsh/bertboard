@@ -7,6 +7,7 @@ import { directAssembler } from "../assembler/assembler";
 import type { Toolchain } from "../assembler/toolchain";
 import type { EmulatorModule } from "../emulator";
 import { loadTestModule } from "../test/wasm";
+import { FakeResizeObserver } from "../test/resize-observer";
 import type { OpenedFile } from "../files";
 import { Session } from "../session";
 import { indexedDbStore } from "../project/browser-store";
@@ -14,6 +15,7 @@ import { loadTestToolchain } from "../test/cc65";
 import { FakePlatform, MemoryStateStore } from "../test/platform";
 import { Workbench } from "../workbench";
 import { BACKDROP_PROGRAM, nromImage, padsProgram } from "../test/rom";
+import { GAMES } from "../games/catalogue";
 import { gameRunner } from "../library/runner";
 import { Library } from "../library/store";
 import { MemoryLibraryStore } from "../test/library";
@@ -60,37 +62,6 @@ beforeAll(() => {
     }
   };
 });
-
-/**
- * jsdom has no ResizeObserver, and no layout to watch. This one reports once,
- * as a browser does when an element starts being observed, unless it was
- * disconnected first.
- */
-class FakeResizeObserver implements ResizeObserver {
-  readonly #callback: ResizeObserverCallback;
-  #observing = false;
-
-  constructor(callback: ResizeObserverCallback) {
-    this.#callback = callback;
-  }
-
-  observe(): void {
-    this.#observing = true;
-    queueMicrotask(() => {
-      if (this.#observing) {
-        this.#callback([], this);
-      }
-    });
-  }
-
-  unobserve(): void {
-    this.#observing = false;
-  }
-
-  disconnect(): void {
-    this.#observing = false;
-  }
-}
 
 beforeAll(() => {
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
@@ -195,6 +166,7 @@ function renderApp(session: Session): Workbench {
     indexedDbStore(new IDBFactory()),
   );
   const library = new Library({
+    games: GAMES,
     store: new MemoryLibraryStore(),
     states: new MemoryStateStore(),
     runner: gameRunner(session, workbench),
@@ -262,18 +234,40 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("shows the Download and Tools menus only while a game is loaded", async () => {
+  it("shows the Download menu only while a game is loaded, and the Tools menu always", async () => {
     const session = new Session(wasm, new FakePlatform());
     renderApp(session);
     const menus = () =>
       ["Download", "Tools"].filter((name) => screen.queryByRole("button", { name }) !== null);
-    expect(menus(), "nothing loaded").toEqual([]);
+    /** What the Tools menu offers, opened and closed again. */
+    const tools = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Tools" }));
+      const menu = screen.getByRole("menu", { name: "Tools" });
+      const offered = Array.from(menu.querySelectorAll("button"), (item) => item.textContent);
+      fireEvent.click(screen.getByRole("button", { name: "Tools" }));
+      return offered;
+    };
+    expect(menus(), "nothing loaded").toEqual(["Tools"]);
+    expect(tools(), "no game to explain a pixel of").toEqual(["Board Paint"]);
     await act(() => session.open([opened("backdrop.nes", nromImage(BACKDROP_PROGRAM))]));
     expect(menus()).toEqual(["Download", "Tools"]);
+    expect(tools()).toEqual(["Pixel Provenance", "Board Paint"]);
     act(() => {
       session.close();
     });
-    expect(menus(), "closed again").toEqual([]);
+    expect(menus(), "closed again").toEqual(["Tools"]);
+    session.dispose();
+  });
+
+  it("opens Board Paint from the Tools menu with nothing loaded, and closes it", async () => {
+    const session = new Session(wasm, new FakePlatform());
+    renderApp(session);
+    fireEvent.click(screen.getByRole("button", { name: "Tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Board Paint" }));
+    const paint = await screen.findByRole("dialog", { name: "Board Paint" });
+    expect(paint.hasAttribute("open"), "a modal dialog, opened with showModal").toBe(true);
+    fireEvent.click(within(paint).getByRole("button", { name: "Close Board Paint" }));
+    expect(screen.queryByRole("dialog", { name: "Board Paint" })).toBeNull();
     session.dispose();
   });
 
@@ -379,9 +373,10 @@ describe("App", () => {
       fireEvent.click(prg);
     });
     act(() => {
-      within(hardware)
-        .getByRole("button", { name: "The NROM board in the Board Library ›" })
-        .click();
+      fireEvent.click(within(hardware).getByRole("button", { name: /^Program ROM:/ }));
+    });
+    act(() => {
+      screen.getByRole("button", { name: "The NROM board in the Board Library ›" }).click();
     });
     const asked = boardRow(screen.getByRole("dialog", { name: "Board Library" }), "NROM");
     expect(asked.classList).toContain("board-row--asked");
@@ -447,8 +442,11 @@ describe("App", () => {
     act(() => {
       fireEvent.click(within(hardware).getByRole("button", { name: /^CPU:/ }));
     });
-    const registers = within(hardware).getByRole("region", { name: "Registers" });
-    expect(within(registers).getByRole("rowheader", { name: "PC" })).toBeDefined();
+    act(() => {
+      fireEvent.click(within(hardware).getByRole("button", { name: /^PC/ }));
+    });
+    const drawer = screen.getByRole("dialog", { name: /^Program counter/ });
+    expect(within(drawer).getByRole("group", { name: "PC" })).toBeDefined();
     session.dispose();
   });
 
@@ -567,16 +565,15 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("opens the Play dialog: Open ROM…, the games made here and the library", async () => {
+  it("opens the Play dialog: the library, with Open ROM… and the games made here", async () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
     expect(screen.queryByRole("dialog", { name: "Play" }), "closed").toBeNull();
     const play = openFromBar("Play");
     expect(play.hasAttribute("open"), "a modal dialog, opened with showModal").toBe(true);
-    expect(within(play).getByRole("button", { name: "Open ROM…" })).toBeDefined();
-    const games = within(play).getByRole("region", { name: "Cool Games" });
+    const games = within(play).getByRole("region", { name: "Game Library" });
+    expect(within(games).getByRole("button", { name: "Open ROM…" })).toBeDefined();
     expect(within(games).getByRole("button", { name: "Play Gorlorn" })).toBeDefined();
-    expect(within(play).getByRole("region", { name: "Game Library" })).toBeDefined();
 
     act(() => {
       within(play).getByRole("button", { name: "Close" }).click();
@@ -735,6 +732,9 @@ describe("App", () => {
     });
     const zoom = within(hardware).getByRole("navigation", { name: "Zoom" });
     expect(within(zoom).getByText("Cartridge").getAttribute("aria-current")).toBe("page");
+    act(() => {
+      fireEvent.click(within(hardware).getByRole("button", { name: /^Program ROM:/ }));
+    });
     const prg = within(screen.getByRole("list", { name: "Program ROM banks" })).getAllByRole(
       "listitem",
     );
@@ -752,20 +752,24 @@ describe("App", () => {
     act(() => {
       fireEvent.click(within(hardware).getByRole("button", { name: /^CPU:/ }));
     });
-    const registers = within(hardware).getByRole("region", { name: "Registers" });
-    expect(within(registers).getByRole("rowheader", { name: "PC" })).toBeDefined();
+    act(() => {
+      fireEvent.click(within(hardware).getByRole("button", { name: /^PC/ }));
+    });
+    const drawer = screen.getByRole("dialog", { name: /^Program counter/ });
+    expect(within(drawer).getByRole("group", { name: "PC" })).toBeDefined();
     expect(within(hardware).getByText(/^After the instruction at \$8000, at cycle/)).toBeDefined();
 
-    // And into the APU inside it, and back out with Escape.
+    // And the APU's, on the same chip, until Escape puts them away.
     act(() => {
-      fireEvent.click(within(hardware).getByRole("button", { name: /^Pulse 1 ▸/ }));
+      fireEvent.click(within(hardware).getByRole("button", { name: /^Pulse 1/ }));
     });
-    expect(within(hardware).getByRole("region", { name: "Pulse 1" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Pulse channel 1" })).toBeDefined();
     act(() => {
       fireEvent.keyDown(within(hardware).getByRole("button", { name: /^Pulse 1/ }), {
         key: "Escape",
       });
     });
+    expect(screen.queryByRole("dialog", { name: "Pulse channel 1" })).toBeNull();
     expect(within(hardware).getByText("CPU").getAttribute("aria-current")).toBe("page");
     session.dispose();
   });
@@ -840,6 +844,23 @@ describe("App", () => {
       localStorage.getItem(LAYOUT_KEYS.code),
       "the code and the Hardware panel take turns",
     ).toBe("off");
+    session.dispose();
+  });
+
+  it("brings the code up for a new project, with the trace off", async () => {
+    localStorage.setItem(LAYOUT_KEYS.code, "off");
+    const session = await pausedOnFirstFrame();
+    renderApp(session);
+    const build = openFromBar("Build");
+    act(() => {
+      within(build).getByRole("button", { name: "New project" }).click();
+    });
+    expect(await screen.findByRole("tab", { name: "game.s", selected: true })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Trace" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(localStorage.getItem(LAYOUT_KEYS.code)).toBe("on");
+    expect(localStorage.getItem(LAYOUT_KEYS.trace)).toBe("off");
     session.dispose();
   });
 

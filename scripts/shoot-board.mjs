@@ -3,6 +3,21 @@
 // capacitors, wires and all, which the review's own render leaves out.
 //
 //   node scripts/shoot-board.mjs OUT.png [X Y WIDTH HEIGHT] [--scale N]
+//   node scripts/shoot-board.mjs OUT.png --chip PATH [--zoom N] [--at X,Y] [--whole]
+//        [--play GAME [--running]] [--flight N]
+//
+// With --chip it photographs a chip opened instead: PATH is the part of the
+// board to open (cpu, ppu, wram, vram, decoder, latch, prg, chr), and any
+// unit of it to keep explained, as cpu/pulse1; or board, to open nothing. It shows the whole panel, close
+// up on the die as it opens; --whole shows the whole package; --zoom N
+// presses the zoom-in key N times; and --at points at a place, in fractions
+// of the drawing's width and height, to see what it lights and says. --play
+// starts one of the games made here first, by its title, and pauses it, or
+// with --running leaves it running and prints the frame rate it keeps.
+// --flight photographs the move into the chip instead, and the one back out,
+// each stopped at N moments: OUT-in-1.png to OUT-in-N.png, and OUT-out-1.png
+// on. It first prints how each goes unstopped: the wait before it starts and
+// its longest gap between two pictures.
 //
 // Uses the dev server already running (pnpm dev, at $BOARD_URL or
 // http://localhost:5173/), or serves web/ with Vite's itself (the core's
@@ -38,7 +53,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function usage() {
     console.error(
-        "usage: node scripts/shoot-board.mjs OUT.png [X Y WIDTH HEIGHT] [--scale N]",
+        "usage: node scripts/shoot-board.mjs OUT.png [X Y WIDTH HEIGHT] [--scale N]\n" +
+            "       node scripts/shoot-board.mjs OUT.png --chip PATH [--zoom N] [--at X,Y] [--whole] [--play GAME [--running]] [--flight N]",
     );
     process.exit(2);
 }
@@ -207,9 +223,40 @@ function startBrowser(profile) {
 }
 
 const args = process.argv.slice(2);
-const scaleAt = args.indexOf("--scale");
-const scale = scaleAt === -1 ? 2 : Number(args.splice(scaleAt, 2)[1]);
+
+/** Takes the option `name` and its value out of the arguments. */
+function option(name) {
+    const at = args.indexOf(name);
+    return at === -1 ? undefined : args.splice(at, 2)[1];
+}
+
+const scale = Number(option("--scale") ?? 2);
+const chip = option("--chip");
+const zoom = Number(option("--zoom") ?? 0);
+const pointAt = option("--at")?.split(",").map(Number);
+const game = option("--play");
+const flight = Number(option("--flight") ?? 0);
+
+/** Takes the switch `name` out of the arguments, and says whether it was there. */
+function flag(name) {
+    const at = args.indexOf(name);
+    return at !== -1 && args.splice(at, 1).length === 1;
+}
+
+const whole = flag("--whole");
+const running = flag("--running");
 if ((args.length !== 1 && args.length !== 5) || !(scale > 0)) {
+    usage();
+}
+if (
+    (chip === undefined &&
+        (zoom > 0 ||
+            whole ||
+            pointAt !== undefined ||
+            game !== undefined ||
+            flight > 0)) ||
+    (running && game === undefined)
+) {
     usage();
 }
 const out = resolve(args[0]);
@@ -286,7 +333,11 @@ try {
 
     // A tall window, so the board, fitted to the page's height, is drawn big;
     // the device's scale then makes each of the photograph's pixels `scale`.
-    const view = { width: 2400, height: 1500 };
+    // A chip is shown as a reader at a usual window has it.
+    const view =
+        chip === undefined
+            ? { width: 2400, height: 1500 }
+            : { width: 1600, height: 1000 };
     await page.send("Emulation.setDeviceMetricsOverride", {
         ...view,
         deviceScaleFactor: 1,
@@ -308,37 +359,188 @@ try {
         );
     }
     await evaluate("document.fonts.ready.then(() => true)");
-    // Where the board is on the page, in CSS pixels: the photograph's board box.
-    const onPage = async () =>
-        evaluate(`(() => {
-      const { left, top, width, height } = document.querySelector(${JSON.stringify(board)}).getBoundingClientRect();
-      return [left, top, width, height];
-    })()`);
-    const [, , fitted] = await onPage();
-    const factor = (scale * photoBoard[2]) / fitted;
-    await page.send("Emulation.setDeviceMetricsOverride", {
-        ...view,
-        deviceScaleFactor: factor,
-        mobile: false,
-    });
-    await sleep(500);
-    const [left, top, width] = await onPage();
-    const each = width / photoBoard[2];
-    const clip = {
-        x: left + (box[0] - photoBoard[0]) * each,
-        y: top + (box[1] - photoBoard[1]) * each,
-        width: box[2] * each,
-        height: box[3] * each,
-        scale: 1,
+    /** The board, or the box of it asked for. */
+    const shootBoard = async () => {
+        // Where the board is on the page, in CSS pixels: the photograph's board box.
+        const onPage = async () =>
+            evaluate(`(() => {
+          const { left, top, width, height } = document.querySelector(${JSON.stringify(board)}).getBoundingClientRect();
+          return [left, top, width, height];
+        })()`);
+        const [, , fitted] = await onPage();
+        const factor = (scale * photoBoard[2]) / fitted;
+        await page.send("Emulation.setDeviceMetricsOverride", {
+            ...view,
+            deviceScaleFactor: factor,
+            mobile: false,
+        });
+        await sleep(500);
+        const [left, top, width] = await onPage();
+        const each = width / photoBoard[2];
+        const clip = {
+            x: left + (box[0] - photoBoard[0]) * each,
+            y: top + (box[1] - photoBoard[1]) * each,
+            width: box[2] * each,
+            height: box[3] * each,
+            scale: 1,
+        };
+        return page.send("Page.captureScreenshot", {
+            format: "png",
+            clip,
+            captureBeyondViewport: true,
+        });
     };
-    const shot = await page.send("Page.captureScreenshot", {
-        format: "png",
-        clip,
-        captureBeyondViewport: true,
-    });
+
+    /** The moves into `part` and back out, timed, then photographed at `flight` moments each. */
+    const shootFlights = async (press, part) => {
+        // The app's own scenes move; the page's other animations do not matter.
+        const moving = `[...document.querySelectorAll(".xray__zoom")].flatMap((scene) => scene.getAnimations({ subtree: true })).filter((animation) => animation.effect?.getTiming().fill === "both")`;
+        const ways = [
+            ["in", `[data-chip="${part}"]`],
+            ["out", ".xray__crumbs button"],
+        ];
+        const started = `(async () => {
+          for (let tries = 0; tries < 400; tries++) {
+            if (${moving}.length > 0) { return true; }
+            await new Promise((done) => requestAnimationFrame(done));
+          }
+          return false;
+        })()`;
+        for (const [way, selector] of ways) {
+            const timing = evaluate(`(async () => {
+          const start = performance.now();
+          let began, last, longest = 0, at = 0;
+          while (performance.now() - start < 5000) {
+            const now = await new Promise((done) => requestAnimationFrame(done));
+            const flying = ${moving}.length > 0;
+            if (flying) {
+              began ??= now;
+              if (now - (last ?? now) > longest) { longest = now - last; at = last - began; }
+              last = now;
+            } else if (began !== undefined) {
+              break;
+            }
+          }
+          return began === undefined ? undefined : [began - start, last - began, longest, at].map(Math.round);
+        })()`);
+            await press(selector);
+            const [wait, took, longest, at] = (await timing) ?? [];
+            console.log(
+                `shoot-board: ${way}: ${wait} ms to start, ${took} ms moving, at most ${longest} ms between pictures (${at} ms in)`,
+            );
+            await sleep(500);
+        }
+        for (const [way, selector] of ways) {
+            await press(selector);
+            if (!(await evaluate(started))) {
+                throw new Error(`the way ${way} was not shown as a move`);
+            }
+            for (let moment = 1; moment <= flight; moment++) {
+                await evaluate(`(() => {
+              for (const animation of ${moving}) {
+                animation.pause();
+                animation.currentTime = (animation.effect.getTiming().duration * ${moment}) / ${flight + 1};
+              }
+            })()`);
+                await sleep(250);
+                const { data } = await page.send("Page.captureScreenshot", {
+                    format: "png",
+                });
+                writeFileSync(
+                    out.replace(/(\.png)?$/, `-${way}-${moment}.png`),
+                    Buffer.from(data, "base64"),
+                );
+            }
+            await evaluate(
+                `(() => { for (const animation of ${moving}) { animation.finish(); } })()`,
+            );
+            await sleep(500);
+        }
+    };
+
+    /** The page with a chip opened. */
+    const shootChip = async () => {
+        const press = async (selector) => {
+            const pressed = await evaluate(`(() => {
+          const element = document.querySelector(${JSON.stringify(selector)});
+          element?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          return element !== null;
+        })()`);
+            if (!pressed) {
+                throw new Error(`the app drew nothing at ${selector}`);
+            }
+        };
+        const [part, ...units] = chip.split("/");
+        if (game !== undefined) {
+            await evaluate(
+                `[...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "Play")?.click()`,
+            );
+            await sleep(500);
+            await press(`[aria-label="Play ${game}"]`);
+            // It is built from its source, and gets past its first frames.
+            await sleep(6000);
+            if (!running) {
+                await press('[aria-label="Pause"]');
+            }
+        }
+        if (flight > 0) {
+            await shootFlights(press, part);
+        }
+        if (part !== "board") {
+            await press(`[data-chip="${part}"]`);
+        }
+        for (const unit of units) {
+            await sleep(500);
+            await press(`[data-block="${unit}"]`);
+        }
+        // It moves in to the die, and its metal loads.
+        await sleep(2500);
+        if (whole) {
+            await press('[aria-label="Fit the whole drawing"]');
+        }
+        for (let times = 0; times < zoom; times++) {
+            await press('[aria-label="Zoom in"]');
+        }
+        await sleep(500);
+        if (pointAt !== undefined) {
+            const [x, y] = await evaluate(`(() => {
+          const { left, top, width, height } = document.querySelector(".chip-drawing, .xray__zoom").getBoundingClientRect();
+          return [left + width * ${pointAt[0]}, top + height * ${pointAt[1]}];
+        })()`);
+            await page.send("Input.dispatchMouseEvent", {
+                type: "mouseMoved",
+                x,
+                y,
+            });
+            await sleep(400);
+        }
+        if (running) {
+            const rate = await evaluate(`new Promise((done) => {
+          const start = performance.now();
+          let frames = 0;
+          const count = (now) => {
+            frames++;
+            if (now - start < 4000) {
+              requestAnimationFrame(count);
+            } else {
+              done((frames * 1000) / (now - start));
+            }
+          };
+          requestAnimationFrame(count);
+        })`);
+            console.log(
+                `shoot-board: ${rate.toFixed(1)} pictures a second with ${game} running`,
+            );
+        }
+        return page.send("Page.captureScreenshot", { format: "png" });
+    };
+
+    const shot = await (chip === undefined ? shootBoard() : shootChip());
     writeFileSync(out, Buffer.from(shot.data, "base64"));
     console.log(
-        `shoot-board: ${out} (${Math.round(box[2] * scale)} x ${Math.round(box[3] * scale)})`,
+        chip === undefined
+            ? `shoot-board: ${out} (${Math.round(box[2] * scale)} x ${Math.round(box[3] * scale)})`
+            : `shoot-board: ${out}`,
     );
 } finally {
     if (server) {

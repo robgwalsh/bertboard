@@ -9,20 +9,13 @@ import {
 } from "../../views/dies/glue";
 import { GLUE_PLAN } from "../../views/dies/glue-floorplan";
 import type { ChipViewProps } from "./chip-view";
-import { DieWithRegisters } from "./DieWithRegisters";
+import { OpenedDie } from "./OpenedDie";
 
 /** The decoder's cases, the selected cycle's lit. */
 function DecoderTable({ addr }: { readonly addr: number | undefined }) {
   const lit = addr === undefined ? -1 : decodeRow(addr);
   return (
     <section className="registers-table" aria-label="Address decoding">
-      <h3 className="registers-table__title">Who answers the CPU</h3>
-      <p className="registers-table__summary">
-        The 74LS139 watches the top address lines. NESdev: it makes /ROMSEL, the cartridge&apos;s
-        select, from M2 and A15, and the chip selects of work RAM and the PPU&apos;s registers. The
-        2A03 decodes its own registers inside itself.
-        {addr === undefined ? "" : ` The selected cycle is at ${dollar(addr, 4)}.`}
-      </p>
       <table>
         <thead>
           <tr>
@@ -40,7 +33,7 @@ function DecoderTable({ addr }: { readonly addr: number | undefined }) {
               aria-current={index === lit ? "true" : undefined}
             >
               <td className="registers-table__address">{range.lines.split("").join("   ")}</td>
-              <td>
+              <td className="registers-table__range">
                 {dollar(range.start, 4)}–{dollar(range.end, 4)}
               </td>
               <td>{range.signal ?? "—"}</td>
@@ -65,12 +58,9 @@ function FetchStrip({
 }) {
   const now = busDot(scanline, dot, rendering);
   return (
-    <section className="registers-table" aria-label="The PPU's fetches">
-      <h3 className="registers-table__title">Every 8 dots</h3>
-      <p className="registers-table__summary">
-        The PPU&apos;s eight data lines also carry the low byte of the address. Each fetch takes two
-        dots: on the first, ALE goes high and the latch keeps the low address byte; on the second,
-        the data comes back over the same lines. Line {scanline}, dot {dot}: {now.text}
+    <section aria-label="The PPU's fetches">
+      <p className="drawer-note">
+        Line {scanline}, dot {dot}: {now.text}
       </p>
       <ol className="fetch-strip">
         {FETCHES.map((fetch, index) => (
@@ -91,21 +81,12 @@ function FetchStrip({
 }
 
 /** The mainboard's glue: the address decoder and the PPU's address latch. */
-export function GlueView({
-  snapshot,
-  cartridge,
-  cycle,
-  partProps,
-  hovered,
-  initial,
-}: ChipViewProps & { readonly initial: GlueBlock }) {
+export function GlueView({ snapshot, cartridge, cycle, tips }: ChipViewProps) {
   return (
-    <DieWithRegisters<GlueBlock>
+    <OpenedDie<GlueBlock>
       die={glueDie(snapshot, cycle, cartridge)}
       label="The glue logic's two dies: each lit where the selected cycle used it"
-      initial={initial}
-      groups={{}}
-      more={(focused) =>
+      details={(focused) =>
         focused === "decoder" ? (
           <DecoderTable addr={cycle?.addr} />
         ) : (
@@ -116,8 +97,7 @@ export function GlueView({
           />
         )
       }
-      partProps={partProps}
-      hovered={hovered}
+      tips={tips}
       plan={GLUE_PLAN}
     />
   );

@@ -44,6 +44,23 @@ describe("BoardLibrary", () => {
     }
   });
 
+  it("explains every look a slice of a memory map can have", () => {
+    renderLibrary();
+    const legend = screen.getByRole("region", { name: "How to read the memory maps" });
+    const looks = (root: ParentNode) =>
+      new Set(
+        [...root.querySelectorAll(".memory-map__window")].flatMap((slice) =>
+          [...slice.classList].filter((name) => name.startsWith("memory-map__window--")),
+        ),
+      );
+    expect(looks(legend)).toEqual(looks(document));
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toContain("ROM, switchable");
+  });
+
   it("lights the parts behind a slice of the map, and the slices a part is behind", () => {
     renderLibrary();
     const uxrom = row("UxROM");

@@ -1,9 +1,8 @@
 /**
- * The 2A03 as the Hardware panel draws it: its die's floor plan
+ * The 2A03 as the Hardware panel draws it opened: its die
  * (`cpu-floorplan.ts`), with the 6502 core's decoder, registers, ALU,
  * address and data latches and interrupt logic, the two DMA units, the
- * controller ports, and the APU's units, each of which opens the APU's
- * own view.
+ * controller ports, and the APU's units, which are on the same die.
  *
  * - https://www.nesdev.org/wiki/CPU
  * - https://www.nesdev.org/wiki/CPU_registers
@@ -13,18 +12,11 @@
  * - https://www.nesdev.org/wiki/APU
  */
 
-import type { ChipState, CpuState, LengthState, Opcode, PulseState } from "../../chip-state";
+import type { ChipState, CpuState, Opcode } from "../../chip-state";
 import type { BankWindows, FrameSnapshot } from "../../emulator";
 import { AccessKind, flagString, type Place, type Registers } from "../../trace/events";
-import { DUTY_PERCENT, apuBlockOf, nearestNote, pulseHz, triangleHz, waveLine } from "./apu";
-import {
-  BLOCK_BOXES,
-  CPU_BLOCKS,
-  CPU_DIE_HEIGHT,
-  CPU_DIE_WIDTH,
-  isApuUnit,
-  type CpuBlock,
-} from "./cpu-floorplan";
+import { APU_INFO, APU_TITLES, apuBlockOf, apuGroups, apuLines } from "./apu";
+import { CPU_BLOCKS, CPU_PLAN, CPU_UNITS, cpuTone, type CpuBlock } from "./cpu-floorplan";
 import {
   binary8,
   bit,
@@ -33,12 +25,10 @@ import {
   field,
   heatOf,
   row,
-  yesNo,
   type CycleAt,
   type Die,
   type DieBlock,
   type RegisterGroup,
-  type Tone,
 } from "./die";
 
 export type { CpuBlock } from "./cpu-floorplan";
@@ -259,39 +249,44 @@ const FLAGS = [
   ["C", "carry: from the last sum, compare or shift"],
 ] as const;
 
-/** The CPU's registers, before and after the instruction. */
-function registerGroup(cpu: CpuState, before: Registers | undefined): RegisterGroup {
+/** The 6502's registers, unit by unit, as they were before the instruction and are after it. */
+function registerGroups(
+  cpu: CpuState,
+  before: Registers | undefined,
+): Record<"index" | "accumulator" | "pc" | "flags", RegisterGroup> {
   return {
-    title: "Registers",
-    summary:
-      "The 6502's own registers, as the instruction holding the selected cycle left them; an arrow shows what it changed.",
-    rows: [
-      row(undefined, "A", change(before?.a, cpu.a, 2), [], "accumulator: sums and logic"),
-      row(undefined, "X", change(before?.x, cpu.x, 2), [], "index: counts and offsets"),
-      row(undefined, "Y", change(before?.y, cpu.y, 2), [], "index: counts and offsets"),
-      row(
-        undefined,
-        "S",
-        change(before?.s, cpu.s, 2),
-        [],
-        `stack pointer: the next free byte is ${dollar(0x100 + cpu.s, 4)}`,
-      ),
-      row(
-        undefined,
-        "PC",
-        change(before?.pc, cpu.pc, 4),
-        [],
-        "program counter: the next instruction",
-      ),
-      row(
-        undefined,
-        "P",
-        `${change(before?.p, cpu.p, 2)} ${binary8(cpu.p)}`,
-        FLAGS.map(([letter, meaning], index) =>
-          field(String(7 - index), letter, `${bit(cpu.p, 7 - index) ? "1" : "0"} · ${meaning}`),
+    index: {
+      title: "Index registers",
+      rows: [
+        row(undefined, "Y", change(before?.y, cpu.y, 2)),
+        row(undefined, "X", change(before?.x, cpu.x, 2)),
+        row(
+          undefined,
+          "S",
+          change(before?.s, cpu.s, 2),
+          [],
+          `the next free byte is ${dollar(0x100 + cpu.s, 4)}`,
         ),
-      ),
-    ],
+      ],
+    },
+    accumulator: { title: "Accumulator", rows: [row(undefined, "A", change(before?.a, cpu.a, 2))] },
+    pc: {
+      title: "Program counter",
+      rows: [row(undefined, "PC", change(before?.pc, cpu.pc, 4), [], "the next instruction")],
+    },
+    flags: {
+      title: "Flags",
+      rows: [
+        row(
+          undefined,
+          "P",
+          `${change(before?.p, cpu.p, 2)} ${binary8(cpu.p)}`,
+          FLAGS.map(([letter, meaning], index) =>
+            field(String(7 - index), letter, `${bit(cpu.p, 7 - index) ? "1" : "0"} · ${meaning}`),
+          ),
+        ),
+      ],
+    },
   };
 }
 
@@ -314,138 +309,27 @@ function vectorValue(addr: number, name: NamePlace, banks: BankWindows): string 
   return label === undefined ? dollar(addr, 4) : `${dollar(addr, 4)} (${label})`;
 }
 
-/** Who drove a bus cycle of `kind`, and which way the byte went. */
-function cycleKindWords(kind: number): string {
-  switch (kind) {
-    case AccessKind.OpcodeFetch:
-      return "the CPU fetching an opcode";
-    case AccessKind.Write:
-      return "the CPU writing";
-    case AccessKind.OamHalted:
-    case AccessKind.DmcHalted:
-      return "the CPU halted, repeating its read";
-    case AccessKind.OamRead:
-      return "sprite DMA reading";
-    case AccessKind.OamWrite:
-      return "sprite DMA writing to OAMDATA";
-    case AccessKind.DmcRead:
-      return "sample DMA reading for the DMC";
-    default:
-      return "the CPU reading";
-  }
-}
-
-/**
- * The register tables of the units that have one. The register units
- * share one table, as the registers are read together; the APU's units
- * open the APU's view instead.
- */
+/** The registers of the units that hold any. */
 export function cpuGroups(
   input: CpuInput,
   name: NamePlace,
 ): Partial<Record<CpuBlock, RegisterGroup>> {
-  const { chips, cycle, snapshot, opcodes } = input;
+  const { chips, cycle, snapshot } = input;
   const { cpu, apu, pads } = chips;
-  const instruction = cycle?.instruction;
-  const opcode = instruction?.opcode;
-  const decoded = opcode === undefined ? undefined : opcodes[opcode];
   const dmaPage = lastWrite(snapshot, OAM_DMA, cycle?.index ?? snapshot.events.count - 1);
-  const instructionRow =
-    decoded === undefined || opcode === undefined
-      ? row(
-          undefined,
-          "Opcode",
-          "none",
-          [],
-          "the selected cycle is part of an interrupt sequence or DMA",
-        )
-      : row(undefined, "Opcode", dollar(opcode, 2), [
-          field("", "Instruction", `${decoded.mnemonic} ${decoded.mode}`.trim()),
-          field("", "Bytes", String(instructionLength(decoded.mode))),
-          field("", "Documented", yesNo(decoded.official)),
-        ]);
-  const registers = registerGroup(cpu, instruction?.before);
   return {
-    index: registers,
-    accumulator: registers,
-    pc: registers,
-    flags: registers,
-    decode: {
-      title: "Decode",
-      summary:
-        "The instruction register holds the opcode; the decode PLA turns it into the steps of its instruction, one per cycle: which register to read, what the ALU does, where the result goes.",
-      rows: [instructionRow],
-    },
-    alu: {
-      title: "ALU",
-      summary:
-        "The arithmetic and logic unit adds, ANDs, ORs, XORs and shifts, and sets the N, V, Z and C flags from the result.",
-      rows: [
-        row(
-          undefined,
-          "This instruction",
-          decoded === undefined ? "none" : decoded.mnemonic,
-          [],
-          decoded !== undefined && usesAlu(decoded.mnemonic)
-            ? "uses the ALU"
-            : "does not use the ALU",
-        ),
-        row(undefined, "Flags out", binary8(cpu.p & 0xc3), [], "N V · · · · Z C"),
-      ],
-    },
-    address: {
-      title: "Address bus",
-      summary:
-        "Every cycle the CPU drives an address on its 16 address lines: the low half from the left of the 6502, the high half from along its bottom.",
-      rows: [
-        row(
-          undefined,
-          "This cycle",
-          cycle === undefined ? "none" : dollar(cycle.addr, 4),
-          [],
-          cycle === undefined ? undefined : cycleKindWords(cycle.kind),
-        ),
-        row(undefined, "PC", dollar(cpu.pc, 4), [], "the next instruction"),
-      ],
-    },
-    data: {
-      title: "Data bus",
-      summary:
-        "The byte each cycle moves. Reads land in the input data latch and writes leave from the data output register, both beside the data pins on the 6502's right.",
-      rows: [
-        row(
-          undefined,
-          "This cycle",
-          cycle === undefined ? "none" : dollar(cycle.data, 2),
-          [],
-          cycle === undefined
-            ? undefined
-            : `${cycleKindWords(cycle.kind)} at ${dollar(cycle.addr, 4)}`,
-        ),
-      ],
-    },
+    ...apuGroups(apu),
+    ...registerGroups(cpu, cycle?.instruction?.before),
     interrupts: {
-      title: "Interrupts",
-      summary:
-        "/NMI is an edge the PPU makes at vertical blank; /IRQ is a level the APU or the cartridge holds low. Either pushes PC and P and jumps through a vector.",
+      title: "Vectors",
       rows: [
-        row(undefined, "NMI pending", yesNo(cpu.nmiPending)),
-        row(
-          undefined,
-          "Interrupt due",
-          yesNo(cpu.interruptDue),
-          [],
-          "taken after this instruction",
-        ),
-        row("$FFFA", "NMI vector", vectorValue(chips.vectors.nmi, name, snapshot.banks)),
-        row("$FFFC", "Reset vector", vectorValue(chips.vectors.reset, name, snapshot.banks)),
-        row("$FFFE", "IRQ/BRK vector", vectorValue(chips.vectors.irq, name, snapshot.banks)),
+        row("$FFFA", "NMI", vectorValue(chips.vectors.nmi, name, snapshot.banks)),
+        row("$FFFC", "Reset", vectorValue(chips.vectors.reset, name, snapshot.banks)),
+        row("$FFFE", "IRQ/BRK", vectorValue(chips.vectors.irq, name, snapshot.banks)),
       ],
     },
     "sprite-dma": {
       title: "Sprite DMA",
-      summary:
-        "A write to $4014 makes the 2A03 halt the CPU and copy 256 bytes, the page written times $100 onwards, to the PPU's OAM: 513 or 514 cycles.",
       rows: [
         row(
           "$4014",
@@ -456,27 +340,10 @@ export function cpuGroups(
             ? undefined
             : `copies ${dollar(dmaPage << 8, 4)}–${dollar((dmaPage << 8) | 0xff, 4)}`,
         ),
-        row(
-          undefined,
-          "Waiting to start",
-          cpu.spriteDmaPage === undefined ? "no" : `page ${dollar(cpu.spriteDmaPage, 2)}`,
-        ),
-      ],
-    },
-    "sample-dma": {
-      title: "Sample DMA",
-      summary:
-        "When the DMC's one-byte buffer empties, the 2A03 halts the CPU for a few cycles and fetches the sample's next byte from the address this counter holds.",
-      rows: [
-        row(undefined, "Next byte", dollar(apu.dmc.address, 4)),
-        row(undefined, "Bytes left", String(apu.dmc.remaining)),
-        row(undefined, "Buffer", apu.dmc.bufferFull ? "full" : "empty"),
       ],
     },
     ports: {
       title: "Controller ports",
-      summary:
-        "Bit 0 of a write to $4016 is the strobe for both controllers; a read of $4016 or $4017 hands over one button in bit 0.",
       rows: pads.map((pad, port) =>
         row(
           port === 0 ? "$4016" : "$4017",
@@ -496,7 +363,7 @@ type Info = DieBlock["info"];
 const INFO: Readonly<Record<CpuBlock, Info>> = {
   interrupts: {
     name: "Interrupt logic",
-    part: "/NMI, /IRQ and reset, top left of the 6502",
+    part: "/NMI, /IRQ and reset",
     paragraphs: [
       "Latches beside the 6502's /NMI and /IRQ inputs sample them each cycle. At the end of an instruction a pending interrupt pushes PC and P to the stack and loads the PC from a vector at the top of memory.",
       "The PPU's NMI at vertical blank is how a game knows a frame has been drawn.",
@@ -507,7 +374,7 @@ const INFO: Readonly<Record<CpuBlock, Info>> = {
     name: "Instruction decoder",
     part: "the 6502's decode PLA and instruction register",
     paragraphs: [
-      "A grid of logic across the top of the 6502 that matches the opcode in the instruction register, at its right end, and the cycle number against 130 patterns, and drives the control lines for that step: which register goes on the internal bus, what the ALU does, whether to read or write.",
+      "A grid of logic as long as the 6502 is wide. It matches the opcode, kept in the instruction register at one end, and the cycle number against 130 patterns, and drives the control lines for that step: which register goes on the internal bus, what the ALU does, whether to read or write.",
       "It lights on each opcode fetch, the first cycle of every instruction.",
     ],
     facts: [{ label: "Opcodes", value: "151 documented, 105 more that do something" }],
@@ -516,25 +383,25 @@ const INFO: Readonly<Record<CpuBlock, Info>> = {
     name: "Status flags",
     part: "P, in the random logic",
     paragraphs: [
-      "The flags are not in the datapath with the other registers but in the control logic above it, as each is set by its own rule: N and Z from any result, C and V from the ALU, I by interrupts.",
+      "The flags are not in the datapath with the other registers but in the control logic beside it, as each is set by its own rule: N and Z from any result, C and V from the ALU, I by interrupts.",
       "They light when the selected instruction changed one.",
     ],
     facts: [{ label: "Bits", value: "N V - B D I Z C" }],
   },
   address: {
-    name: "Address bus, low half",
-    part: "ABL and the A0–A7 drivers",
+    name: "Address bus registers",
+    part: "ABL and ABH",
     paragraphs: [
-      "The datapath's left end holds the address bus's low byte and drives pins A0–A7, which leave down the 6502's left side; the high byte's drivers run along its bottom to A8–A15.",
+      "Hold the address the CPU is reading or writing: the low byte at the end of the datapath, the high byte along its side. They lead out to the address bus, where DMA can put its own address in their place.",
       "Every cycle is one read or one write: the 6502 never leaves the bus idle.",
     ],
     facts: [{ label: "Reach", value: "64 KiB, $0000–$FFFF" }],
   },
   index: {
     name: "Index and stack registers",
-    part: "Y, X and S, left to right",
+    part: "Y, X and S, from the bottom up",
     paragraphs: [
-      "Y and X count and offset addresses; S points into the stack at $0100–$01FF. Each is a column of eight bits in the datapath, bit 0 at the top.",
+      "Y and X count and offset addresses; S points into the stack at $0100–$01FF. Each is a row of eight bits in the datapath, bit 0 at the left.",
       "They light when the selected instruction changed one.",
     ],
     facts: [{ label: "Width", value: "8 bits each" }],
@@ -544,13 +411,13 @@ const INFO: Readonly<Record<CpuBlock, Info>> = {
     part: "8-bit adder, logic and shifter",
     paragraphs: [
       "Adds with carry, ANDs, ORs, XORs and shifts one bit, then sets the flags from the result. Compares are subtractions that keep only the flags; INC and DEC add or take away one.",
-      "Ricoh cut the 6502's decimal mode out of the 2A03 by leaving out five transistors.",
+      "Ricoh switched the 6502's decimal mode off in the 2A03 by leaving out five transistors.",
     ],
     facts: [],
   },
   accumulator: {
     name: "Accumulator",
-    part: "A, right of the ALU",
+    part: "A, above the ALU",
     paragraphs: [
       "The register sums and logic work on: one input of the ALU, and where its result goes.",
       "It lights when the selected instruction changed it.",
@@ -561,7 +428,7 @@ const INFO: Readonly<Record<CpuBlock, Info>> = {
     name: "Program counter",
     part: "PCH and PCL",
     paragraphs: [
-      "Where the next byte of the program is. It steps on every fetch of an instruction's bytes, and branches, jumps, calls and interrupts load it. On the die the high byte sits left of the low byte.",
+      "Where the next byte of the program is. It steps on every fetch of an instruction's bytes, and branches, jumps, calls and interrupts load it. On the die the low byte sits above the high byte.",
       "It lights on the cycles that fetch the instruction's bytes.",
     ],
     facts: [{ label: "Width", value: "16 bits" }],
@@ -570,7 +437,7 @@ const INFO: Readonly<Record<CpuBlock, Info>> = {
     name: "Data latches",
     part: "the input data latch and data output register",
     paragraphs: [
-      "Hold the byte each cycle moves, beside the data pins D0–D7 on the 6502's right edge: reads land in the input latch, writes leave from the output register.",
+      "Hold the byte each cycle moves, at the end of the datapath nearest the data pins: reads land in the input latch, writes leave from the output register.",
     ],
     facts: [{ label: "Width", value: "8 bits" }],
   },
@@ -600,88 +467,8 @@ const INFO: Readonly<Record<CpuBlock, Info>> = {
     ],
     facts: [],
   },
-  pulse1: {
-    name: "Pulse channel 1",
-    part: "$4000–$4003",
-    paragraphs: [
-      "A square wave with four duty cycles, a volume envelope, a length counter and a sweep unit that slides the pitch; the sweep is a barrel shifter and an adder, the wide block in its middle. Open it to see the channel.",
-    ],
-    facts: [{ label: "Range", value: "about 54 Hz to 12 kHz" }],
-  },
-  pulse2: {
-    name: "Pulse channel 2",
-    part: "$4004–$4007",
-    paragraphs: [
-      "The first pulse channel's twin, laid out as its mirror image. Most NES melodies are played on the two pulses. Open it to see the channel.",
-    ],
-    facts: [{ label: "Range", value: "about 54 Hz to 12 kHz" }],
-  },
-  triangle: {
-    name: "Triangle channel",
-    part: "$4008–$400B",
-    paragraphs: [
-      "A 32-step triangle wave with no volume control, usually the bass line. Its linear counter gives finer note lengths than the length counter. Open it to see the channel.",
-    ],
-    facts: [],
-  },
-  noise: {
-    name: "Noise channel",
-    part: "$400C–$400F",
-    paragraphs: [
-      "Pseudo-random bits from a 15-bit shift register, for drums, wind and explosions. Open it to see the channel.",
-    ],
-    facts: [],
-  },
-  dmc: {
-    name: "Delta modulation channel",
-    part: "$4010–$4013",
-    paragraphs: [
-      "Plays 1-bit delta samples from the cartridge, which sample DMA fetches: drums, voices. Its sample buffer, shift register and counters run down this column. Open it to see the channel.",
-    ],
-    facts: [{ label: "Level", value: "7 bits, 0–127" }],
-  },
-  "frame-counter": {
-    name: "Frame counter",
-    part: "$4017, with the APU's clock",
-    paragraphs: [
-      "Divides the CPU clock down to about 240 Hz and steps the envelopes, sweeps and length counters. In 4-step mode it can raise an IRQ every frame. Open it to see its registers.",
-    ],
-    facts: [],
-  },
-  length: {
-    name: "Length counters",
-    part: "$4015, and one counter a channel",
-    paragraphs: [
-      "Four counters side by side (noise, triangle, pulse 2, pulse 1) that silence their channel when they run out, with the table that loads them beside. $4015 switches them on and reports which still run. Open it to see $4015.",
-    ],
-    facts: [{ label: "Load", value: "from a 32-entry table" }],
-  },
+  ...APU_INFO,
 };
-
-/** A unit's colour. */
-function toneOf(id: CpuBlock): Tone {
-  if (id === "ports") {
-    return "pads";
-  }
-  return isApuUnit(id) ? "apu" : "cpu";
-}
-
-/** A pulse channel's lines: its registers, duty and note, and what it plays. */
-function pulseLines(registers: string, pulse: PulseState | undefined): readonly string[] {
-  if (pulse === undefined) {
-    return [registers];
-  }
-  return [
-    registers,
-    `${String(DUTY_PERCENT[pulse.duty] ?? 0)}% · ${nearestNote(pulseHz(pulse.timerPeriod)).name}`,
-    waveLine(pulse.output, pulse.length),
-  ];
-}
-
-/** A length counter's count, for the line under its unit. */
-function lengthCount(length: LengthState | undefined): string {
-  return length === undefined ? "—" : String(length.count);
-}
 
 /** The CPU as its die's floor plan. */
 export function cpuDie(input: CpuInput): Die<CpuBlock> {
@@ -697,7 +484,6 @@ export function cpuDie(input: CpuInput): Die<CpuBlock> {
   const counts = cpuHeat(snapshot, opcodes);
   const instruction = cycle?.instruction;
   const decoded = instruction?.decoded;
-  const [pulse1, pulse2] = apu.pulse;
   const lines: Readonly<Record<CpuBlock, readonly string[]>> = {
     interrupts: [cpu.nmiPending ? "NMI pending" : cpu.interruptDue ? "interrupt due" : "quiet"],
     decode: [
@@ -719,28 +505,7 @@ export function cpuDie(input: CpuInput): Die<CpuBlock> {
       `at ${dollar(apu.dmc.address, 4)}`,
     ],
     ports: ["$4016 · $4017"],
-    pulse1: pulseLines("$4000–$4003", pulse1),
-    pulse2: pulseLines("$4004–$4007", pulse2),
-    triangle: [
-      "$4008–$400B",
-      nearestNote(triangleHz(apu.triangle.timerPeriod)).name,
-      waveLine(apu.triangle.output, apu.triangle.length),
-    ],
-    noise: [
-      "$400C–$400F",
-      apu.noise.short ? "short loop" : "hiss",
-      waveLine(apu.noise.output, apu.noise.length),
-    ],
-    dmc: [
-      "$4010–$4013",
-      `level ${String(apu.dmc.level)}`,
-      apu.dmc.remaining > 0 ? "playing" : "idle",
-    ],
-    "frame-counter": ["$4017", apu.frameCounter.fiveStep ? "5-step" : "4-step"],
-    length: [
-      "$4015",
-      `N ${lengthCount(apu.noise.length)} · T ${lengthCount(apu.triangle.length)} · P2 ${lengthCount(pulse2?.length)} · P1 ${lengthCount(pulse1?.length)}`,
-    ],
+    ...apuLines(apu),
   };
   const titles: Readonly<Record<CpuBlock, string>> = {
     interrupts: "Interrupts",
@@ -755,27 +520,20 @@ export function cpuDie(input: CpuInput): Die<CpuBlock> {
     "sprite-dma": "Sprite DMA",
     "sample-dma": "Sample DMA",
     ports: "Controllers",
-    pulse1: "Pulse 1 ▸",
-    pulse2: "Pulse 2 ▸",
-    triangle: "Triangle ▸",
-    noise: "Noise ▸",
-    dmc: "DMC ▸",
-    "frame-counter": "Frame counter ▸",
-    length: "Length counters ▸",
+    ...APU_TITLES,
   };
   return {
-    width: CPU_DIE_WIDTH,
-    height: CPU_DIE_HEIGHT,
+    width: CPU_PLAN.width,
+    height: CPU_PLAN.height,
     blocks: CPU_BLOCKS.map((id) => ({
       id,
-      ...BLOCK_BOXES[id],
-      tone: toneOf(id),
+      ...CPU_UNITS[id],
+      tone: cpuTone(id),
       title: titles[id],
       lines: lines[id],
       lit: used.has(id),
       heat: heatOf(counts.get(id) ?? 0),
       info: INFO[id],
-      opens: isApuUnit(id),
     })),
   };
 }

@@ -19,10 +19,10 @@ import { cartridgePlan } from "../../views/dies/cartridge-floorplan";
 import { codePlace, dollar, row } from "../../views/dies/die";
 import { TABLE_SIZE, drawPatternTable, paletteColours } from "../../views/dies/patterns";
 import type { ChipViewProps } from "./chip-view";
-import { DieWithRegisters } from "./DieWithRegisters";
+import { OpenedDie } from "./OpenedDie";
 import { PixelCanvas } from "./PixelCanvas";
 import { useOpenBoard } from "../open-board";
-import { RegisterTable } from "./RegisterTable";
+import { Registers } from "./Registers";
 
 const NUMBER = new Intl.NumberFormat("en-US");
 
@@ -155,10 +155,8 @@ export function CartridgeView({
   chips,
   cycle,
   inspector,
-  partProps,
-  hovered,
-  initial,
-}: ChipViewProps & { readonly initial: CartridgeBlock }) {
+  tips,
+}: ChipViewProps) {
   const { mapper, vectors, patterns, ppu } = chips;
   const name = (addr: number) => {
     const label = inspector.placeName(codePlace(addr, snapshot.banks));
@@ -169,23 +167,19 @@ export function CartridgeView({
   const hasMapper = cartridge.bankingChip !== undefined;
   const plan = useMemo(() => cartridgePlan(cartridge), [cartridge]);
   return (
-    <DieWithRegisters<CartridgeBlock>
+    <OpenedDie<CartridgeBlock>
       die={cartridgeDie({ cartridge, mapper, snapshot, traffic, cycle })}
       label="The cartridge's board: each chip lit where the selected cycle used it"
-      initial={!hasMapper && initial === "mapper" ? "prg" : initial}
-      groups={{}}
-      more={(focused) => {
+      details={(focused) => {
         switch (focused) {
           case "prg":
             return (
               <>
                 {!hasMapper && <AboutBoard cartridge={cartridge} />}
                 <BankStrips cartridge={cartridge} snapshot={snapshot} which="prg" />
-                <RegisterTable
+                <Registers
                   group={{
                     title: "Vectors",
-                    summary:
-                      "The last six bytes of program space hold the addresses the CPU jumps to at power-on and on each interrupt, as the banks are mapped now.",
                     rows: [
                       row("$FFFA", "NMI", name(vectors.nmi)),
                       row("$FFFC", "Reset", name(vectors.reset)),
@@ -201,9 +195,6 @@ export function CartridgeView({
                 <BankStrips cartridge={cartridge} snapshot={snapshot} which="chr" />
                 <section className="registers-table" aria-label="Pattern tables">
                   <h3 className="registers-table__title">Pattern tables, as mapped now</h3>
-                  <p className="registers-table__summary">
-                    256 tiles at $0000 and 256 at $1000, drawn in background palette 0.
-                  </p>
                   <div className="pattern-tables">
                     {[0, 1].map((table) => (
                       <figure key={table} className="pattern-tables__table">
@@ -224,7 +215,7 @@ export function CartridgeView({
             return (
               <>
                 <AboutBoard cartridge={cartridge} />
-                <RegisterTable group={mapperGroup(cartridge, mapper)} />
+                <Registers group={mapperGroup(cartridge, mapper)} />
                 <MirroringDiagram slots={screenSlots(mapper.pages)} />
                 <section className="registers-table" aria-label="Writes this frame">
                   <h3 className="registers-table__title">Writes to the mapper this frame</h3>
@@ -247,8 +238,7 @@ export function CartridgeView({
             );
         }
       }}
-      partProps={partProps}
-      hovered={hovered}
+      tips={tips}
       plan={plan}
     />
   );

@@ -197,7 +197,8 @@ way the text reads (0, 90, 180 or 270, clockwise; 270 reads upwards). The
 trace fits each label's place, size, pitch and fine turn to the ink.
 
 `BOARD.paint.png` holds the board's paint: its owner's corrections to how
-the tracer reads the photograph, made in an image editor. Colour cannot
+the tracer reads the photograph, made in the app's Board Paint tool (the
+Tools menu) or in an image editor. Colour cannot
 tell tracks under lettering from a pour, a shadow from bare board, nor a
 letter's bowl from a pad; someone looking can, and paints it faster than
 any rule finds it. `docs/board-paint.md` is the guide for whoever paints.
@@ -213,10 +214,15 @@ any rule finds it. `docs/board-paint.md` is the guide for whoever paints.
    | copper | 86, 150, 92 | `#56965C` |
    | metal (solder pads, plating) | 180, 190, 190 | `#B4BEBE` |
 
-2. Paint on `reading.png` in those three colours, the photograph on a layer
-   under it. Use a hard pencil, not a soft brush (a blended pixel takes the
-   nearest colour), keep the size, and save it over itself as a PNG, the
-   reading alone. Leave `base.png` as it is: the paint is what differs from it.
+   The colours are listed once, in `web/src/views/paint/palette.json`, read
+   by the tracer and the app alike.
+
+2. Paint on `reading.png` in those three colours, over the photograph. The
+   app's Board Paint opens both, paints only those colours, and saves the
+   reading. In an image editor, put the photograph on a layer under it, use
+   a hard pencil, not a soft brush (a blended pixel takes the nearest
+   colour), keep the size, and save it over itself as a PNG, the reading
+   alone. Leave `base.png` as it is: the paint is what differs from it.
 3. `scripts/paint-board.sh BOARD accept` keeps every pixel that changed in
    `BOARD.paint.png`: the same picture, black where the tracer's reading
    stands. Only the difference is kept, so a better tracer loses no paint.
@@ -246,8 +252,9 @@ Kept short, so nothing is tried twice. All on the NES-CPU-07.
 | Each hidden pixel takes the board seen nearest along the tracks' way | Failed: fat, fused bands | Beside white ink, bare board is lit and reads as copper, so what shows between letters cannot be trusted |
 | Tracks run straight on through the box from the board seen round it | Failed: hair lines | The box's edge is itself mostly under the letters' tops and the sticker |
 | Every line of the box along the tracks' way is copper or bare by the vote of what shows along it | Failed: even 45° stripes at the right pitch, but copper twice its width, and `founded` then drops most | The same glare; and ordinary carrying smears just above and below the box and joins the stripes |
-
 | Paint: the reading as a three-colour bitmap, edited by the owner in an image editor, the difference kept | In use | A person places an 8-pixel track by eye in seconds; nothing above could. It replaced the box corrections, whose two were carried into the first paint |
+| Painting in a general image editor | Works, clumsily | Three exact colours, hard pixels and a photograph to see through are all set up by hand; 4,244 blended pixels had to take the nearest colour |
+| Board Paint, an editor in the app for the reading alone | In use | Only the reading's colours can be painted, the photograph shows through at a slider's opacity, and a line snaps to the angles tracks run at |
 
 The SRAM (WRAM) lettering's tracks are for painting. If a rule is tried
 again: the stripes' centres from that last vote (its pitch and angle were

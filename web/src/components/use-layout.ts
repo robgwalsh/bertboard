@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { localSettings } from "../settings";
 
 /** Where the page remembers its layout, in `localStorage`. */
@@ -8,10 +8,10 @@ export const LAYOUT_KEYS = {
   trace: "nes.showTrace",
   /** Whether the Hardware panel's board draws the controllers over it. */
   controllers: "nes.showControllers",
-  /** The share of an opened part's width its drawing takes, beside its tables. */
-  chipSplit: "nes.chipSplit",
   /** Whether the Game Library puts the last played first, rather than going by name. */
   libraryRecentFirst: "nes.libraryRecentFirst",
+  /** How much of the photograph Board Paint shows over the reading, as a percentage. */
+  paintPhoto: "nes.paintPhoto",
 } as const;
 
 /** A switch, remembered across visits under `key`, and until first switched, `initial`: on unless said otherwise. */
@@ -25,6 +25,21 @@ export function useSwitch(key: string, initial = true): [boolean, () => void] {
     setOn(!on);
   }, [key, on]);
   return [on, toggle];
+}
+
+/** The narrowest window, in CSS pixels, with room beside the Hardware panel: as wide as the stylesheet puts panes side by side in. */
+const WIDE = 1100;
+
+function onResize(tell: () => void): () => void {
+  window.addEventListener("resize", tell);
+  return () => {
+    window.removeEventListener("resize", tell);
+  };
+}
+
+/** Whether the window is wide enough to keep a panel beside the Hardware panel. */
+export function useWideWindow(): boolean {
+  return useSyncExternalStore(onResize, () => window.innerWidth >= WIDE);
 }
 
 /** What the bar's switches show beside the console: the code or the Hardware panel, never both. */

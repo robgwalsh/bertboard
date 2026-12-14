@@ -1,10 +1,25 @@
-import { useCallback, useEffect, useId, useState, type ReactNode, type SVGProps } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type ReactNode,
+  type Ref,
+  type SVGProps,
+} from "react";
 import type { PartInfo } from "../../views/hardware-parts";
 import type { Box } from "../../views/tooltip-place";
 import { Tooltip } from "../Tooltip";
+import { PartDock } from "./PartDock";
 
-/** A part's explanation, as its tooltip shows it. */
-export function PartDetails({ info }: { readonly info: PartInfo }) {
+/** A part's explanation, as its tooltip shows it, and `slot`, the place for what the part's view adds to it. */
+export function PartDetails({
+  info,
+  slot,
+}: {
+  readonly info: PartInfo;
+  readonly slot?: Ref<HTMLDivElement>;
+}) {
   return (
     <>
       <p className="tooltip__tab">{info.part}</p>
@@ -27,6 +42,7 @@ export function PartDetails({ info }: { readonly info: PartInfo }) {
             ))}
           </dl>
         )}
+        {slot !== undefined && <div ref={slot} className="tooltip__data" />}
       </div>
     </>
   );
@@ -64,6 +80,18 @@ function toneOf(element: Element): string | undefined {
   return tone === "" ? undefined : tone;
 }
 
+/** The part `key`, drawn by `element`, where it is now. */
+function pointedAt(key: string, info: PartInfo, element: Element): Hovered {
+  return {
+    key,
+    info,
+    element,
+    anchor: element.getBoundingClientRect(),
+    frame: frameOf(element),
+    tone: toneOf(element),
+  };
+}
+
 /** What makes an SVG group a part: explained on hover and focus. */
 export type PartProps = (key: string, info: PartInfo) => SVGProps<SVGGElement>;
 
@@ -79,10 +107,29 @@ export interface PartTooltip {
    */
   readonly explain: (key: string, info: PartInfo, element: Element) => void;
   readonly hide: () => void;
+  /**
+   * Keeps the drawer open on the part `key`, whatever is pointed at, or lets
+   * it go if it was kept there. It stays the same from draw to draw.
+   */
+  readonly hold: (key: string, info: PartInfo, element: Element) => void;
+  /** The key of the part the drawer is kept open on. */
+  readonly held: string | undefined;
+  /** The key of the part the drawer is open on, kept or only pointed at. */
+  readonly shown: string | undefined;
+  /** Where in the open drawer a view puts what it adds to the explanation. */
+  readonly slot: HTMLElement | null;
   /** Closes the tooltip; returns whether one was open. */
   readonly dismiss: () => boolean;
   /** The tooltip, to render once anywhere: it is drawn over the page. */
   readonly tooltip: ReactNode;
+}
+
+/** A panel kept at the window's right in place of the drawer. */
+export interface Dock {
+  /** What it explains until something is pointed at. */
+  readonly resting: PartInfo;
+  /** What can be done from here, in a few words. */
+  readonly hint: string;
 }
 
 /**
@@ -90,12 +137,21 @@ export interface PartTooltip {
  * pointed at or focused: a drawer out of the window's bottom edge (its top
  * for a part down there), centred across the panel marked
  * `data-tooltip-frame` that the part is in, so it never covers the part it explains or those
- * round it, edged in the part's colour. It stays where it was put, so a
+ * round it, edged in the part's colour. A part may be held, which keeps its
+ * drawer open until it is let go. Otherwise it stays where it was put, so a
  * scroll that moves the part closes it (other panes scroll as the console
  * runs), and so does Escape.
+ *
+ * With a `dock` it is a panel at the window's right instead, always there:
+ * it goes on explaining the last part pointed at, until another is or it is
+ * dismissed.
  */
-export function usePartTooltip(): PartTooltip {
+export function usePartTooltip(dock?: Dock): PartTooltip {
   const [hovered, setHovered] = useState<Hovered>();
+  const [held, setHeld] = useState<Hovered>();
+  const [last, setLast] = useState<Hovered>();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const shown = held ?? hovered ?? (dock === undefined ? undefined : last);
   const id = useId();
 
   const element = hovered?.element;
@@ -121,24 +177,37 @@ export function usePartTooltip(): PartTooltip {
     };
   }, [element]);
 
+  // A drawer kept open is put in its place again when the window changes size.
+  const heldElement = held?.element;
+  useEffect(() => {
+    if (heldElement === undefined) {
+      return;
+    }
+    const onResize = () => {
+      setHeld((now) => now && pointedAt(now.key, now.info, now.element));
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+    };
+  }, [heldElement]);
+
   const show = useCallback((key: string, info: PartInfo, target: Element) => {
-    setHovered({
-      key,
-      info,
-      element: target,
-      anchor: target.getBoundingClientRect(),
-      frame: frameOf(target),
-      tone: toneOf(target),
-    });
+    const pointed = pointedAt(key, info, target);
+    setHovered(pointed);
+    setLast(pointed);
   }, []);
   const hide = useCallback(() => {
     setHovered(undefined);
+  }, []);
+  const hold = useCallback((key: string, info: PartInfo, target: Element) => {
+    setHeld((now) => (now?.key === key ? undefined : pointedAt(key, info, target)));
   }, []);
 
   return {
     hovered: hovered?.key,
     partProps: (key, info) => ({
-      "aria-describedby": hovered?.key === key ? id : undefined,
+      "aria-describedby": held === undefined && hovered?.key === key ? id : undefined,
       onPointerEnter: (event) => {
         show(key, info, event.currentTarget);
       },
@@ -150,16 +219,52 @@ export function usePartTooltip(): PartTooltip {
     }),
     explain: show,
     hide,
+    hold,
+    held: held?.key,
+    shown: shown?.key,
+    slot,
     dismiss: () => {
-      const open = hovered !== undefined;
       setHovered(undefined);
-      return open;
+      setHeld(undefined);
+      setLast(undefined);
+      // A dock is there whatever is pointed at: only a part kept in it is let go.
+      return (dock === undefined ? shown : held) !== undefined;
     },
-    tooltip: hovered !== undefined && (
-      <Tooltip id={id} anchor={hovered.anchor} frame={hovered.frame} tone={hovered.tone}>
-        <PartDetails info={hovered.info} />
-      </Tooltip>
-    ),
+    tooltip:
+      dock !== undefined ? (
+        <PartDock
+          id={id}
+          tone={shown?.tone}
+          hint={dock.hint}
+          onRelease={
+            held &&
+            (() => {
+              setHeld(undefined);
+            })
+          }
+        >
+          <PartDetails key={shown?.key} info={shown?.info ?? dock.resting} slot={setSlot} />
+        </PartDock>
+      ) : (
+        shown !== undefined && (
+          <Tooltip
+            id={id}
+            anchor={shown.anchor}
+            frame={shown.frame}
+            tone={shown.tone}
+            held={
+              held && {
+                name: held.info.name,
+                onClose: () => {
+                  setHeld(undefined);
+                },
+              }
+            }
+          >
+            <PartDetails info={shown.info} slot={setSlot} />
+          </Tooltip>
+        )
+      ),
   };
 }
 

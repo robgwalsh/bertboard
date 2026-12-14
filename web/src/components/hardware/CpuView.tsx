@@ -1,36 +1,28 @@
 import { cpuDie, cpuGroups, type CpuBlock } from "../../views/dies/cpu";
-import { CPU_PLAN, isApuUnit } from "../../views/dies/cpu-floorplan";
+import { CPU_PLAN } from "../../views/dies/cpu-floorplan";
+import { cpuLevels } from "../../views/dies/runs";
 import type { ChipViewProps } from "./chip-view";
-import { DieWithRegisters } from "./DieWithRegisters";
+import { OpenedChip } from "./OpenedChip";
+import { Registers } from "./Registers";
 
 /**
- * Inside the 2A03, drawn as its die: the 6502's units, the DMA units and
- * the ports; the APU's units open the APU.
+ * Inside the 2A03: its package cut open on its die, with the 6502's units, the APU's,
+ * which is on the same die, the DMA units and the ports.
  */
-export function CpuView({
-  snapshot,
-  chips,
-  cycle,
-  inspector,
-  partProps,
-  hovered,
-  onZoom,
-}: ChipViewProps) {
+export function CpuView({ snapshot, chips, cycle, inspector, tips }: ChipViewProps) {
   const input = { snapshot, cycle, chips, opcodes: inspector.opcodes };
+  const groups = cpuGroups(input, inspector.placeName);
   return (
-    <DieWithRegisters<CpuBlock>
+    <OpenedChip<CpuBlock>
+      plan={CPU_PLAN}
       die={cpuDie(input)}
       label="The 2A03's die: each unit lit where the selected cycle was at work"
-      initial="index"
-      groups={cpuGroups(input, inspector.placeName)}
-      onZoom={(block, start) => {
-        if (isApuUnit(block.id)) {
-          onZoom({ kind: "apu", focus: block.id }, start);
-        }
+      details={(unit, only) => {
+        const group = groups[unit];
+        return group && <Registers group={group} only={only} />;
       }}
-      partProps={partProps}
-      hovered={hovered}
-      plan={CPU_PLAN}
+      levels={cycle && [cpuLevels(cycle)]}
+      tips={tips}
     />
   );
 }

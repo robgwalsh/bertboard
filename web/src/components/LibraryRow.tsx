@@ -1,11 +1,11 @@
-import { type ReactNode, memo } from "react";
-import { type LibraryEntry, entrySize } from "../library/library";
+import { type ReactNode, memo, useId } from "react";
+import { type ListedGame, entrySize } from "../library/library";
 import { STATE_PICTURE_HEIGHT, STATE_PICTURE_WIDTH, type StateInfo } from "../states";
 import { stateAge } from "../views/state-age";
 import { PixelCanvas } from "./hardware/PixelCanvas";
 
 interface LibraryRowProps {
-  readonly entry: LibraryEntry;
+  readonly entry: ListedGame;
   /** Its saved states, newest first. */
   readonly states: readonly StateInfo[];
   /** When it was last played, if it has been. */
@@ -14,8 +14,8 @@ interface LibraryRowProps {
   readonly playing: boolean;
   /** The time its ages are counted to. */
   readonly now: number;
-  /** Plays the entry `id`, from its saved state `state` if given. */
-  readonly onOpen: (id: string, state?: number) => void;
+  /** Plays `entry`, from its saved state `state` if given. */
+  readonly onOpen: (entry: ListedGame, state?: number) => void;
   readonly onRemove: (id: string) => void;
 }
 
@@ -70,11 +70,27 @@ function Cartridge() {
   );
 }
 
+/** A game's picture: the screenshot of one made here, or the newest saved state's. */
+function GamePicture({ entry, newest }: { entry: ListedGame; newest: StateInfo | undefined }) {
+  if (entry.kind === "made" && entry.game.screenshot !== undefined) {
+    return (
+      <img
+        className="library-row__picture"
+        src={entry.game.screenshot}
+        alt=""
+        width={64}
+        height={60}
+      />
+    );
+  }
+  return <StatePicture state={newest} otherwise={<Cartridge />} />;
+}
+
 /**
- * A game in the library: its newest saved state's picture, its name, what it
- * is and when it was last played, all one button that plays it; then a
- * picture of each of its saved states, which plays from there; and a button
- * that removes it.
+ * A game in the library: its picture, its name, what it is and when it was
+ * last played, all one button that plays it; then a picture of each of its
+ * saved states, which plays from there; and, unless it was made here, a
+ * button that removes it.
  */
 export const LibraryRow = memo(function LibraryRow({
   entry,
@@ -86,22 +102,30 @@ export const LibraryRow = memo(function LibraryRow({
   onRemove,
 }: LibraryRowProps) {
   const { id, name } = entry;
+  const aboutId = useId();
   return (
     <li className="library-row">
       <button
         type="button"
         className="library-row__open"
         aria-label={`Play ${name}`}
+        aria-describedby={aboutId}
         onClick={() => {
-          onOpen(id);
+          onOpen(entry);
         }}
       >
-        <StatePicture state={states[0]} otherwise={<Cartridge />} />
+        <GamePicture entry={entry} newest={states[0]} />
         <span className="library-row__words">
           <span className="library-row__name">{name}</span>
-          <span className="library-row__kind">
-            {entry.kind === "rom" ? "ROM" : "Project"} · {formatSize(entrySize(entry))}
-          </span>
+          {entry.kind === "made" ? (
+            <span id={aboutId} className="library-row__description" title={entry.game.description}>
+              {entry.game.description}
+            </span>
+          ) : (
+            <span id={aboutId} className="library-row__kind">
+              {entry.kind === "rom" ? "ROM" : "Project"} · {formatSize(entrySize(entry))}
+            </span>
+          )}
         </span>
         {playing ? (
           <span className="library-row__played library-row__played--now">Playing now</span>
@@ -126,7 +150,7 @@ export const LibraryRow = memo(function LibraryRow({
                   aria-label={`Play ${name} from the state saved ${when}`}
                   title={`Saved ${when}: play from here`}
                   onClick={() => {
-                    onOpen(id, state.id);
+                    onOpen(entry, state.id);
                   }}
                 >
                   <StatePicture state={state} otherwise="No picture" />
@@ -136,19 +160,51 @@ export const LibraryRow = memo(function LibraryRow({
           })}
         </ol>
       )}
-      <button
-        type="button"
-        className="library-row__remove"
-        aria-label={`Remove ${name}`}
-        title="Remove from the library"
-        onClick={() => {
-          onRemove(id);
-        }}
-      >
-        <svg viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M2 2l6 6M8 2l-6 6" />
-        </svg>
-      </button>
+      {entry.kind === "made" ? (
+        <span className="library-row__kept" />
+      ) : (
+        <button
+          type="button"
+          className="library-row__remove"
+          aria-label={`Remove ${name}`}
+          title="Remove from the library"
+          onClick={() => {
+            onRemove(id);
+          }}
+        >
+          <svg viewBox="0 0 10 10" aria-hidden="true">
+            <path d="M2 2l6 6M8 2l-6 6" />
+          </svg>
+        </button>
+      )}
     </li>
   );
 });
+
+/** The library's first row, above its games whatever their order or the search: picks a ROM and opens it. */
+export function OpenRomRow({ onOpen }: { readonly onOpen: () => void }) {
+  const aboutId = useId();
+  return (
+    <li className="library-row library-row--rom">
+      <button
+        type="button"
+        className="library-row__open"
+        aria-label="Open ROM…"
+        aria-describedby={aboutId}
+        onClick={onOpen}
+      >
+        <span className="library-row__picture" aria-hidden="true">
+          <svg viewBox="0 0 32 30" className="library-row__folder">
+            <path d="M3 25V5h9l3 4h12v4M3 25l5-12h22l-5 12z" />
+          </svg>
+        </span>
+        <span className="library-row__words">
+          <span className="library-row__name">Open ROM…</span>
+          <span id={aboutId} className="library-row__description">
+            Or drop a .nes file anywhere on the page
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}

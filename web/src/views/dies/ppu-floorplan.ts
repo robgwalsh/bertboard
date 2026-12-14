@@ -1,221 +1,171 @@
 /**
- * The 2C02's die as the PPU view draws it: the floor plan of a real
- * RP2C02G, with its 40 bond pads around the edge and its units where
- * Quietust's traced layout and the Breaking NES project's map of it have
- * them.
+ * The 2C02 as the PPU view draws it: its package cut open on a real
+ * RP2C02G's die, every unit where the die has it.
  *
- * The CPU's side of the chip is along the top and right: its chip select
- * and three address pins at the top left, its eight data pins round the
- * top right corner, and the register decoder under the address pins. The
- * left half holds the picture's timing and colour: the video generator
- * down the left edge, the horizontal and vertical counters and the
- * decoder that turns their counts into the rendering's signals, and the
- * palette RAM below them. Sprite evaluation and the control registers fill
- * the middle, with the priority multiplexer under them. OAM, the sprite
- * memory, is the big array in the top right, its two halves (bits 7–4 and
- * 3–0) either side of its column decoder, with its buffer down its left
- * side. The eight sprite units stand side by side along the bottom left
- * under their priority decoder, and the background's half of the
- * rendering (the v and t registers and the shift registers that draw
- * tiles) fills the bottom right, by the PPU's own address and data pins.
+ * The die lies in its package upside down from the way its pictures are
+ * published. So sprite memory is the big array at the bottom left, its
+ * two halves either side of its column decoder; the search for sprites and
+ * the control registers are in the middle; and the beam's counters, their
+ * decoder and the video generator are at the bottom right. The top half is
+ * what draws: the background's fetching and scrolling at the left, by the
+ * PPU's own address and data pins, and the eight sprite units side by side
+ * at the right, with the palette under them.
  *
- * Positions are measured on Quietust's region map (1600 units across the
- * whole die) and stretched to leave room for words; each unit's parts
- * keep their arrangement, scaled into the room under its name.
- *
- * - https://www.qmtpro.com/~nes/chipimages/#rp2c02g
- * - https://github.com/emu-russia/breaks (Breaking NES: the PPU)
+ * `parts/rp2c02g.ts` says where the places are from. The metal is traced
+ * from Breaking NES's masks by `scripts/trace-die.sh rp2c02g`.
  */
 
-import type { Box } from "./die";
-import {
-  cells,
-  fitInto,
-  partsUnderWords,
-  roomUnderWords,
-  placePads,
-  rows,
-  span,
-  tangle,
-  type DieRegion,
-  type FloorPlan,
-  type PadPlace,
-  type PartPlace,
-} from "./floorplan";
+import { CHIP_SHAPES } from "../motherboard";
+import { CHIP_PINS } from "../netlist/nes-cpu-07";
+import { pinsFrom, placeParts, planSoleChip, soleChip, type ChipPlan } from "./chip-plan";
+import { placeUnits, type Tone, type UnitPlaces } from "./die";
+import { RP2C02G_PARTS } from "./parts/rp2c02g";
 import type { PpuBlock } from "./ppu";
+import { span } from "./silicon";
 
-/** The drawing's size, in its own units. */
-export const PPU_DIE_WIDTH = 1360;
-export const PPU_DIE_HEIGHT = 1240;
+/** The bond pads' middles in the mask, by pin (`scripts/dies/rp2c02g.json`). */
+export const PPU_PADS: readonly (readonly [number, number])[] = [
+  [6164, 2810],
+  [6165, 2330],
+  [6165, 1847],
+  [6165, 1364],
+  [6165, 881],
+  [5944, 407],
+  [5464, 407],
+  [4978, 407],
+  [4495, 407],
+  [3359, 411],
+  [2542, 408],
+  [2091, 409],
+  [1687, 410],
+  [1003, 409],
+  [520, 409],
+  [327, 879],
+  [327, 1362],
+  [326, 1844],
+  [327, 2384],
+  [300, 2870],
+  [328, 3544],
+  [326, 4033],
+  [327, 4437],
+  [327, 4841],
+  [326, 5246],
+  [458, 5696],
+  [930, 5696],
+  [1402, 5696],
+  [1874, 5696],
+  [2346, 5696],
+  [4028, 5696],
+  [4511, 5696],
+  [4995, 5696],
+  [5478, 5696],
+  [5961, 5696],
+  [6166, 5246],
+  [6166, 4763],
+  [6166, 4279],
+  [6167, 3796],
+  [6160, 3327],
+];
 
-const DIE: Box = { x: 8, y: 8, width: PPU_DIE_WIDTH - 16, height: PPU_DIE_HEIGHT - 16 };
+const CHIP = soleChip({
+  ref: "U5",
+  pinNames: CHIP_PINS.U5,
+  marking: "RP2C02G",
+  tone: "ppu",
+  shape: CHIP_SHAPES.ppu,
+  picture: { width: 6500, height: 6086 },
+  turn: 180,
+  pads: PPU_PADS,
+  padSize: 190,
+  metal: async () => (await import("../traced/dies/rp2c02g")).METAL,
+  about: {
+    name: "The PPU's die",
+    part: "Ricoh RP2C02G",
+    paragraphs: [
+      "The chip itself: a small square of silicon, in a long package that is there to hold it and its pins. It is drawn larger than life, and the way the pins' legs run in to it is how such packages are made, not this one measured.",
+      "The lines are its metal, the top layer of wiring, traced from a real one: power, ground and signals each in a colour. The transistors are underneath.",
+    ],
+    facts: [
+      { label: "Made by", value: "Ricoh" },
+      { label: "Makes", value: "the whole picture, as a video signal" },
+    ],
+  },
+  serves: {
+    1: ["rw-decoder", "register-select"],
+    ...pinsFrom(2, 9, ["mask", "ctrl", "oam-buffer", "scroll-registers", "read-buffer"]),
+    ...pinsFrom(10, 12, ["register-select"]),
+    13: ["rw-decoder", "register-select"],
+    ...pinsFrom(14, 17, ["mux"]),
+    18: ["pixel-clock", "phase"],
+    19: ["hv-logic"],
+    21: ["dac"],
+    23: ["vram-control"],
+    24: ["vram-control"],
+    ...pinsFrom(25, 30, ["address-mux"]),
+    ...pinsFrom(31, 38, ["address-mux", "read-buffer", "bg-shift", "h-flip"]),
+    39: ["vram-control"],
+  },
+});
 
-/** The units, in the order they are drawn and tabbed through: the CPU's way in, then left to right, top to bottom. */
+/** Where each unit is in the mask. A unit in several pieces has its name in the first. */
+const PLACES: UnitPlaces<PpuBlock> = {
+  video: [span(700, 870, 1250, 1585), span(700, 1585, 955, 2445), span(700, 2445, 1125, 2688)],
+  port: [
+    span(2615, 2440, 3565, 2740),
+    span(1865, 875, 2235, 1400),
+    span(2875, 695, 3185, 855),
+    span(3028, 4475, 3405, 5255),
+  ],
+  evaluation: [
+    span(2615, 875, 3565, 1485),
+    span(3035, 1485, 3565, 1765),
+    span(2615, 1785, 3565, 2240),
+    span(2615, 2240, 3495, 2440),
+  ],
+  oam: [
+    span(4180, 1005, 5665, 3495),
+    span(5665, 2165, 5785, 2405),
+    span(3885, 1145, 4180, 3365),
+    span(3875, 785, 4180, 1145),
+  ],
+  palette: [
+    span(795, 3085, 2030, 3455),
+    span(795, 2692, 2025, 2995),
+    span(2025, 2692, 2225, 2855),
+    span(2030, 2925, 2205, 3495),
+  ],
+  mux: [span(2615, 2742, 3235, 3405)],
+  sprites: [span(765, 3505, 3025, 5245), span(3030, 3785, 3295, 4315)],
+  scroll: [span(4185, 4235, 5515, 4525), span(3935, 4595, 5505, 4805)],
+  background: [
+    span(3885, 4825, 5575, 5295),
+    span(4295, 3565, 5195, 3938),
+    span(5195, 3565, 5515, 3938),
+  ],
+};
+
+export const PPU_UNITS = placeUnits(PLACES, CHIP.placed.boxOf);
+
+/** The units, in the order they are drawn and tabbed through: the CPU's way in, then as a pixel is made. */
 export const PPU_BLOCKS: readonly PpuBlock[] = [
-  "video",
   "port",
-  "evaluation",
-  "oam",
-  "palette",
-  "mux",
-  "sprites",
   "scroll",
   "background",
+  "oam",
+  "evaluation",
+  "sprites",
+  "mux",
+  "palette",
+  "video",
 ];
 
-/** OAM's place in the drawing, which its cells' texture follows. */
-const OAM_BOX = span(960, 120, 1272, 720);
-
-export const PPU_BOXES: Readonly<Record<PpuBlock, Box>> = {
-  video: span(88, 150, 228, 560),
-  port: span(392, 150, 560, 300),
-  evaluation: span(575, 150, 890, 470),
-  oam: OAM_BOX,
-  palette: span(88, 574, 560, 740),
-  mux: span(575, 574, 890, 700),
-  sprites: span(88, 752, 720, 1100),
-  scroll: span(920, 760, 1272, 940),
-  background: span(920, 952, 1272, 1170),
-};
-
-/** How many lines of words each unit has under its name, for placing its parts under them. */
-const LINES: Readonly<Record<PpuBlock, number>> = {
-  video: 2,
-  port: 2,
-  evaluation: 1,
-  oam: 2,
-  palette: 2,
-  mux: 0,
-  sprites: 1,
-  scroll: 2,
-  background: 1,
-};
-
-/** A unit's parts, from its box on the region map and theirs. */
-function partsOf(block: PpuBlock, source: Box, parts: readonly PartPlace[]): DieRegion[] {
-  return partsUnderWords(PPU_BOXES[block], LINES[block], source, parts);
+/** A part's colour: the PPU's, but for what is in none of its units. */
+function toneOf(unit: PpuBlock | undefined): Tone {
+  return unit === undefined ? "glue" : "ppu";
 }
 
-/** The eight sprite units' columns on the region map, sprite 0 at the left. */
-const SPRITE_COLUMNS: readonly PartPlace[] = Array.from({ length: 8 }, (_, n) => [
-  `sprite ${String(n)}`,
-  span(175 + 71.25 * n, 910, 175 + 71.25 * (n + 1), 1279),
-]);
-
-/** OAM's two halves and its column decoder, on the region map. */
-const OAM_SOURCE = span(1075, 218, 1409, 841);
-const OAM_HIGH = span(1075, 218, 1409, 509);
-const OAM_LOW = span(1075, 568, 1409, 841);
-
-/** Where a box on the region map's OAM is drawn. */
-const inOam = fitInto(OAM_SOURCE, roomUnderWords(OAM_BOX, LINES.oam));
-
-const PARTS: readonly DieRegion[] = [
-  ...partsOf("video", span(173, 187, 253, 827), [["DAC", span(186, 376, 217, 590), "vertical"]]),
-  ...partsOf("oam", OAM_SOURCE, [
-    ["bits 7–4", OAM_HIGH],
-    ["column decoder", span(1075, 514, 1409, 564)],
-    ["bits 3–0", OAM_LOW],
-  ]),
-  ...partsOf("palette", span(186, 662, 536, 837), [
-    ["colour buffer", span(197, 662, 536, 705)],
-    ["palette RAM", span(186, 705, 500, 837)],
-    ["decoders", span(500, 705, 536, 837), "vertical"],
-  ]),
-  ...partsOf("sprites", span(175, 839, 786, 1279), [
-    ["priority decoder", span(175, 839, 786, 900)],
-    ...SPRITE_COLUMNS,
-  ]),
-  ...partsOf("scroll", span(963, 1031, 1368, 1167), [
-    ["v", span(1039, 1031, 1368, 1096)],
-    ["t · fine x", span(963, 1125, 1368, 1167)],
-  ]),
-  ...partsOf("background", span(963, 1180, 1368, 1300), [
-    ["tile shift registers", span(1050, 1244, 1363, 1290)],
-  ]),
-];
-
-/** The horizontal and vertical counters' decoder: random logic. */
-const HV_DECODER = span(240, 320, 560, 560);
-
-const REGIONS: readonly DieRegion[] = [
-  { ...span(240, 150, 310, 306), label: "H counter", vertical: true },
-  { ...span(318, 150, 384, 306), label: "V counter", vertical: true },
-  { ...HV_DECODER, label: "H/V decoder" },
-  { ...span(575, 482, 890, 562), label: "control registers" },
-  { ...span(900, 120, 950, 720), label: "OAM buffer", vertical: true },
-  { ...span(712, 1112, 900, 1176), label: "address control" },
-];
-
-/**
- * Where the pads are on the traced die, as fractions of its width or
- * height along their edge. The trace names the EXT pins S0–S3 and the
- * video output VID; /INT is the NMI line, /CE the chip select.
- */
-const PAD_PLACES: readonly PadPlace[] = [
-  ["top", "EXT1", 0.071],
-  ["top", "EXT0", 0.147],
-  ["top", "/CE", 0.255],
-  ["top", "A0", 0.319],
-  ["top", "A1", 0.389],
-  ["top", "A2", 0.517],
-  ["top", "D7", 0.697],
-  ["top", "D6", 0.773],
-  ["top", "D5", 0.849],
-  ["top", "D4", 0.925],
-  ["right", "D3", 0.12],
-  ["right", "D2", 0.203],
-  ["right", "D1", 0.286],
-  ["right", "D0", 0.37],
-  ["right", "R/W", 0.452],
-  ["right", "VCC", 0.539],
-  ["right", "ALE", 0.617],
-  ["right", "AD0", 0.7],
-  ["right", "AD1", 0.783],
-  ["right", "AD2", 0.866],
-  ["bottom", "A12", 0.062],
-  ["bottom", "A11", 0.136],
-  ["bottom", "A10", 0.21],
-  ["bottom", "A9", 0.284],
-  ["bottom", "A8", 0.359],
-  ["bottom", "AD7", 0.623],
-  ["bottom", "AD6", 0.699],
-  ["bottom", "AD5", 0.775],
-  ["bottom", "AD4", 0.851],
-  ["bottom", "AD3", 0.927],
-  ["left", "EXT2", 0.115],
-  ["left", "EXT3", 0.198],
-  ["left", "CLK", 0.285],
-  ["left", "/INT", 0.374],
-  ["left", "GND", 0.45],
-  ["left", "VID", 0.574],
-  ["left", "/RST", 0.658],
-  ["left", "/WR", 0.727],
-  ["left", "/RD", 0.797],
-  ["left", "A13", 0.867],
-];
-
-/** The 2C02's die, around and under its units. */
-export const PPU_PLAN: FloorPlan = {
-  width: PPU_DIE_WIDTH,
-  height: PPU_DIE_HEIGHT,
-  dies: [DIE],
-  padSize: 30,
-  pads: placePads(DIE, 30, PAD_PLACES),
-  regions: REGIONS,
-  outlines: [],
-  parts: PARTS,
-  marks: [],
-  buses: [
-    // The CPU's data bus, from the register decoder round to the data pins.
-    "M476 150V110H1284V470",
-  ],
-  textures: [
-    { kind: "tangle", path: tangle(HV_DECODER, 70, 2002) },
-    { kind: "tangle", path: tangle(PPU_BOXES.evaluation, 60, 2102) },
-    // OAM's cells: each half 128 bytes of four bits.
-    { kind: "rows", path: cells(inOam(OAM_HIGH), 16, 8) },
-    { kind: "rows", path: cells(inOam(OAM_LOW), 16, 8) },
-    { kind: "rows", path: rows(PPU_BOXES.scroll, 15) },
-  ],
-};
+/** The 2C02 opened. */
+export const PPU_PLAN: ChipPlan = planSoleChip(
+  CHIP,
+  placeParts(RP2C02G_PARTS, CHIP.placed, toneOf),
+);

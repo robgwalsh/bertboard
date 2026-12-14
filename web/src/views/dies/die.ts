@@ -32,8 +32,29 @@ export interface Box {
   readonly height: number;
 }
 
+/** Where each unit of a die is: the piece its name is in, then any others. */
+export type UnitPlaces<Id extends string> = Readonly<Record<Id, readonly [Box, ...Box[]]>>;
+
+/** A unit in its place on a drawing: the piece its name is in, and the rest of it. */
+export interface PlacedUnit extends Box {
+  readonly more?: readonly Box[];
+}
+
+/** The units at `places` in a die's picture, each put on the drawing by `place`. */
+export function placeUnits<Id extends string>(
+  places: UnitPlaces<Id>,
+  place: (box: Box) => Box,
+): Readonly<Record<Id, PlacedUnit>> {
+  const placed = {} as Record<Id, PlacedUnit>;
+  for (const id in places) {
+    const [first, ...rest] = places[id];
+    placed[id] = { ...place(first), more: rest.map(place) };
+  }
+  return placed;
+}
+
 /** One functional block of a chip. */
-export interface DieBlock<Id extends string = string> extends Box {
+export interface DieBlock<Id extends string = string> extends PlacedUnit {
   readonly id: Id;
   readonly tone: Tone;
   readonly title: string;
@@ -45,8 +66,6 @@ export interface DieBlock<Id extends string = string> extends Box {
   readonly heat: number;
   /** What it is, for its tooltip. */
   readonly info: PartInfo;
-  /** Whether opening it zooms into a view of its own, rather than showing its registers. */
-  readonly opens: boolean;
 }
 
 /**
@@ -86,8 +105,6 @@ export interface RegisterRow {
 /** Registers shown together, under a heading. */
 export interface RegisterGroup {
   readonly title: string;
-  /** A sentence on what the group is for. */
-  readonly summary: string;
   readonly rows: readonly RegisterRow[];
 }
 
@@ -221,20 +238,4 @@ export function isCpuWrite(kind: number): boolean {
 export function codePlace(addr: number, banks: BankWindows): Place {
   const window = addr >= 0x8000 ? banks.prg[(addr - 0x8000) >> 13] : undefined;
   return { addr, romOffset: window === undefined ? undefined : window + (addr & 0x1fff) };
-}
-
-/** Counts the frame's events that `classify` puts in each group. */
-export function countEvents<K>(
-  snapshot: FrameSnapshot,
-  classify: (addr: number, kind: number) => K | undefined,
-): Map<K, number> {
-  const { events } = snapshot;
-  const counts = new Map<K, number>();
-  for (let i = 0; i < events.count; i++) {
-    const key = classify(events.addrs[i] ?? 0, events.kinds[i] ?? 0);
-    if (key !== undefined) {
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  return counts;
 }

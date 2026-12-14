@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { frameOf, idleChips } from "../../test/chips";
 import { AccessKind } from "../../trace/events";
-import { cpuBlocksUsed, cpuDie, cpuGroups, instructionLength, usesAlu } from "./cpu";
+import { cpuBlocksUsed, cpuDie, cpuGroups, instructionLength, usesAlu, type CpuBlock } from "./cpu";
 import { codePlace, type CycleAt } from "./die";
 
 function cycle(kind: number, addr: number, mnemonic?: string, mode = "#imm"): CycleAt {
@@ -98,9 +98,9 @@ describe("the CPU's blocks", () => {
       chips: after,
       opcodes: [],
     };
-    const registers = cpuGroups(input, () => undefined).accumulator?.rows ?? [];
-    expect(registers.find((row) => row.name === "A")?.value).toBe("$01 → $02");
-    const flags = registers.find((row) => row.name === "P")?.fields ?? [];
+    const groups = cpuGroups(input, () => undefined);
+    expect(groups.accumulator?.rows[0]?.value).toBe("$01 → $02");
+    const flags = groups.flags?.rows[0]?.fields ?? [];
     expect(flags.find((flag) => flag.name === "C")?.meaning).toMatch(/^1 · carry/);
     expect(flags.find((flag) => flag.name === "Z")?.meaning).toMatch(/^0 · zero/);
     const lit = cpuDie(input)
@@ -110,22 +110,14 @@ describe("the CPU's blocks", () => {
     expect(lit).not.toContain("index");
   });
 
-  it("opens the APU from its units, at the unit's own channel", () => {
-    const die = cpuDie({
-      snapshot: frameOf([]),
-      cycle: undefined,
-      chips: idleChips(),
-      opcodes: [],
-    });
-    expect(die.blocks.filter((block) => block.opens).map((block) => block.id)).toEqual([
-      "pulse2",
-      "pulse1",
-      "frame-counter",
-      "triangle",
-      "noise",
-      "dmc",
-      "length",
-    ]);
+  it("has the APU's registers with the 6502's, as they are one chip", () => {
+    const input = { snapshot: frameOf([]), cycle: undefined, chips: idleChips(), opcodes: [] };
+    const groups = cpuGroups(input, () => undefined);
+    const addresses = (unit: CpuBlock) => groups[unit]?.rows.map((row) => row.address);
+    expect(addresses("pulse1")).toContain("$4000");
+    expect(addresses("ports")).toEqual(["$4016", "$4017"]);
+    expect(groups.index?.rows.map((row) => row.name)).toEqual(["Y", "X", "S"]);
+    expect(groups.alu).toBeUndefined();
   });
 });
 

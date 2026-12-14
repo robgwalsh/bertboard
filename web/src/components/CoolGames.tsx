@@ -1,23 +1,20 @@
-import { type BuiltinGame, GAMES } from "../games/catalogue";
 import { Carousel } from "./Carousel";
 import { useLibrary, useLibraryState } from "./library-context";
 
 interface CoolGamesProps {
-  /** The games made here; the repository's by default. */
-  readonly games?: readonly BuiltinGame[];
-  /** What each card's button says: to play the game, or to open its source. */
-  readonly action: "Play" | "Open";
   /** Called when a game's button is pressed, before it opens. */
   readonly onChoose: () => void;
 }
 
 /**
- * The games made in this repository, as cards on a carousel in the Play and
- * Build dialogs: each opens as a project, built from its source.
+ * The games made in this repository, as cards on a carousel in the Build
+ * dialog: each opens as a project, built from its source. The Play dialog
+ * has them in its library.
  */
-export function CoolGames({ games = GAMES, action, onChoose }: CoolGamesProps) {
+export function CoolGames({ onChoose }: CoolGamesProps) {
   const library = useLibrary();
-  const { busy } = useLibraryState();
+  const { entries, busy } = useLibraryState();
+  const games = entries.flatMap((entry) => (entry.kind === "made" ? [entry.game] : []));
 
   return (
     <Carousel title="Cool Games">
@@ -39,20 +36,17 @@ export function CoolGames({ games = GAMES, action, onChoose }: CoolGamesProps) {
                 type="button"
                 className="button--primary"
                 disabled={busy}
-                aria-label={`${action} ${game.title}`}
+                aria-label={`Open ${game.title}`}
                 onClick={() => {
                   onChoose();
-                  void library.play(game);
+                  void library.open(game.id);
                 }}
               >
-                {action}
+                Open
               </button>
             </header>
             <p className="game-card__description" title={game.description}>
               {game.description}
-            </p>
-            <p className="game-card__controls" title={game.controls}>
-              {game.controls}
             </p>
           </div>
         </li>

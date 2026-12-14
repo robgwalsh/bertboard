@@ -4,11 +4,10 @@ import {
   FIT,
   MAX_SCALE,
   bounded,
-  isFit,
   panBy,
   placeOf,
   transformOf,
-  viewedStart,
+  viewOnto,
   wheelFactor,
   zoomAt,
   zoomPercent,
@@ -97,24 +96,6 @@ describe("wheelFactor", () => {
   });
 });
 
-describe("viewedStart", () => {
-  it("is the part's own place when fitted", () => {
-    const start = { x: 0.2, y: 0.4, scaleX: 0.1, scaleY: 0.05 };
-    expect(viewedStart(start, FIT)).toEqual(start);
-    expect(isFit(FIT)).toBe(true);
-  });
-
-  it("follows the part where the view has put it", () => {
-    const start = { x: 0.5, y: 0.5, scaleX: 0.1, scaleY: 0.1 };
-    expect(viewedStart(start, { x: -0.5, y: -0.25, scale: 2 })).toEqual({
-      x: 0.5,
-      y: 0.75,
-      scaleX: 0.2,
-      scaleY: 0.2,
-    });
-  });
-});
-
 describe("bringInto", () => {
   it("leaves a view that shows the part alone, and the whole drawing always", () => {
     const at = { x: 0.1, y: 0.1 };
@@ -129,5 +110,21 @@ describe("bringInto", () => {
     expect(moved.y).toBe(0);
     const back = bringInto({ x: -1, y: 0, scale: 2 }, { x: 0.2, y: 0.1 }, { x: 0.25, y: 0.1 });
     expect(back.x).toBeCloseTo(-0.28);
+  });
+});
+
+describe("viewOnto", () => {
+  const place = { width: 800, height: 800 };
+  const drawing = { width: 4000, height: 1000 };
+
+  it("fills the place with the part of the drawing asked for, in its middle", () => {
+    // Fitted, the drawing is 800 by 200 across the place's middle.
+    const view = viewOnto(place, drawing, { x: 1500, y: 0, width: 1000, height: 1000 }, 40);
+    expect(view).toEqual({ x: -1.5, y: -1.5, scale: 4 });
+  });
+
+  it("goes no further in than it may", () => {
+    const region = { x: 0, y: 0, width: 10, height: 10 };
+    expect(viewOnto(place, drawing, region, 12).scale).toBe(12);
   });
 });

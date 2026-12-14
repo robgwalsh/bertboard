@@ -110,7 +110,6 @@ describe("BatterySave", () => {
     const failing: SaveStore = {
       load: () => Promise.resolve(undefined),
       save: () => Promise.reject(new Error("quota exceeded")),
-      remove: () => Promise.resolve(),
     };
     const ram = new FakeRam();
     const errors: string[] = [];
@@ -128,8 +127,6 @@ describe("indexedDbSaveStore", () => {
     await store.save("abc", game);
     expect(await store.load("abc")).toEqual(game);
     expect(await store.load("def")).toBeUndefined();
-    await store.remove("abc");
-    expect(await store.load("abc")).toBeUndefined();
   });
 
   it("adds saves to a database from before them, keeping its project", async () => {

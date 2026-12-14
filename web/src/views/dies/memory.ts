@@ -191,7 +191,6 @@ export function memoryDie(
         lit: reached === id,
         heat: heatOf(total),
         info,
-        opens: false,
       };
     }),
   };

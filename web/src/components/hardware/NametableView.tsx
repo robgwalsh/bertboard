@@ -11,7 +11,7 @@ import { scrollOrigin } from "../../views/dies/ppu";
 import { SRAM_PLAN } from "../../views/dies/sram-floorplan";
 import { vramDie, type VramBlock } from "../../views/dies/vram";
 import type { ChipViewProps } from "./chip-view";
-import { DieWithRegisters } from "./DieWithRegisters";
+import { OpenedDie } from "./OpenedDie";
 import { PixelCanvas } from "./PixelCanvas";
 
 const PLANE_WIDTH = SCREEN_WIDTH * 2;
@@ -79,13 +79,9 @@ function Nametables({
   };
   const focusedSlot = focused === "screen-a" ? "A" : "B";
   return (
-    <section className="registers-table" aria-label="Nametables">
-      <h3 className="registers-table__title">Nametables, $2000–$2FFF</h3>
-      <p className="registers-table__summary">
-        The console has 2 KiB of video RAM: two screens of 32 × 30 tiles and their attributes. The
-        PPU addresses four, and the cartridge decides which screen each shows:{" "}
-        {mirroringText(mapper.mirroring)}. The outline is the picture&apos;s top left, from the
-        scroll in t and x.
+    <section aria-label="Nametables">
+      <p className="drawer-note">
+        {mirroringText(mapper.mirroring)}. The amber outline is the picture on the screen.
       </p>
       <figure className="nametables">
         <div className="nametables__plane">
@@ -156,23 +152,13 @@ function Nametables({
 }
 
 /** Video RAM: its die, a screen to each half, and the four nametables as the PPU would draw them. */
-export function NametableView({
-  snapshot,
-  chips,
-  cycle,
-  inspector,
-  partProps,
-  hovered,
-}: ChipViewProps) {
+export function NametableView({ snapshot, chips, cycle, inspector, tips }: ChipViewProps) {
   return (
-    <DieWithRegisters<VramBlock>
+    <OpenedDie<VramBlock>
       die={vramDie({ snapshot, cycle, v: chips.ppu.v, pages: chips.mapper.pages })}
       label="Video RAM's die: each screen lit where the selected cycle reached it"
-      initial="screen-a"
-      groups={{}}
-      more={(focused) => <Nametables chips={chips} inspector={inspector} focused={focused} />}
-      partProps={partProps}
-      hovered={hovered}
+      details={(focused) => <Nametables chips={chips} inspector={inspector} focused={focused} />}
+      tips={tips}
       plan={SRAM_PLAN}
     />
   );

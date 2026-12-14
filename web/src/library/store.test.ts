@@ -14,13 +14,14 @@ function opened(path: string, contents: Uint8Array<ArrayBuffer> | string): Opene
 
 const ROM = Uint8Array.from([0x4e, 0x45, 0x53, 0x1a, 1]);
 
-/** A library over `store` that records what it opens and fetches. */
-function setUp(store = new MemoryLibraryStore()) {
+/** A library over `store`, with `games` made here, that records what it opens and fetches. */
+function setUp(store = new MemoryLibraryStore(), games: readonly BuiltinGame[] = []) {
   const fetched: string[] = [];
   const runner = new FakeRunner();
   const states = new MemoryStateStore();
   const clock = { now: 42 };
   const library = new Library({
+    games,
     store,
     states,
     runner,
@@ -57,7 +58,6 @@ const GAME: BuiltinGame = {
   id: "shooter",
   title: "Shooter",
   description: "",
-  controls: "",
   screenshot: undefined,
   files: [
     { path: "shooter/main.s", url: "/main.s" },
@@ -73,7 +73,7 @@ describe("Library", () => {
     await library.add([opened("b/zeta.nes", ROM), opened("a/alpha.nes", Uint8Array.of(1))]);
     const { entries, busy, message } = library.getState();
     expect(entries.map((entry) => entry.name)).toEqual(["alpha", "zeta"]);
-    expect(entries.every((entry) => entry.added === 42)).toBe(true);
+    expect(entries.every((entry) => entry.kind !== "made" && entry.added === 42)).toBe(true);
     expect(busy).toBe(false);
     expect(message).toBeUndefined();
     expect(store.entries.size).toBe(2);
@@ -184,16 +184,46 @@ describe("Library", () => {
     expect(runner.loaded, "the state is of another ROM").toEqual([]);
   });
 
+  it("lists the games made here among the user's, and never removes them", async () => {
+    const { library } = setUp(new MemoryLibraryStore(), [GAME]);
+    const names = () => library.getState().entries.map((entry) => entry.name);
+    expect(names(), "before the user's are read").toEqual(["Shooter"]);
+    await library.load();
+    await library.add([opened("zeta.nes", ROM), opened("alpha.nes", Uint8Array.of(1))]);
+    expect(names()).toEqual(["alpha", "Shooter", "zeta"]);
+    await library.remove(GAME.id);
+    expect(names()).toEqual(["alpha", "Shooter", "zeta"]);
+  });
+
+  it("keeps when a game made here was played, and finds its saved states", async () => {
+    const store = new MemoryLibraryStore();
+    const { library, states, runner } = setUp(store, [GAME]);
+    await library.load();
+    await saveState(states, "built", 50);
+    runner.starts = "built";
+    await library.open(GAME.id);
+    await library.refresh();
+    expect(library.getState().states.get(GAME.id)).toHaveLength(1);
+    await library.open(GAME.id, 0);
+    expect(runner.loaded).toEqual([0]);
+
+    const { library: later } = setUp(store, [GAME]);
+    await later.load();
+    expect(later.getState().plays.get(GAME.id)).toEqual({ playedAt: 42, rom: "built" });
+  });
+
   it("fetches a game made here and opens it as its folder", async () => {
-    const { library, openedPaths, fetched } = setUp();
-    await library.play(GAME);
+    const { library, openedPaths, fetched } = setUp(new MemoryLibraryStore(), [GAME]);
+    await library.open(GAME.id);
     expect(fetched).toEqual(["/main.s", "/nes.cfg"]);
     expect(openedPaths).toEqual([["shooter/main.s", "shooter/nes.cfg"]]);
   });
 
   it("reports a game that could not be fetched", async () => {
-    const { library, openedPaths } = setUp();
-    await library.play({ ...GAME, files: [{ path: "shooter/main.s", url: "/missing" }] });
+    const { library, openedPaths } = setUp(new MemoryLibraryStore(), [
+      { ...GAME, files: [{ path: "shooter/main.s", url: "/missing" }] },
+    ]);
+    await library.open(GAME.id);
     expect(openedPaths).toEqual([]);
     expect(library.getState()).toMatchObject({
       busy: false,

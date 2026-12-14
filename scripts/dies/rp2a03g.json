@@ -1,0 +1,84 @@
+{
+  "name": "rp2a03g",
+  "about": "The NES's CPU and APU. Places are in the mask's pixels; pads are by pin number, pin 1 first.",
+  "credit": {
+    "name": "Breaking NES",
+    "licence": "CC0-1.0",
+    "page": "https://github.com/emu-russia/breaks/tree/master/Topo"
+  },
+  "mask": {
+    "url": "https://raw.githubusercontent.com/emu-russia/breaks/6c9fde3a985e6299bbf38dc8915b841a339698fa/Topo/2A03G/2A03G_metal.png",
+    "sha256": "0754b0b8c6ef11071c2721ff40a90a21b0d4c603d8abf11154a3d301f2872817"
+  },
+  "corners": [
+    {
+      "about": "The mask leaves the 6502 core empty. It is the stock 6502: its own mask, without its pads, fits the corner's edges exactly.",
+      "mask": {
+        "url": "https://raw.githubusercontent.com/emu-russia/breaks/6c9fde3a985e6299bbf38dc8915b841a339698fa/Topo/6502/6502_metal.png",
+        "sha256": "488e8a4356fe2bf1457038eeb36bfea1f58fe5ac4eeee1ca9e56916876ea5e38"
+      },
+      "scale": [0.54472, 0.54547],
+      "at": [3261.7, 2984.8],
+      "within": [
+        [3297, 3175],
+        [5617, 3175],
+        [5625, 3292],
+        [5700, 3292],
+        [5700, 4550],
+        [5580, 4550],
+        [5580, 5577],
+        [3508, 5577],
+        [3508, 4533],
+        [3443, 4533],
+        [3443, 4337],
+        [3297, 4337]
+      ]
+    }
+  ],
+  "tolerance": 4,
+  "pads": {
+    "size": 196,
+    "places": [
+      [2585, 270],
+      [2167, 272],
+      [1664, 272],
+      [1202, 272],
+      [741, 272],
+      [273, 360],
+      [274, 821],
+      [274, 1283],
+      [273, 1745],
+      [273, 2207],
+      [274, 4178],
+      [273, 4639],
+      [274, 5101],
+      [274, 5563],
+      [274, 6024],
+      [741, 6113],
+      [1203, 6112],
+      [1664, 6113],
+      [2126, 6112],
+      [2900, 6050],
+      [3760, 6114],
+      [4371, 6113],
+      [4833, 6114],
+      [5295, 6113],
+      [5756, 6113],
+      [6225, 6025],
+      [6225, 5563],
+      [6225, 5102],
+      [6225, 4640],
+      [6224, 4182],
+      [6224, 2399],
+      [6226, 1744],
+      [6226, 1282],
+      [6224, 822],
+      [6226, 359],
+      [5755, 270],
+      [5293, 271],
+      [4831, 272],
+      [4369, 271],
+      [3720, 330]
+    ]
+  }
+}

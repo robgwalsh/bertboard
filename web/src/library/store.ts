@@ -1,19 +1,19 @@
 /**
- * The Play dialog's store: the games made in this repository and the user's
- * library, with when its games were played and their saved states, and
- * opening either. React reads it with
+ * The Play dialog's store: the library, which is the games made in this
+ * repository and the user's own, with when they were played and their saved
+ * states, and opening them. React reads it with
  * `useSyncExternalStore`, as with the session and the workbench.
  */
 import type { OpenedFile } from "../files";
 import { type BuiltinGame, type ByteLoader, gameFiles } from "../games/catalogue";
 import type { StateInfo, StateStore } from "../states";
 import type { LibraryStore } from "./browser-library";
-import { type LibraryEntry, type Play, entriesFromFiles, entryFiles } from "./library";
+import { type ListedGame, type Play, entriesFromFiles, entryFiles, madeGame } from "./library";
 import type { GameRunner } from "./runner";
 
 export interface LibraryState {
-  /** The library, by name. */
-  readonly entries: readonly LibraryEntry[];
+  /** The library, the games made here among the user's own, by name. */
+  readonly entries: readonly ListedGame[];
   /** The last time each entry that has been played was, by its id. */
   readonly plays: ReadonlyMap<string, Play>;
   /** The saved states of each entry that has any, newest first, by its id, as {@link Library.refresh} last read them. */
@@ -37,6 +37,8 @@ const INITIAL: LibraryState = {
 
 /** What a library works with. */
 export interface LibraryParts {
+  /** The games made here, which are always in it. */
+  readonly games: readonly BuiltinGame[];
   /** Where the library is kept. */
   readonly store: LibraryStore;
   /** Where the games' saved states are kept. */
@@ -53,7 +55,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function byName(a: LibraryEntry, b: LibraryEntry): number {
+function byName(a: ListedGame, b: ListedGame): number {
   return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 }
 
@@ -64,9 +66,10 @@ export class Library {
   readonly #load: ByteLoader;
   readonly #now: () => number;
   readonly #listeners = new Set<() => void>();
-  #state = INITIAL;
+  #state: LibraryState;
 
-  constructor({ store, states, runner, load, now = Date.now }: LibraryParts) {
+  constructor({ games, store, states, runner, load, now = Date.now }: LibraryParts) {
+    this.#state = { ...INITIAL, entries: games.map(madeGame).sort(byName) };
     this.#store = store;
     this.#states = states;
     this.#runner = runner;
@@ -88,7 +91,11 @@ export class Library {
     try {
       const entries = await this.#store.list();
       const plays = await this.#store.plays();
-      this.#update({ entries: entries.sort(byName), plays, loaded: true });
+      this.#update({
+        entries: [...this.#state.entries, ...entries].sort(byName),
+        plays,
+        loaded: true,
+      });
     } catch (error) {
       this.#update({
         loaded: true,
@@ -114,7 +121,8 @@ export class Library {
 
   /**
    * The SHA-256 of the ROM the entry `id` runs: a ROM's own, or the one a
-   * project built when it was last played, undefined if it never was.
+   * project or a game made here built when it was last played, undefined if
+   * it never was.
    */
   romOf(id: string): string | undefined {
     const entry = this.#state.entries.find((candidate) => candidate.id === id);
@@ -161,7 +169,11 @@ export class Library {
     }
   }
 
+  /** Removes one of the user's games; those made here stay. */
   async remove(id: string): Promise<void> {
+    if (this.#state.entries.some((entry) => entry.id === id && entry.kind === "made")) {
+      return;
+    }
     try {
       await this.#store.remove(id);
       const plays = new Map(this.#state.plays);
@@ -184,7 +196,11 @@ export class Library {
     }
     const listedUnder = this.romOf(id);
     this.#update({ message: undefined });
-    const started = await this.#runner.open(entryFiles(entry));
+    const files = entry.kind === "made" ? await this.#fetch(entry.game) : entryFiles(entry);
+    if (files === undefined) {
+      return;
+    }
+    const started = await this.#runner.open(files);
     if (started === undefined) {
       return;
     }
@@ -194,21 +210,20 @@ export class Library {
     await this.#record(id, started);
   }
 
-  /** Opens one of the games made here, as a project. */
-  async play(game: BuiltinGame): Promise<void> {
-    this.#update({ busy: true, message: undefined });
-    let files: OpenedFile[];
+  /** The files of a game made here, which open as a project; undefined, and reported, if they could not be fetched. */
+  async #fetch(game: BuiltinGame): Promise<OpenedFile[] | undefined> {
+    this.#update({ busy: true });
     try {
-      files = await gameFiles(game, this.#load);
+      const files = await gameFiles(game, this.#load);
+      this.#update({ busy: false });
+      return files;
     } catch (error) {
       this.#update({
         busy: false,
         message: `${game.title} could not be loaded: ${errorMessage(error)}`,
       });
-      return;
+      return undefined;
     }
-    this.#update({ busy: false });
-    await this.#runner.open(files);
   }
 
   /** Keeps that the entry `id` was played just now, as the ROM `rom`. */

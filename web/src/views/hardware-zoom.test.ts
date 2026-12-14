@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chipOf, viewName, viewOf, zoomStart } from "./hardware-zoom";
+import { chipOf, viewName, viewOf } from "./hardware-zoom";
 import type { Chip } from "./xray-model";
 
 const CHIPS: readonly Chip[] = [
@@ -28,14 +28,5 @@ describe("hardware zoom", () => {
     expect(viewName(viewOf("chr"))).toBe("Cartridge");
     expect(viewName(viewOf("latch"))).toBe("Glue logic");
     expect(viewName(viewOf("pad2"))).toBe("Controller 2");
-  });
-
-  it("starts a view on the rectangle it grows out of", () => {
-    expect(zoomStart({ x: 206, y: 50, width: 412, height: 25 }, 824, 100)).toEqual({
-      x: 0.25,
-      y: 0.5,
-      scaleX: 0.5,
-      scaleY: 0.25,
-    });
   });
 });

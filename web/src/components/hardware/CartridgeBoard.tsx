@@ -2,7 +2,6 @@ import type { SVGProps } from "react";
 import type { Cartridge } from "../../emulator";
 import type { PlacedChip } from "../../views/board-diagram";
 import type { CartridgeLayout, CartridgePart } from "../../views/cartridge-board";
-import type { Box } from "../../views/dies/die";
 import { CARTRIDGE, CARTRIDGE_LABEL, SLOT_THROAT, type ChipShape } from "../../views/motherboard";
 import { chipInfo } from "../library/BoardDiagramView";
 import { ChipPackage } from "./ChipPackage";
@@ -35,15 +34,6 @@ function shapeOf(placed: PlacedChip): ChipShape {
     case "battery":
       return { ...box, pins: pinCount(box.width), tone, title: chip.label, details: sized };
   }
-}
-
-/** The box round `boxes`. */
-function around(boxes: readonly Box[]): Box {
-  const left = Math.min(...boxes.map((box) => box.x));
-  const top = Math.min(...boxes.map((box) => box.y));
-  const right = Math.max(...boxes.map((box) => box.x + box.width));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /** A coin cell, standing in its slot. */
@@ -132,7 +122,7 @@ export function CartridgeArt({ cartridge, layout, partProps }: CartridgeArtProps
 }
 
 /** What makes a part of the cartridge open its view: given the part, its accessible name and its box. */
-export type OpenProps = (part: CartridgePart, box: Box) => SVGProps<SVGGElement>;
+export type OpenProps = (part: CartridgePart) => SVGProps<SVGGElement>;
 
 const OPENED: readonly CartridgePart[] = ["prg", "mapper", "chr"];
 
@@ -154,7 +144,7 @@ export function CartridgeChips({
       return null;
     }
     return (
-      <g key={part} {...openProps(part, around(placed))}>
+      <g key={part} {...openProps(part)}>
         {placed.map((chip) => (
           <ChipPackage key={`${chip.chip.label}:${String(chip.x)}`} shape={shapeOf(chip)} />
         ))}

@@ -1,23 +1,15 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Cartridge, FrameSnapshot } from "../../emulator";
 import type { FrameTraffic } from "../../trace/traffic";
 import { cycleAt, dollar } from "../../views/dies/die";
-import { chipOf, viewName, viewOf, type ZoomStart, type ZoomView } from "../../views/hardware-zoom";
+import { chipOf, viewName, viewOf, type ZoomView } from "../../views/hardware-zoom";
+import { BOARD_INFO, partInfo } from "../../views/hardware-parts";
 import { BOARD_WIDTH, boardFrame } from "../../views/motherboard";
 import { stopBounds } from "../../views/netlist/lights";
 import { SIGNALS } from "../../views/netlist/signals";
 import { FIT, bringInto, type View } from "../../views/pan-zoom";
 import type { Chip, CycleRoute } from "../../views/xray-model";
-import { LAYOUT_KEYS, useSwitch } from "../use-layout";
-import { ApuView } from "./ApuView";
+import { LAYOUT_KEYS, useSwitch, useWideWindow } from "../use-layout";
 import type { Tour } from "./BoardLights";
 import { BoardView } from "./BoardView";
 import { CartridgeView } from "./CartridgeView";
@@ -25,12 +17,14 @@ import type { ChipViewProps, HardwareInspector, PadsState } from "./chip-view";
 import { CpuView } from "./CpuView";
 import { GlueView } from "./GlueView";
 import { MemoryView } from "./MemoryView";
+import { prepare } from "./metals";
 import { NametableView } from "./NametableView";
 import { PadView } from "./PadView";
 import { PpuView } from "./PpuView";
 import { SignalTour } from "./SignalTour";
 import { PAD_ICON, TOUR_ICON, ZoomControls, ZoomSwitch } from "./use-pan-zoom";
-import { usePartTooltip } from "./use-part-tooltip";
+import { usePartTooltip, type Dock } from "./use-part-tooltip";
+import { showsMoves, useZoomFlight, type Move } from "./use-zoom-flight";
 
 export type { HardwareInspector, PadsState } from "./chip-view";
 
@@ -49,7 +43,8 @@ interface HardwarePanelProps {
   /**
    * Whether nothing is running: the home page's console, switched on and
    * never run, so no data flows, there is nothing to pause and nothing to
-   * caption. Its cartridge slot is drawn empty.
+   * caption. Its cartridge slot is drawn empty. It has the page to itself, so
+   * in a wide window its parts are explained in a dock at the right.
    */
   readonly idle?: boolean;
   /** Fills the empty cartridge slot, while `idle`: offers the games to open. */
@@ -60,14 +55,21 @@ interface HardwarePanelProps {
   readonly corner?: ReactNode;
 }
 
-/** A view open, and the rectangle it grew out of. */
-interface Opened {
-  readonly view: ZoomView;
-  readonly start: ZoomStart;
-}
-
 function viewKey(view: ZoomView): string {
   return Object.values(view).join(":");
+}
+
+/** What the dock says of `view`, or of the board, before a part is pointed at. */
+function dockFor(view: ZoomView | undefined, cartridge: Cartridge): Dock {
+  return view === undefined
+    ? {
+        resting: BOARD_INFO,
+        hint: "Point at anything to see what it is · click a chip to open it · scroll to zoom",
+      }
+    : {
+        resting: partInfo(chipOf(view), cartridge),
+        hint: "Point at anything to see what it is · click to keep it here · Esc for the board",
+      };
 }
 
 /** The view for `view`. */
@@ -75,18 +77,16 @@ function ChipView({ view, ...props }: ChipViewProps & { readonly view: ZoomView 
   switch (view.kind) {
     case "cpu":
       return <CpuView {...props} />;
-    case "apu":
-      return <ApuView {...props} initial={view.focus} />;
     case "ppu":
       return <PpuView {...props} />;
     case "cartridge":
-      return <CartridgeView {...props} initial={view.focus} />;
+      return <CartridgeView {...props} />;
     case "wram":
       return <MemoryView {...props} />;
     case "vram":
       return <NametableView {...props} />;
     case "glue":
-      return <GlueView {...props} initial={view.focus} />;
+      return <GlueView {...props} />;
     case "pad":
       return <PadView {...props} port={view.port} />;
   }
@@ -94,9 +94,9 @@ function ChipView({ view, ...props }: ChipViewProps & { readonly view: ZoomView 
 
 /**
  * The Hardware panel: the console's mainboard as a schematic, and each part
- * of it inside. Opening a part zooms into it, the part's view growing out of
- * its rectangle on the board: its functional blocks, lit by the selected
- * cycle, and their registers. A breadcrumb, or Escape, goes back out.
+ * of it inside. Opening a part flies into it, the board and the part's view
+ * moving as one (`useZoomFlight`): its functional blocks, lit by the selected
+ * cycle, each explained by a drawer with its registers. A breadcrumb, or Escape, goes back out.
  */
 export function HardwarePanel({
   traffic,
@@ -112,29 +112,34 @@ export function HardwarePanel({
   videoOut = false,
   corner,
 }: HardwarePanelProps) {
-  const [path, setPath] = useState<readonly Opened[]>([]);
+  const [open, setOpen] = useState<ZoomView>();
+  const [move, setMove] = useState<Move>();
   const [returnTo, setReturnTo] = useState<Chip>();
-  const zoomRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const partRef = useRef<HTMLDivElement>(null);
   const [boardView, setBoardView] = useState<View>(FIT);
   const [controllers, toggleControllers] = useSwitch(LAYOUT_KEYS.controllers, false);
-  const open = path.at(-1);
-  const { hovered, partProps, explain, hide, dismiss, tooltip } = usePartTooltip();
+  const wide = useWideWindow();
+  const tips = usePartTooltip(idle && wide ? dockFor(open, cartridge) : undefined);
+  const { hovered, partProps, explain, hide, dismiss, tooltip } = tips;
   const [tour, setTour] = useState<Tour>();
   const index = selected ?? snapshot.events.count - 1;
 
+  // The opened part drawn, if one is: the one open, or on the way back to the board the one closed.
+  const view = open ?? move?.leaving;
   const reading = useMemo(
-    () => (open === undefined ? undefined : inspector.chipsAt(index)),
-    [open, inspector, index],
+    () => (view === undefined ? undefined : inspector.chipsAt(index)),
+    [view, inspector, index],
   );
   const cycle = useMemo(
     () => cycleAt(snapshot, index, inspector.opcodes),
     [snapshot, index, inspector.opcodes],
   );
 
-  const key = path.map((step) => viewKey(step.view)).join("/");
+  const key = open === undefined ? "" : viewKey(open);
   useEffect(() => {
     if (key !== "") {
-      zoomRef.current?.focus();
+      partRef.current?.focus();
     }
   }, [key]);
 
@@ -157,20 +162,42 @@ export function HardwarePanel({
       follow({ signal, stop: 0 });
     }
   };
-  const zoomIn = (view: ZoomView, start: ZoomStart) => {
+  useZoomFlight(boardRef, partRef, move, () => {
+    setMove(undefined);
+  });
+  // A part pointed at is likely to be opened, and is then ready.
+  useEffect(() => {
+    if (hovered !== undefined) {
+      void prepare(hovered);
+    }
+  }, [hovered]);
+
+  /** Goes to `next`, or the board, from or to its part `chip`: shown as a move, unless one is under way. */
+  const goTo = (next: ZoomView | undefined, chip: Chip) => {
     dismiss();
+    const scene = open === undefined ? boardRef : partRef;
+    const place = scene.current?.getBoundingClientRect();
+    setMove(
+      move === undefined && place !== undefined && showsMoves()
+        ? { leaving: open, place, chip }
+        : undefined,
+    );
+    setOpen(next);
+  };
+  const zoomIn = (chip: Chip) => {
     setTour(undefined);
     setReturnTo(undefined);
-    setPath([...path, { view, start }]);
+    goTo(viewOf(chip), chip);
   };
-  const closeTo = (depth: number) => {
-    dismiss();
-    const closed = path[depth];
-    setReturnTo(depth === 0 && closed !== undefined ? chipOf(closed.view) : undefined);
-    setPath(path.slice(0, depth));
+  const zoomOut = () => {
+    if (open !== undefined) {
+      const chip = chipOf(open);
+      setReturnTo(chip);
+      goTo(undefined, chip);
+    }
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || (path.length === 0 && tour === undefined)) {
+    if (event.key !== "Escape" || (open === undefined && tour === undefined)) {
       return;
     }
     event.preventDefault();
@@ -180,7 +207,7 @@ export function HardwarePanel({
     if (tour !== undefined) {
       setTour(undefined);
     } else {
-      closeTo(path.length - 1);
+      zoomOut();
     }
   };
 
@@ -202,65 +229,30 @@ export function HardwarePanel({
     return route === undefined ? when : `${when} ${route.text}`;
   };
 
-  const style =
-    open === undefined
-      ? undefined
-      : ({
-          "--from-x": open.start.x,
-          "--from-y": open.start.y,
-          "--from-scale-x": open.start.scaleX,
-          "--from-scale-y": open.start.scaleY,
-        } as CSSProperties);
-
   return (
-    <section className="panel xray" aria-label="Hardware" onKeyDown={onKeyDown} data-tooltip-frame>
+    <section
+      className={move === undefined ? "panel xray" : "panel xray xray--moving"}
+      aria-label="Hardware"
+      onKeyDown={onKeyDown}
+      data-tooltip-frame
+    >
       {open !== undefined && (
         <nav aria-label="Zoom" className="xray__crumbs">
           <ol>
             <li>
-              <button
-                type="button"
-                onClick={() => {
-                  closeTo(0);
-                }}
-              >
+              <button type="button" onClick={zoomOut}>
                 Board
               </button>
             </li>
-            {path.map((step, depth) => (
-              <li key={viewKey(step.view)}>
-                {depth === path.length - 1 ? (
-                  <span aria-current="page">{viewName(step.view)}</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeTo(depth + 1);
-                    }}
-                  >
-                    {viewName(step.view)}
-                  </button>
-                )}
-              </li>
-            ))}
+            <li>
+              <span aria-current="page">{viewName(open)}</span>
+            </li>
           </ol>
         </nav>
       )}
-      <figure className={open === undefined ? "xray__figure xray__figure--board" : "xray__figure"}>
-        <div
-          key={key}
-          ref={zoomRef}
-          tabIndex={open === undefined ? undefined : -1}
-          className={
-            open !== undefined
-              ? "xray__zoom xray__zoom--in"
-              : returnTo !== undefined
-                ? "xray__zoom xray__zoom--out"
-                : "xray__zoom"
-          }
-          style={style}
-        >
-          {open === undefined ? (
+      <figure className="xray__figure">
+        {(open === undefined || move !== undefined) && (
+          <div key="board" ref={boardRef} className="xray__zoom xray__zoom--board">
             <BoardView
               traffic={traffic}
               cartridge={cartridge}
@@ -273,44 +265,24 @@ export function HardwarePanel({
               hide={hide}
               tour={tour}
               hovered={hovered}
-              onOpen={(chip, start) => {
-                zoomIn(viewOf(chip), start);
-              }}
+              onOpen={zoomIn}
               focusChip={returnTo}
               empty={idle}
               onFillSlot={onFillSlot}
-              videoOut={videoOut}
+              videoOut={videoOut && move === undefined}
               view={boardView}
               onView={setBoardView}
               controllers={controllers}
             />
-          ) : (
-            reading?.kind === "read" && (
-              <ChipView
-                view={open.view}
-                snapshot={snapshot}
-                traffic={traffic}
-                cartridge={cartridge}
-                pads={pads}
-                chips={reading.chips}
-                cycle={cycle}
-                inspector={inspector}
-                partProps={partProps}
-                hovered={hovered}
-                onZoom={zoomIn}
+            {tour !== undefined && (
+              <SignalTour
+                tour={tour}
+                onTour={follow}
+                onClose={() => {
+                  setTour(undefined);
+                }}
               />
-            )
-          )}
-          {open === undefined && tour !== undefined && (
-            <SignalTour
-              tour={tour}
-              onTour={follow}
-              onClose={() => {
-                setTour(undefined);
-              }}
-            />
-          )}
-          {open === undefined && (
+            )}
             <ZoomControls
               view={boardView}
               onView={setBoardView}
@@ -331,8 +303,25 @@ export function HardwarePanel({
                 </>
               }
             />
-          )}
-        </div>
+          </div>
+        )}
+        {view !== undefined && (
+          <div key={viewKey(view)} ref={partRef} tabIndex={-1} className="xray__zoom">
+            {reading?.kind === "read" && (
+              <ChipView
+                view={view}
+                snapshot={snapshot}
+                traffic={traffic}
+                cartridge={cartridge}
+                pads={pads}
+                chips={reading.chips}
+                cycle={cycle}
+                inspector={inspector}
+                tips={tips}
+              />
+            )}
+          </div>
+        )}
         {!idle && <figcaption className="xray__caption">{caption()}</figcaption>}
       </figure>
       {tour === undefined && corner}

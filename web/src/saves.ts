@@ -17,7 +17,6 @@ export interface SavedGame {
 export interface SaveStore {
   load(key: string): Promise<SavedGame | undefined>;
   save(key: string, game: SavedGame): Promise<void>;
-  remove(key: string): Promise<void>;
 }
 
 function isSavedGame(value: unknown): value is SavedGame {
@@ -45,9 +44,6 @@ export function indexedDbSaveStore(factory: IDBFactory): SaveStore {
     },
     async save(key, game) {
       await request((await saves("readwrite")).put(game, key));
-    },
-    async remove(key) {
-      await request((await saves("readwrite")).delete(key));
     },
   };
 }
@@ -137,11 +133,6 @@ export class BatterySave {
     }
     this.#lastSave = now;
     void this.flush();
-  }
-
-  /** Deletes the kept save. The RAM in the running game is left as it is. */
-  erase(): Promise<void> {
-    return this.#store.remove(this.#key);
   }
 
   /**

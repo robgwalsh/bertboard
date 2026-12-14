@@ -8,7 +8,7 @@ taking the enemies beside them along. Rosco the raccoon walks out to the
 piggy bank and back, taking money each time: the level is lost when the bank
 goes below zero, and won when no enemy is left.
 
-Open it from the web app's Cool Games, or build it:
+Open it from the web app's Play dialog, or build it:
 
 ```sh
 ca65 shooterland.s -g -o shooterland.o

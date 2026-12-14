@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { expectTidyChipPlan } from "../../test/chip-plan";
 import { frameOf, idleChips } from "../../test/chips";
-import { expectTidyFloorPlan, inside, middle } from "../../test/floorplan";
+import { middle } from "../../test/floorplan";
 import { frameTraffic } from "../../trace/traffic";
-import type { Side } from "./floorplan";
-import { ppuDie } from "./ppu";
-import { PPU_BLOCKS, PPU_BOXES, PPU_PLAN } from "./ppu-floorplan";
+import { ppuDie, ppuGroups, type PpuBlock } from "./ppu";
+import { PPU_BLOCKS, PPU_PLAN, PPU_UNITS } from "./ppu-floorplan";
 
 const chips = idleChips();
 const snapshot = frameOf([], chips);
@@ -12,70 +12,57 @@ const die = ppuDie({
   snapshot,
   traffic: frameTraffic(snapshot.events, snapshot.video),
   cycle: undefined,
-  // A busy line: as many sprites and as long a scroll as the lines get.
   ppu: { ...chips.ppu, v: 0x7fff, t: 0x7fff, scanline: 261, dot: 340 },
 });
 
-describe("the 2C02's floor plan", () => {
+/** What the view shows of the units that hold no registers: pictures. */
+const PICTURES: Partial<Record<PpuBlock, string>> = { oam: "sprites", palette: "palettes" };
+
+describe("the 2C02 opened", () => {
   it("draws every unit once", () => {
-    expect([...PPU_BLOCKS].sort()).toEqual(Object.keys(PPU_BOXES).sort());
+    expect([...PPU_BLOCKS].sort()).toEqual(Object.keys(PPU_UNITS).sort());
     expect(die.blocks.map((block) => block.id)).toEqual(PPU_BLOCKS);
   });
 
-  it("keeps its units, regions, parts, pads and words apart", () => {
-    expectTidyFloorPlan(PPU_PLAN, die);
-  });
-
-  it("has the 2C02's 40 pads, ten to a side", () => {
-    expect(PPU_PLAN.pads).toHaveLength(40);
-    for (const side of ["top", "right", "bottom", "left"] satisfies Side[]) {
-      expect(PPU_PLAN.pads.filter((pad) => pad.side === side)).toHaveLength(10);
-    }
+  it("keeps its die true and its units, parts and pins apart", async () => {
+    await expectTidyChipPlan(PPU_PLAN, die);
   });
 
   it("draws the eight sprite units side by side, sprite 0 at the left", () => {
-    const units = PPU_PLAN.parts.filter((part) => part.label.startsWith("sprite "));
-    expect(units.map((part) => part.label)).toEqual(
-      Array.from({ length: 8 }, (_, n) => `sprite ${String(n)}`),
-    );
-    const xs = units.map((part) => part.x);
-    expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    for (const unit of units) {
-      expect(inside(unit, PPU_BOXES.sprites)).toBe(true);
+    for (const id of ["sprite-pixels", "sprite-attributes", "sprite-counters"]) {
+      const xs = PPU_PLAN.parts.find((part) => part.id === id)?.boxes.map((box) => box.x) ?? [];
+      expect(xs).toHaveLength(8);
+      expect(xs).toEqual([...xs].sort((a, b) => a - b));
     }
   });
 
-  it("lays the 2C02 out as the die has it", () => {
-    const at = (id: keyof typeof PPU_BOXES) => middle(PPU_BOXES[id]);
-    const dieMiddle = middle({ x: 0, y: 0, width: PPU_PLAN.width, height: PPU_PLAN.height });
-    // OAM in the top right, the sprite units bottom left, the background bottom right.
-    expect(at("oam").x).toBeGreaterThan(dieMiddle.x);
-    expect(at("oam").y).toBeLessThan(dieMiddle.y);
-    expect(at("sprites").x).toBeLessThan(dieMiddle.x);
-    expect(at("sprites").y).toBeGreaterThan(dieMiddle.y);
-    expect(at("background").x).toBeGreaterThan(dieMiddle.x);
-    expect(at("scroll").y).toBeLessThan(at("background").y);
-    // The video generator down the left edge, the palette below it, the multiplexer beside.
-    expect(at("video").x).toBeLessThan(at("port").x);
-    expect(at("palette").y).toBeGreaterThan(at("video").y);
-    expect(at("mux").y).toBeGreaterThan(at("evaluation").y);
-    const names = (side: Side) =>
-      PPU_PLAN.pads
-        .filter((pad) => pad.side === side)
-        .sort((a, b) => (side === "top" || side === "bottom" ? a.x - b.x : a.y - b.y))
-        .map((pad) => pad.name);
-    expect(names("top")).toEqual(["EXT1", "EXT0", "/CE", "A0", "A1", "A2", "D7", "D6", "D5", "D4"]);
-    expect(names("left")).toEqual([
-      "EXT2",
-      "EXT3",
-      "CLK",
-      "/INT",
-      "GND",
-      "VID",
-      "/RST",
-      "/WR",
-      "/RD",
-      "A13",
-    ]);
+  it("is laid out as the die in its package is", () => {
+    const at = (id: PpuBlock) => middle(PPU_UNITS[id]);
+    const chip = middle(PPU_PLAN.chips[0]?.package.die ?? { x: 0, y: 0, width: 0, height: 0 });
+    // Sprite memory at the bottom left, the sprite units at the top right, the background top left.
+    expect(at("oam").x).toBeLessThan(chip.x);
+    expect(at("oam").y).toBeGreaterThan(chip.y);
+    expect(at("sprites").x).toBeGreaterThan(chip.x);
+    expect(at("sprites").y).toBeLessThan(chip.y);
+    expect(at("background").x).toBeLessThan(chip.x);
+    expect(at("background").y).toBeLessThan(at("scroll").y);
+    // The video generator at the bottom right, the palette above it.
+    expect(at("video").x).toBeGreaterThan(at("evaluation").x);
+    expect(at("palette").y).toBeLessThan(at("video").y);
+  });
+
+  it("shows with its parts only what their units have to show", () => {
+    const groups = ppuGroups(chips.ppu);
+    for (const part of PPU_PLAN.parts) {
+      const unit = PPU_BLOCKS.find((id) => id === part.unit);
+      const group = unit === "port" || unit === "scroll" ? groups[unit] : undefined;
+      const names = [
+        ...(group?.rows.map((row) => row.name) ?? []),
+        ...(unit === undefined ? [] : [PICTURES[unit]]),
+      ];
+      for (const shown of part.shows) {
+        expect(names, part.id).toContain(shown);
+      }
+    }
   });
 });

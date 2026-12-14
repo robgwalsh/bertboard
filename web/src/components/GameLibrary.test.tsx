@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EmulatorModule } from "../emulator";
+import type { BuiltinGame } from "../games/catalogue";
 import { Library } from "../library/store";
 import { romKey } from "../saves";
 import { Session } from "../session";
@@ -34,11 +35,25 @@ function file(path: string, contents: string): File {
   return picked;
 }
 
+const MADE: BuiltinGame = {
+  id: "shooter",
+  title: "Shooter",
+  description: "Shoot everything.",
+  screenshot: "/shooter.png",
+  files: [{ path: "shooter/main.s", url: "/main.s" }],
+};
+
 /** The library drawn, with `roms` added to it: each a name, whose contents are its name too. */
 async function setUp(...roms: readonly string[]) {
+  return setUpWith([], ...roms);
+}
+
+/** As `setUp`, with the games `made` here in the library too. */
+async function setUpWith(made: readonly BuiltinGame[], ...roms: readonly string[]) {
   const runner = new FakeRunner();
   const states = new MemoryStateStore();
   const library = new Library({
+    games: made,
     store: new MemoryLibraryStore(),
     states,
     runner,
@@ -47,10 +62,11 @@ async function setUp(...roms: readonly string[]) {
   await library.load();
   const session = new Session(wasm, new FakePlatform());
   const onPlay = vi.fn();
+  const onOpenRom = vi.fn();
   render(
     <SessionContext value={session}>
       <LibraryContext value={library}>
-        <GameLibrary onPlay={onPlay} />
+        <GameLibrary onPlay={onPlay} onOpenRom={onOpenRom} />
       </LibraryContext>
     </SessionContext>,
   );
@@ -58,7 +74,7 @@ async function setUp(...roms: readonly string[]) {
     add(...roms.map((name) => file(`${name}.nes`, name)));
     await screen.findByRole("button", { name: `Play ${roms[0] ?? ""}` });
   }
-  return { library, runner, states, onPlay, opened: runner.opened };
+  return { library, runner, states, onPlay, onOpenRom, opened: runner.opened };
 }
 
 function add(...files: readonly File[]): void {
@@ -166,6 +182,44 @@ describe("GameLibrary", () => {
     await waitFor(() => {
       expect(runner.loaded).toEqual([0]);
     });
+  });
+
+  it("lists a game made here by its screenshot and description, and plays it", async () => {
+    const { library, runner, onPlay, opened } = await setUpWith([MADE], "alpha", "zeta");
+    expect(names()).toEqual(["alpha", "Shooter", "zeta"]);
+    const row = screen.getByRole("button", { name: "Play Shooter" });
+    expect(row.querySelector("img")?.getAttribute("src")).toBe("/shooter.png");
+    expect(row.textContent).toContain("Shoot everything.");
+    expect(screen.queryByRole("button", { name: "Remove Shooter" })).toBeNull();
+
+    runner.starts = "built";
+    act(() => {
+      row.click();
+    });
+    expect(onPlay, "as one made here").toHaveBeenCalledExactlyOnceWith(true);
+    await waitFor(() => {
+      expect(library.getState().plays.has("shooter")).toBe(true);
+    });
+    expect(opened).toEqual([["shooter/main.s"]]);
+    expect(names(), "the last played first").toEqual(["Shooter", "alpha", "zeta"]);
+  });
+
+  it("has Open ROM… first, whatever the search", async () => {
+    const { onOpenRom } = await setUp("alpha");
+    const first = () => screen.getAllByRole("listitem")[0] ?? document.body;
+    const openRom = () => within(first()).getByRole("button", { name: "Open ROM…" });
+    act(() => {
+      openRom().click();
+    });
+    expect(onOpenRom).toHaveBeenCalledOnce();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zelda" } });
+    expect(openRom()).toBeDefined();
+  });
+
+  it("says how to add games while it has only those made here", async () => {
+    await setUpWith([MADE]);
+    expect(screen.getByText(/They are copied into this browser/)).toBeDefined();
+    expect(names()).toEqual(["Shooter"]);
   });
 
   it("says when nothing could be added", async () => {

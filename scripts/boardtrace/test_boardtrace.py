@@ -511,6 +511,12 @@ class CurvedTest(unittest.TestCase):
 
 
 class PaintTest(unittest.TestCase):
+    def test_the_shared_palette_lists_the_colours_in_the_tracers_order(self) -> None:
+        colours = json.loads(paint.PALETTE_FILE.read_text(encoding="utf-8"))["colours"]
+        self.assertEqual([colour["name"] for colour in colours], ["none", "bare", "copper", "metal"])
+        self.assertEqual(tuple(paint.PALETTE[paint.NONE]), (0, 0, 0))
+        self.assertEqual(tuple(paint.PALETTE[paint.COPPER]), (92, 150, 86))
+
     def photograph(self) -> np.ndarray:
         """Bare board with a pour of copper, a round joint of solder on the bare half."""
         lab = np.zeros((400, 400, 3), np.uint8)

@@ -1,96 +1,67 @@
 import { describe, expect, it } from "vitest";
+import { expectTidyChipPlan } from "../../test/chip-plan";
 import { busyChips, frameOf } from "../../test/chips";
-import { expectTidyFloorPlan, inside, middle } from "../../test/floorplan";
-import { cpuDie } from "./cpu";
-import { BLOCK_BOXES, CORE, CORE_BLOCKS, CPU_BLOCKS, CPU_PLAN } from "./cpu-floorplan";
-import type { Side } from "./floorplan";
+import { inside, middle } from "../../test/floorplan";
+import { cpuDie, cpuGroups } from "./cpu";
+import { CORE, CORE_BLOCKS, CPU_BLOCKS, CPU_PLAN, CPU_UNITS, type CpuBlock } from "./cpu-floorplan";
 
-const PADS = CPU_PLAN.pads;
+const at = (id: CpuBlock) => middle(CPU_UNITS[id]);
 
-/** The die with every channel busy, so its lines are as long as they get. */
-function busyDie() {
-  return cpuDie({ snapshot: frameOf([]), cycle: undefined, chips: busyChips(), opcodes: [] });
-}
-
-describe("the 2A03's floor plan", () => {
+describe("the 2A03 opened", () => {
   it("draws every unit once", () => {
     expect(new Set(CPU_BLOCKS).size).toBe(CPU_BLOCKS.length);
-    expect([...CPU_BLOCKS].sort()).toEqual(Object.keys(BLOCK_BOXES).sort());
+    expect([...CPU_BLOCKS].sort()).toEqual(Object.keys(CPU_UNITS).sort());
   });
 
-  it("keeps its units, regions, pads and words apart", () => {
-    expectTidyFloorPlan(CPU_PLAN, busyDie());
+  it("keeps its die true and its units, parts and pins apart", async () => {
+    await expectTidyChipPlan(
+      CPU_PLAN,
+      cpuDie({ snapshot: frameOf([]), cycle: undefined, chips: busyChips(), opcodes: [] }),
+    );
   });
 
-  it("puts the 6502's units in its corner, and its signals along the corner's top", () => {
+  it("puts the 6502's units in its corner", () => {
     for (const id of CORE_BLOCKS) {
-      expect(inside(BLOCK_BOXES[id], CORE), id).toBe(true);
-    }
-    for (const signal of CPU_PLAN.marks) {
-      expect(signal.y).toBeLessThan(CORE.y + 20);
+      expect(inside(CPU_UNITS[id], CORE), id).toBe(true);
     }
   });
 
-  it("has the 2A03's 40 pads, ten to a side", () => {
-    expect(PADS).toHaveLength(40);
-    for (const side of ["top", "right", "bottom", "left"] satisfies Side[]) {
-      expect(PADS.filter((pad) => pad.side === side)).toHaveLength(10);
+  it("is laid out as the die in its package is", () => {
+    const [chip] = CPU_PLAN.chips;
+    const die = middle(chip?.package.die ?? CORE);
+    // The 6502 at the top right, the pulse channels down the left, pulse 1 above.
+    expect(middle(CORE).x).toBeGreaterThan(die.x);
+    expect(middle(CORE).y).toBeLessThan(die.y);
+    expect(at("pulse1").x).toBeLessThan(die.x);
+    expect(at("pulse1").y).toBeLessThan(at("pulse2").y);
+    // Inside the 6502: the decoder at the left, then the flags, then the datapath.
+    expect(at("decode").x).toBeLessThan(at("flags").x);
+    expect(at("flags").x).toBeLessThan(at("alu").x);
+    const datapath = ["data", "pc", "accumulator", "alu", "index", "address"] as const;
+    const ys = datapath.map((id) => at(id).y);
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
+  });
+
+  it("has pin 1 at the bottom left and pin 40 above it, as on the mainboard", () => {
+    const pins = CPU_PLAN.chips[0]?.package.pins ?? [];
+    const [first, last] = [pins[0], pins[39]];
+    expect(first?.below).toBe(true);
+    expect(last?.below).toBe(false);
+    expect(first?.pin.x).toBe(last?.pin.x);
+    expect(CPU_PLAN.chips[0]?.pinNames[0]).toBe("AD1");
+  });
+
+  it("names only registers that its parts' units have", () => {
+    const groups = cpuGroups(
+      { snapshot: frameOf([]), cycle: undefined, chips: busyChips(), opcodes: [] },
+      () => undefined,
+    );
+    for (const part of CPU_PLAN.parts) {
+      const unit = CPU_BLOCKS.find((id) => id === part.unit);
+      const names = unit === undefined ? [] : (groups[unit]?.rows.map((row) => row.name) ?? []);
+      for (const register of part.shows) {
+        expect(names, part.id).toContain(register);
+      }
     }
-  });
-
-  it("draws each pulse channel's sweep unit inside it", () => {
-    const [left, right] = CPU_PLAN.parts;
-    expect(left !== undefined && inside(left, BLOCK_BOXES.pulse2)).toBe(true);
-    expect(right !== undefined && inside(right, BLOCK_BOXES.pulse1)).toBe(true);
-  });
-
-  it("lays the 2A03 out as the die has it", () => {
-    const at = (id: keyof typeof BLOCK_BOXES) => middle(BLOCK_BOXES[id]);
-    const dieMiddle = middle({ x: 0, y: 0, width: CPU_PLAN.width, height: CPU_PLAN.height });
-    // The 6502 in the bottom right, the pulse channels along the top, pulse 2 on the left.
-    expect(middle(CORE).x).toBeGreaterThan(dieMiddle.x);
-    expect(middle(CORE).y).toBeGreaterThan(dieMiddle.y);
-    expect(at("pulse2").x).toBeLessThan(at("pulse1").x);
-    expect(at("pulse1").y).toBeLessThan(dieMiddle.y);
-    // Triangle above noise, the length counters below both, the DMA column right of them.
-    expect(at("triangle").y).toBeLessThan(at("noise").y);
-    expect(at("noise").y).toBeLessThan(at("length").y);
-    expect(at("sprite-dma").y).toBeLessThan(at("sample-dma").y);
-    expect(at("sprite-dma").x).toBeGreaterThan(at("dmc").x);
-    // Inside the 6502: interrupts and PLA at the top, random logic and flags, then the datapath.
-    expect(at("decode").y).toBeLessThan(at("flags").y);
-    expect(at("flags").y).toBeLessThan(at("alu").y);
-    const datapath = ["address", "index", "alu", "accumulator", "pc", "data"] as const;
-    const xs = datapath.map((id) => at(id).x);
-    expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    // The pads in their order around the die.
-    const names = (side: Side) =>
-      PADS.filter((pad) => pad.side === side)
-        .sort((a, b) => (side === "top" || side === "bottom" ? a.x - b.x : a.y - b.y))
-        .map((pad) => pad.name);
-    expect(names("top")).toEqual([
-      "A1",
-      "A0",
-      "/RST",
-      "SND2",
-      "SND1",
-      "VCC",
-      "OUT0",
-      "OUT1",
-      "OUT2",
-      "/JOY1",
-    ]);
-    expect(names("right")).toEqual([
-      "/JOY2",
-      "R/W",
-      "/NMI",
-      "/IRQ",
-      "M2",
-      "DEBUG",
-      "CLK",
-      "D0",
-      "D1",
-      "D2",
-    ]);
   });
 });

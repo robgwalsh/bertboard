@@ -527,28 +527,6 @@ export class Session {
   }
 
   /**
-   * Erases the running game's save and restarts the game without it, as if
-   * its battery had been taken out.
-   */
-  async eraseSave(): Promise<void> {
-    const parts = this.#parts;
-    const save = this.#save;
-    if (parts === undefined || save === undefined) {
-      return;
-    }
-    // Dropped first, so the RAM still in the game is not saved again.
-    this.#save = undefined;
-    try {
-      await save.erase();
-    } catch (error) {
-      this.#save = save;
-      this.#update({ error: `The save could not be erased: ${errorMessage(error)}` });
-      return;
-    }
-    await this.#load(parts, this.openAudio());
-  }
-
-  /**
    * The running game's save as a `.sav` file: its battery-backed RAM byte for
    * byte, the form other emulators keep saves in. Undefined without a battery.
    */

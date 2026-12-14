@@ -53,17 +53,6 @@ describe("the PPU", () => {
     oam.set([0x20, 0x41, 0b1110_0010, 0x80], 4);
     const [first, second] = sprites(oam);
     expect(first?.hidden).toBe(true);
-    expect(second).toEqual({
-      index: 1,
-      y: 0x20,
-      tile: 0x41,
-      attributes: 0b1110_0010,
-      x: 0x80,
-      palette: 2,
-      behind: true,
-      flipX: true,
-      flipY: true,
-      hidden: false,
-    });
+    expect(second).toEqual({ index: 1, x: 0x80, y: 0x20, hidden: false });
   });
 });

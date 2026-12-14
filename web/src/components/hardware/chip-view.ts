@@ -5,8 +5,7 @@ import type { Place } from "../../trace/events";
 import type { FrameTraffic } from "../../trace/traffic";
 import type { ControllerFrame } from "../../views/controller-model";
 import type { CycleAt } from "../../views/dies/die";
-import type { ZoomStart, ZoomView } from "../../views/hardware-zoom";
-import type { PartProps } from "./use-part-tooltip";
+import type { PartTooltip } from "./use-part-tooltip";
 
 /** The controllers this frame: how the program read them, and what was held. */
 export interface PadsState {
@@ -40,8 +39,6 @@ export interface ChipViewProps {
   /** The selected cycle, or the newest when nothing is selected. */
   readonly cycle: CycleAt | undefined;
   readonly inspector: HardwareInspector;
-  readonly partProps: PartProps;
-  readonly hovered: string | undefined;
-  /** Zooms further in, to `view`, growing it out of `start`. */
-  readonly onZoom: (view: ZoomView, start: ZoomStart) => void;
+  /** The drawer that explains the part's pieces. */
+  readonly tips: PartTooltip;
 }

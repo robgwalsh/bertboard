@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRAWER_WIDTH, TOOLTIP_GAP, drawerWidth, placeDrawer, placeTooltip } from "./tooltip-place";
+import { TOOLTIP_GAP, drawerRoom, placeDrawer, placeTooltip } from "./tooltip-place";
 
 const VIEWPORT = { width: 1000, height: 800 };
 const SIZE = { width: 300, height: 200 };
@@ -100,9 +100,9 @@ describe("placeDrawer", () => {
   });
 });
 
-describe("drawerWidth", () => {
-  it("is wide, but never wider than its frame less a gap each side", () => {
-    expect(drawerWidth({ left: 0, top: 0, width: 2000, height: 500 })).toBe(DRAWER_WIDTH);
-    expect(drawerWidth({ left: 0, top: 0, width: 400, height: 500 })).toBe(400 - 2 * TOOLTIP_GAP);
+describe("drawerRoom", () => {
+  it("is its frame's width less a gap each side", () => {
+    expect(drawerRoom({ left: 0, top: 0, width: 400, height: 500 })).toBe(400 - 2 * TOOLTIP_GAP);
+    expect(drawerRoom({ left: 0, top: 0, width: 10, height: 500 })).toBe(0);
   });
 });

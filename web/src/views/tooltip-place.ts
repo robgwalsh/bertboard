@@ -50,12 +50,9 @@ export function placeTooltip(anchor: Box, size: Size, viewport: Size, side: Side
   };
 }
 
-/** The widest a drawer grows: wide and short, so it covers little of the drawing's height. */
-export const DRAWER_WIDTH = 800;
-
-/** How wide a drawer centred on `frame` is: `DRAWER_WIDTH`, or the frame's width less a gap each side. */
-export function drawerWidth(frame: Box): number {
-  return Math.max(0, Math.min(DRAWER_WIDTH, frame.width - 2 * TOOLTIP_GAP));
+/** The room for a drawer centred on `frame`: the frame's width, less a gap each side. */
+export function drawerRoom(frame: Box): number {
+  return Math.max(0, frame.width - 2 * TOOLTIP_GAP);
 }
 
 /** The edge of the window a drawer comes out of. */

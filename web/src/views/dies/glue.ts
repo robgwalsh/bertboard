@@ -141,7 +141,6 @@ export function glueDie(
     lit,
     heat: heatOf(count),
     info: partInfo(id, cartridge),
-    opens: false,
   });
   return {
     width: GLUE_DIE_WIDTH,

@@ -263,11 +263,8 @@ export function mapperGroup(cartridge: Cartridge, state: MapperState): RegisterG
     [],
     mirroringText(state.mirroring),
   );
-  const chip = cartridge.bankingChip ?? "nothing";
-  const summary = `On ${cartridge.board} boards the banks are switched by ${chip}.`;
   const latch = (title: string, rows: readonly RegisterRow[]): RegisterGroup => ({
     title,
-    summary,
     rows: [...rows, mirroringRow],
   });
   const select = value("Bank select");
@@ -419,7 +416,6 @@ export function mapperGroup(cartridge: Cartridge, state: MapperState): RegisterG
     default:
       return {
         title: cartridge.board,
-        summary: `${cartridge.board} boards switch nothing: program ROM and tiles are wired straight to the console.`,
         rows: [mirroringRow],
       };
   }
@@ -645,7 +641,6 @@ export function cartridgeDie({
             lit: used.has(id),
             heat: heatOf(counts[id]),
             info: partInfo(id, cartridge),
-            opens: false,
           },
         ];
   };

@@ -124,7 +124,6 @@ export function padDie({ shift, held, shifts, frame, port, cycle }: PadInput): D
           ],
           facts: [{ label: "Now", value: `${String(cell.bit)}, ${pressed ? "pressed" : "up"}` }],
         },
-        opens: false,
       };
     }),
   };

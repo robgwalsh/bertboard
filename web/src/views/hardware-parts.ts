@@ -37,6 +37,17 @@ export function chrSizes(cartridge: Cartridge): string {
     : `${kib(rom)} of ROM + ${kib(cartridge.chrRamLength)} of RAM`;
 }
 
+/** The mainboard itself. */
+export const BOARD_INFO: PartInfo = {
+  name: "The NES's mainboard",
+  part: "NES-CPU-07",
+  paragraphs: [
+    "Everything inside the console, drawn from a photograph of a real board. The CPU runs the game, the PPU draws the picture, and the cartridge holds the program and the tiles.",
+    "Nothing is running yet. Play a game to see its data move over these wires.",
+  ],
+  facts: [],
+};
+
 /** What `chip` is and does, on a board holding `cartridge`. */
 export function partInfo(chip: Chip, cartridge: Cartridge): PartInfo {
   switch (chip) {

@@ -4,7 +4,8 @@ The boards in the Hardware panel are traced from photographs by
 `scripts/boardtrace/`. Colour alone cannot settle everything: tracks under
 white lettering, a shadow on bare board, a letter's bowl that looks like a
 solder pad. Someone looking at the photograph can, so the tracer's reading
-can be corrected by painting on it in an image editor.
+can be corrected by painting on it: in the app's own Board Paint tool, or in
+any image editor.
 
 How boards are traced, and everything else about a board's config, is in
 [`scripts/boards/README.md`](../scripts/boards/README.md).
@@ -13,7 +14,7 @@ How boards are traced, and everything else about a board's config, is in
 
 ```sh
 sh scripts/paint-board.sh nes-cpu-07 export    # write the pictures to paint on
-# ... paint on reading.png ...
+# ... paint on reading.png, in the app's Board Paint or an image editor ...
 sh scripts/paint-board.sh nes-cpu-07 accept    # keep what was painted
 sh scripts/paint-board.sh nes-cpu-07 sheet     # see each painted place: photo, before, after
 sh scripts/review-board.sh nes-cpu-07          # retrace, redraw and score the board
@@ -41,6 +42,38 @@ The reading has three colours, and black where nothing is traced:
 | Bare board | 20, 70, 46 | `#14462E` |
 | Copper | 86, 150, 92 | `#56965C` |
 | Metal (solder pads, plating) | 180, 190, 190 | `#B4BEBE` |
+
+They are listed once, in `web/src/views/paint/palette.json`, which the
+tracer and the app both read.
+
+#### In the app: Board Paint
+
+Run the app (`cd web && pnpm dev`) and choose **Board Paint** from the Tools
+menu, the spanner in the bar; it is there with no game open. Then **Open
+pictures…** and pick `reading.png` and `photo.png` together, or drop both on
+the editor. It tells them apart by their colours. The photograph is optional.
+
+| To | Do |
+| --- | --- |
+| See the photograph through the reading | The Photograph slider |
+| Choose what to paint | Bare board, Copper, Metal, or `1` `2` `3`; Alt+click picks the colour under the pointer |
+| Paint freehand | Brush (`B`): a square of the Thickness |
+| Paint a track | Line (`L`): drag from end to end. It runs at 0°, 45° or 90°; hold Shift for any angle |
+| Fill an area of one colour | Fill (`F`) |
+| Change the thickness | The Thickness box (1 to 64 pixels), or `[` and `]` |
+| Undo, redo | Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z |
+| Zoom | The wheel, about the pointer; `+`, `-`, and `0` to see the whole board |
+| Pan | Hold Space and drag, or drag with the middle button |
+| Save | Ctrl+S, or Save |
+
+The first save asks where: pick the exported `reading.png` and let it be
+replaced. Later saves write the same file without asking. (A browser with no
+save picker downloads `reading.png` instead: put it over the exported one.)
+
+Black cannot be painted, and stops a fill: nothing is traced there. Closing
+the editor, or the page, with paint not saved asks first.
+
+#### In an image editor
 
 - Pick each colour from the picture itself with the eyedropper.
 - Use a hard pencil, not a soft or anti-aliased brush. A blended pixel takes

@@ -11,8 +11,7 @@ import {
   type PartInfo,
   type SupportPart,
 } from "../../views/hardware-parts";
-import { zoomStart, type ZoomStart } from "../../views/hardware-zoom";
-import { viewedStart, type View } from "../../views/pan-zoom";
+import { type View } from "../../views/pan-zoom";
 import { partKeyOf } from "../../views/netlist/lights";
 import {
   BOARD_WIDTH,
@@ -36,9 +35,7 @@ import {
   NOTE_STRIDE,
   PASSIVES,
   isOverChip,
-  PAD_HEIGHT,
   PAD_INSET,
-  PAD_WIDTH,
   PAD_Y,
   PLAYER_Y,
   PLUGS,
@@ -364,8 +361,8 @@ interface BoardViewProps {
   readonly tour: Tour | undefined;
   /** The part whose tooltip is showing. */
   readonly hovered: string | undefined;
-  /** Opens `chip`, whose view grows out of `start`. */
-  readonly onOpen: (chip: Chip, start: ZoomStart) => void;
+  /** Opens `chip`. */
+  readonly onOpen: (chip: Chip) => void;
   /** The part to give focus to once drawn: the one just closed. */
   readonly focusChip: Chip | undefined;
   /** Whether the slot is empty: the home page's console, with no game in it. */
@@ -439,15 +436,13 @@ export function BoardView({
     chip: Chip,
     tone: Tone,
     label: string,
-    box: Box,
     block: "xray__chip" | "pad" = "xray__chip",
   ) => {
     const info = partInfo(chip, cartridge);
     return {
       ...partProps(chip, info),
       ...activation(() => {
-        const start = zoomStart({ ...box, y: box.y - frame.top }, BOARD_WIDTH, frame.height);
-        onOpen(chip, viewedStart(start, view));
+        onOpen(chip);
       }),
       className: [
         block,
@@ -464,9 +459,9 @@ export function BoardView({
     };
   };
 
-  const openProps: OpenProps = (part, box) => {
+  const openProps: OpenProps = (part) => {
     const info = partInfo(part, cartridge);
-    return chipProps(part, CARTRIDGE_TONES[part], `${info.name}: ${info.part}`, box);
+    return chipProps(part, CARTRIDGE_TONES[part], `${info.name}: ${info.part}`);
   };
 
   return (
@@ -517,7 +512,7 @@ export function BoardView({
         const shape = CHIP_SHAPES[chip];
         const part = partInfo(chip, cartridge);
         return (
-          <g key={chip} {...chipProps(chip, shape.tone, `${part.name}: ${part.part}`, shape)}>
+          <g key={chip} {...chipProps(chip, shape.tone, `${part.name}: ${part.part}`)}>
             <ChipPackage shape={shape} />
           </g>
         );
@@ -532,10 +527,9 @@ export function BoardView({
           const held = heldNames(pads.held[port]);
           const label = `${part.name}: ${part.part}${held.length > 0 ? `, holding ${held.join(", ")}` : ""}`;
           const x = PORT_X[port] + PAD_INSET;
-          const box = { x, y: PAD_Y, width: PAD_WIDTH, height: PAD_HEIGHT };
           return (
             <Fragment key={pad}>
-              <g {...chipProps(pad, "pads", label, box, "pad")}>
+              <g {...chipProps(pad, "pads", label, "pad")}>
                 <Controller x={x} y={PAD_Y} held={pads.held[port]} />
                 <text x={x} y={PLAYER_Y} className="xray__title">
                   Player {port + 1}

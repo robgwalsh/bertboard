@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { OpenedFile } from "../files";
-import { type LibraryEntry, byLastPlayed, filterEntries, lastPlayed } from "../library/library";
+import { type ListedGame, byLastPlayed, filterEntries, lastPlayed } from "../library/library";
 import type { StateInfo } from "../states";
 import { useFilePicker } from "./file-picker";
 import { useLibrary, useLibraryState } from "./library-context";
-import { LibraryRow } from "./LibraryRow";
+import { LibraryRow, OpenRomRow } from "./LibraryRow";
 import { useSession } from "./session-context";
 import { LAYOUT_KEYS, useSwitch } from "./use-layout";
 
 interface GameLibraryProps {
-  /** Called as a game is chosen, before it opens. */
-  readonly onPlay?: () => void;
+  /** Called as a game is chosen, before it opens: `made` for the games made here. */
+  readonly onPlay: (made: boolean) => void;
+  /** Called to pick a ROM to open, which does not add it to the library. */
+  readonly onOpenRom: () => void;
 }
 
 /** One array for every game without saved states, so their rows do not draw again for nothing. */
@@ -23,12 +25,14 @@ function useRunningRom(): string | undefined {
 }
 
 /**
- * The user's own library of ROMs and projects, kept in the browser, in the
- * Play dialog: add files or folders, narrow the list by typing part of a
- * name, put the last played first or go by name, then play a game from the
- * start or from one of its saved states, or remove it.
+ * The game library, which fills the Play dialog: opening a ROM, always first
+ * and in sight, then the games made here, and the user's own ROMs and
+ * projects, kept in the browser. Add files or folders, narrow
+ * the list by typing part of a name, put the last played first or go by
+ * name, then play a game from the start or from one of its saved states, or
+ * remove one of your own.
  */
-export function GameLibrary({ onPlay }: GameLibraryProps) {
+export function GameLibrary({ onPlay, onOpenRom }: GameLibraryProps) {
   const library = useLibrary();
   const { entries, plays, states, loaded, busy, message } = useLibraryState();
   const running = useRunningRom();
@@ -54,9 +58,9 @@ export function GameLibrary({ onPlay }: GameLibraryProps) {
   });
   const folderPicker = useFilePicker({ folder: true, label: "A folder to add", onPick: add });
   const open = useCallback(
-    (id: string, state?: number) => {
-      onPlay?.();
-      void library.open(id, state);
+    (entry: ListedGame, state?: number) => {
+      onPlay(entry.kind === "made");
+      void library.open(entry.id, state);
     },
     [library, onPlay],
   );
@@ -67,9 +71,9 @@ export function GameLibrary({ onPlay }: GameLibraryProps) {
     [library],
   );
 
-  const statesOf = (entry: LibraryEntry) => states.get(entry.id) ?? NO_STATES;
-  const playedAt = (entry: LibraryEntry) => lastPlayed(plays.get(entry.id), statesOf(entry));
-  const isPlaying = (entry: LibraryEntry) =>
+  const statesOf = (entry: ListedGame) => states.get(entry.id) ?? NO_STATES;
+  const playedAt = (entry: ListedGame) => lastPlayed(plays.get(entry.id), statesOf(entry));
+  const isPlaying = (entry: ListedGame) =>
     running !== undefined && library.romOf(entry.id) === running;
   const found = filterEntries(entries, filter);
   const shown = recentFirst
@@ -79,7 +83,7 @@ export function GameLibrary({ onPlay }: GameLibraryProps) {
   return (
     <section className="game-library" aria-labelledby={headingId}>
       <header className="game-library__header">
-        <h3 id={headingId}>Game Library</h3>
+        <h2 id={headingId}>Game Library</h2>
         {entries.length > 0 && (
           <>
             <input
@@ -135,30 +139,31 @@ export function GameLibrary({ onPlay }: GameLibraryProps) {
           {message}
         </p>
       )}
-      {loaded && entries.length === 0 ? (
+      {loaded && entries.every((entry) => entry.kind === "made") && (
         <p className="game-library__empty">
-          Add ROMs, or folders of them. Each <code>.nes</code> keeps the <code>.dbg</code> and
-          sources beside it, and a folder of sources that builds is kept as a project. They are
+          Add your own ROMs, or folders of them. Each <code>.nes</code> keeps the <code>.dbg</code>{" "}
+          and sources beside it, and a folder of sources that builds is kept as a project. They are
           copied into this browser, so they are here on your next visit.
         </p>
-      ) : shown.length === 0 && entries.length > 0 ? (
-        <p className="game-library__empty">No games match “{filter.trim()}”.</p>
-      ) : (
-        <ul className="game-library__entries">
-          {shown.map((entry) => (
-            <LibraryRow
-              key={entry.id}
-              entry={entry}
-              states={statesOf(entry)}
-              playedAt={playedAt(entry)}
-              playing={isPlaying(entry)}
-              now={now}
-              onOpen={open}
-              onRemove={remove}
-            />
-          ))}
-        </ul>
       )}
+      <ul className="game-library__entries">
+        <OpenRomRow onOpen={onOpenRom} />
+        {shown.map((entry) => (
+          <LibraryRow
+            key={entry.id}
+            entry={entry}
+            states={statesOf(entry)}
+            playedAt={playedAt(entry)}
+            playing={isPlaying(entry)}
+            now={now}
+            onOpen={open}
+            onRemove={remove}
+          />
+        ))}
+        {shown.length === 0 && entries.length > 0 && (
+          <li className="game-library__none">No games match “{filter.trim()}”.</li>
+        )}
+      </ul>
       {romsPicker.input}
       {folderPicker.input}
     </section>

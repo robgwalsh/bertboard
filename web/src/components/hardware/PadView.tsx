@@ -1,7 +1,9 @@
-import { padDie, shiftCells, shiftsSinceStrobe, type PadStage } from "../../views/dies/pad";
+import { STAGES, padDie, shiftCells, shiftsSinceStrobe, type PadStage } from "../../views/dies/pad";
+import { row } from "../../views/dies/die";
 import { PAD_PLAN } from "../../views/dies/pad-floorplan";
 import type { ChipViewProps } from "./chip-view";
-import { DieWithRegisters } from "./DieWithRegisters";
+import { OpenedDie } from "./OpenedDie";
+import { Registers } from "./Registers";
 
 /**
  * A controller's 4021, drawn as its die: its eight parallel inputs, the
@@ -13,33 +15,40 @@ export function PadView({
   pads,
   cycle,
   port,
-  partProps,
-  hovered,
+  tips,
 }: ChipViewProps & { readonly port: 0 | 1 }) {
   const pad = chips.pads[port];
   const shift = pad?.shift ?? 0;
   const shifts = cycle === undefined ? undefined : shiftsSinceStrobe(pads.frame, port, cycle.index);
-  const first = shiftCells(shift, shifts)[0];
-  const address = port === 0 ? "$4016" : "$4017";
+  const cells = shiftCells(shift, shifts);
   return (
-    <DieWithRegisters<PadStage>
+    <OpenedDie<PadStage>
       die={padDie({ shift, held: pads.held[port], shifts, frame: pads.frame, port, cycle })}
       label="The 4021's die: its stages lit where the selected cycle loaded or read them"
-      initial="stage0"
-      groups={{}}
-      more={() => (
-        <p className="registers-table__summary">
-          The buttons load the register while the strobe is high (it is{" "}
-          {pad?.strobe === true ? "high now" : "low now"}). Each read of {address} takes the bit in
-          stage 8, through Q8 to D0, and shifts the rest along, the serial input, tied to ground,
-          filling in behind them.{" "}
-          {shifts === undefined
-            ? "There was no strobe this frame before the selected cycle, so which button each stage holds is not known."
-            : `${String(shifts)} ${shifts === 1 ? "read" : "reads"} since the strobe, so stage 8 holds ${first?.holds ?? "?"}.`}
-        </p>
-      )}
-      partProps={partProps}
-      hovered={hovered}
+      details={(stage) => {
+        const cell = cells[STAGES.indexOf(stage)];
+        return (
+          cell && (
+            <Registers
+              group={{
+                title: "Stage",
+                rows: [
+                  row(
+                    undefined,
+                    "Holds",
+                    String(cell.bit),
+                    [],
+                    cell.holds === "?"
+                      ? "which button it is, is not known"
+                      : `button: ${cell.holds}`,
+                  ),
+                ],
+              }}
+            />
+          )
+        );
+      }}
+      tips={tips}
       plan={PAD_PLAN}
     />
   );
