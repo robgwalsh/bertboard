@@ -196,7 +196,7 @@ describe("GameLibrary", () => {
     act(() => {
       row.click();
     });
-    expect(onPlay, "as one made here").toHaveBeenCalledExactlyOnceWith(true);
+    expect(onPlay).toHaveBeenCalledOnce();
     await waitFor(() => {
       expect(library.getState().plays.has("shooter")).toBe(true);
     });

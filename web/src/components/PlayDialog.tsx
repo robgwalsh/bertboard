@@ -1,12 +1,11 @@
-import { memo, useCallback } from "react";
+import { memo } from "react";
 import { GameLibrary } from "./GameLibrary";
 import { useRomPicker } from "./open-actions";
 import { PageDialog } from "./PageDialog";
 
 interface PlayDialogProps {
+  /** Puts the dialog away: the cross, Escape, a press on the backdrop, or a game chosen, before it opens. */
   readonly onClose: () => void;
-  /** Called when a game is chosen, before it opens: `made` for the games made here. */
-  readonly onPlay: (made: boolean) => void;
 }
 
 /**
@@ -14,16 +13,13 @@ interface PlayDialogProps {
  * opening a ROM being the first thing in its list. Memoised, as the page
  * draws again with every frame of a game running behind it.
  */
-export const PlayDialog = memo(function PlayDialog({ onClose, onPlay }: PlayDialogProps) {
-  const playRom = useCallback(() => {
-    onPlay(false);
-  }, [onPlay]);
-  const rom = useRomPicker(playRom);
+export const PlayDialog = memo(function PlayDialog({ onClose }: PlayDialogProps) {
+  const rom = useRomPicker(onClose);
 
   return (
     <PageDialog label="Play" closeLabel="Close" size="page" onClose={onClose}>
       <div className="play">
-        <GameLibrary onPlay={onPlay} onOpenRom={rom.pick} />
+        <GameLibrary onPlay={onClose} onOpenRom={rom.pick} />
         {rom.input}
       </div>
     </PageDialog>

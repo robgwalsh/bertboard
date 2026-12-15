@@ -38,6 +38,35 @@ function covered(box: Box, boxes: readonly Box[]): boolean {
   );
 }
 
+/** How wide the gap is between two boxes side by side, or one above the other; undefined if they are neither. */
+function gapBetween(one: Box, other: Box): number | undefined {
+  const across = Math.max(one.x - other.x - other.width, other.x - one.x - one.width);
+  const down = Math.max(one.y - other.y - other.height, other.y - one.y - one.height);
+  return across < 0 === down < 0 ? undefined : Math.max(across, down);
+}
+
+/** A gap this narrow, in a drawing's units, looks like an edge drawn twice. */
+const SLIVER = 5;
+
+/** Checks that units side by side share a wall or stand clear of each other, and differ in colour or shade. */
+function expectCleanWalls({ units }: ChipPlan): void {
+  for (const [index, unit] of units.entries()) {
+    for (const other of units.slice(index + 1)) {
+      const gaps = unit.boxes.flatMap((one) =>
+        other.boxes.flatMap((two) => gapBetween(one, two) ?? []),
+      );
+      const slivers = gaps.filter((gap) => gap > 0 && gap < SLIVER);
+      expect(slivers, `between ${unit.id} and ${other.id}`).toEqual([]);
+      if (gaps.includes(0)) {
+        expect([unit.dye, unit.shade], `${unit.id} beside ${other.id}`).not.toEqual([
+          other.dye,
+          other.shade,
+        ]);
+      }
+    }
+  }
+}
+
 /** Whether two lines cross: not those that only touch. */
 function cross([a, b]: readonly [Spot, Spot], [c, d]: readonly [Spot, Spot]): boolean {
   const side = (from: Spot, to: Spot, at: Spot) =>
@@ -90,6 +119,8 @@ export async function expectTidyChipPlan(plan: ChipPlan, die: Die): Promise<void
     expectClearRuns(chip);
   }
 
+  expect(plan.units.map(({ id }) => id).sort()).toEqual(die.blocks.map(({ id }) => id).sort());
+  expectCleanWalls(plan);
   const units = die.blocks.map((block) => ({
     id: block.id,
     boxes: [block, ...(block.more ?? [])],

@@ -64,7 +64,9 @@ describe("partInfo", () => {
     });
     const chrRam = partInfo("chr", { ...NROM, chrRamLength: 8 * 1024, chrIsRam: true });
     expect(chrRam.name).toBe("Tile graphics (RAM)");
-    expect(chrRam.paragraphs.join(" ")).toContain("copies its tiles in through $2007");
+    expect(
+      chrRam.paragraphs.filter((paragraph) => typeof paragraph === "string").join(" "),
+    ).toContain("copies its tiles in through $2007");
   });
 
   it("counts character ROM and RAM apart when a board has both", () => {

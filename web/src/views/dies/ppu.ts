@@ -14,7 +14,7 @@
 import type { PpuState } from "../../chip-state";
 import type { FrameSnapshot } from "../../emulator";
 import type { FrameTraffic } from "../../trace/traffic";
-import { PPU_BLOCKS, PPU_PLAN, PPU_UNITS } from "./ppu-floorplan";
+import { PPU_BLOCKS, PPU_PLAN, PPU_UNITS, ppuTone } from "./ppu-floorplan";
 import { AccessKind } from "../../trace/events";
 import {
   binary8,
@@ -309,7 +309,7 @@ export function ppuDie({ snapshot, traffic, cycle, ppu }: PpuInput): Die<PpuBloc
   ): DieBlock<PpuBlock> => ({
     id,
     ...PPU_UNITS[id],
-    tone: "ppu",
+    tone: ppuTone(id),
     title,
     lines,
     lit: used.has(id),

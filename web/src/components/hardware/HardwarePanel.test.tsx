@@ -8,6 +8,7 @@ import { FakeResizeObserver } from "../../test/resize-observer";
 import { AccessKind } from "../../trace/events";
 import { NO_VIDEO_TRAFFIC, type FrameTraffic } from "../../trace/traffic";
 import type { PortRead } from "../../views/controller-model";
+import { BOARD_MATERIALS } from "../../views/hardware-parts";
 import { LAYOUT_KEYS } from "../use-layout";
 import { HardwarePanel, type HardwareInspector, type PadsState } from "./HardwarePanel";
 
@@ -158,6 +159,34 @@ describe("HardwarePanel", () => {
     fireEvent.pointerLeave(ppu);
     expect(screen.queryByRole("tooltip")).toBeNull();
     expect(ppu.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("shows the tiles in the drawer of the board's tile memory, and no other part's", () => {
+    renderPanel();
+    const point = (name: RegExp) => {
+      fireEvent.pointerEnter(screen.getByRole("button", { name }));
+      return within(screen.getByRole("tooltip"));
+    };
+    expect(
+      point(/^Tile graphics/)
+        .getAllByRole("img")
+        .map((table) => table.getAttribute("aria-label")),
+    ).toEqual(["Pattern table $0000", "Pattern table $1000"]);
+    expect(point(/^Program ROM/).queryByRole("img")).toBeNull();
+  });
+
+  it("shows the tiles above the banks in the opened cartridge", () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /^Tile graphics/ }));
+    const block = document.querySelector('[data-block="chr"]');
+    fireEvent.pointerEnter(block ?? document.body);
+    const drawer = within(screen.getByRole("tooltip"));
+    const tiles = drawer.getByRole("region", { name: "Pattern tables" });
+    const banks = drawer.getByRole("list", { name: "Character memory banks" });
+    expect(
+      tiles.compareDocumentPosition(banks) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "the banks come after",
+    ).not.toBe(0);
   });
 
   it("says what each small part is for, by its own value", () => {
@@ -500,27 +529,48 @@ describe("HardwarePanel", () => {
     );
     const dock = screen.getByRole("complementary", { name: "About this part" });
     expect(dock.textContent).toContain("The NES's mainboard");
+    // The board's key says what each of its colours is made of.
+    const materials = { name: "What the board is made of" };
+    const rows = within(within(dock).getByRole("list", materials)).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("strong")?.textContent)).toEqual(
+      BOARD_MATERIALS.map(({ name }) => name),
+    );
 
-    // It goes on explaining the last part pointed at.
+    // On the board, it explains the part pointed at, and the board again once none is.
     const ppu = screen.getByRole("button", { name: /^PPU/ });
     fireEvent.pointerEnter(ppu);
-    fireEvent.pointerLeave(ppu);
     expect(dock.textContent).toContain("PPU, the graphics chip");
+    expect(within(dock).queryByRole("list", materials)).toBeNull();
+    fireEvent.pointerLeave(ppu);
+    expect(dock.textContent).toContain("The NES's mainboard");
+    expect(within(dock).getByRole("list", materials)).toBeDefined();
+
+    // A warning among a part's paragraphs is set apart, as a note.
+    const rf = screen.getByRole("img", { name: /^RF modulator/ });
+    fireEvent.pointerEnter(rf);
+    expect(within(dock).getByRole("note").textContent).toContain("Seen solder-side");
+    fireEvent.pointerLeave(rf);
     expect(screen.queryByRole("tooltip")).toBeNull();
 
     // An opened chip's units show their registers there, kept on a click.
     fireEvent.click(screen.getByRole("button", { name: /^CPU:/ }));
     expect(dock.textContent).toContain("Ricoh RP2A03");
+    // Until one is pointed at, it says what the units' colours mean.
+    const key = { name: "What the colours mean" };
+    expect(within(dock).getByRole("list", key).textContent).toContain("Sound channels");
     const noise = screen.getByRole("button", { name: /^Noise/ });
     fireEvent.click(noise);
     fireEvent.pointerEnter(screen.getByRole("button", { name: /^PC/ }));
     expect(within(dock).getByRole("group", { name: "Envelope" })).toBeDefined();
+    expect(within(dock).queryByRole("list", key)).toBeNull();
+    // Its foot offers to let go of the part kept in it, and only then has a foot.
+    expect(within(dock).getByRole("button", { name: /let go/ })).toBeDefined();
     // Escape lets it go first, and only then goes back to the board.
     fireEvent.keyDown(noise, { key: "Escape" });
     expect(within(dock).queryByRole("group", { name: "Envelope" })).toBeNull();
     fireEvent.keyDown(noise, { key: "Escape" });
     expect(screen.queryByRole("navigation", { name: "Zoom" })).toBeNull();
-    expect(dock.textContent).toContain("click a chip to open it");
+    expect(within(dock).queryByRole("button", { name: /let go/ })).toBeNull();
   });
 
   it("says why it cannot show a part's insides", () => {

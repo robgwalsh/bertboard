@@ -21,8 +21,11 @@ import {
 import type { PartInfo } from "../hardware-parts";
 import { causeOf, hex } from "../terminal-model";
 
-/** What a part is, which decides its colour, as on the board. */
-export type Tone = "cpu" | "wram" | "ppu" | "nmi" | "apu" | "pads" | "glue";
+/** The colours of an opened die's units, which each chip's plan gives to a kind of work (`Work`). */
+export type Dye = "rose" | "gold" | "iris" | "teal" | "leaf";
+
+/** What a part is, which decides its colour, as on the board; or an opened die's unit's own. */
+export type Tone = "cpu" | "wram" | "ppu" | "nmi" | "apu" | "pads" | "glue" | Dye;
 
 /** A rectangle in a die's coordinates. */
 export interface Box {
@@ -51,6 +54,11 @@ export function placeUnits<Id extends string>(
     placed[id] = { ...place(first), more: rest.map(place) };
   }
   return placed;
+}
+
+/** Every piece of `unit`. */
+export function piecesOf(unit: PlacedUnit): readonly [Box, ...Box[]] {
+  return [unit, ...(unit.more ?? [])];
 }
 
 /** One functional block of a chip. */

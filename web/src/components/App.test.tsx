@@ -2,7 +2,7 @@
 import { EditorView, activateHover } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { directAssembler } from "../assembler/assembler";
 import type { Toolchain } from "../assembler/toolchain";
 import type { EmulatorModule } from "../emulator";
@@ -92,6 +92,11 @@ async function editorView(): Promise<EditorView> {
     return view;
   });
 }
+
+// Most tests look at the code beside a ROM, which a ROM opened for the first time does not show.
+beforeEach(() => {
+  localStorage.setItem(LAYOUT_KEYS.romPanes, "code");
+});
 
 afterEach(() => {
   cleanup();
@@ -433,7 +438,7 @@ describe("App", () => {
       act(() => {
         fireEvent.click(part);
       });
-      const zoom = within(hardware).getByRole("navigation", { name: "Zoom" });
+      const zoom = screen.getByRole("navigation", { name: "Zoom" });
       expect(hardware.querySelector(".xray__caption")).toBeNull();
       act(() => {
         within(zoom).getByRole("button", { name: "Board" }).click();
@@ -730,7 +735,7 @@ describe("App", () => {
     act(() => {
       fireEvent.click(within(hardware).getByRole("button", { name: /^Program ROM:/ }));
     });
-    const zoom = within(hardware).getByRole("navigation", { name: "Zoom" });
+    const zoom = screen.getByRole("navigation", { name: "Zoom" });
     expect(within(zoom).getByText("Cartridge").getAttribute("aria-current")).toBe("page");
     act(() => {
       fireEvent.click(within(hardware).getByRole("button", { name: /^Program ROM:/ }));
@@ -745,7 +750,7 @@ describe("App", () => {
     act(() => {
       within(zoom).getByRole("button", { name: "Board" }).click();
     });
-    expect(within(hardware).queryByRole("navigation", { name: "Zoom" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Zoom" })).toBeNull();
     expect(document.activeElement?.getAttribute("data-chip")).toBe("prg");
 
     // The CPU's registers, as the instruction at the selected cycle left them.
@@ -770,7 +775,11 @@ describe("App", () => {
       });
     });
     expect(screen.queryByRole("dialog", { name: "Pulse channel 1" })).toBeNull();
-    expect(within(hardware).getByText("CPU").getAttribute("aria-current")).toBe("page");
+    expect(
+      within(screen.getByRole("navigation", { name: "Zoom" }))
+        .getByText("CPU")
+        .getAttribute("aria-current"),
+    ).toBe("page");
     session.dispose();
   });
 
@@ -830,25 +839,82 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("keeps the Hardware panel on for a game played from the home page", () => {
-    localStorage.setItem(LAYOUT_KEYS.hardware, "off");
-    const session = new Session(wasm, new FakePlatform());
+  it("opens the first ROM with neither pane, pointing out the switches until put away", async () => {
+    localStorage.clear();
+    const session = await pausedOnFirstFrame();
     renderApp(session);
-    const play = openFromBar("Play");
-    act(() => {
-      within(play).getByRole("button", { name: "Play Gorlorn" }).click();
-    });
-    expect(screen.queryByRole("dialog", { name: "Play" }), "the dialog closes").toBeNull();
-    expect(localStorage.getItem(LAYOUT_KEYS.hardware)).toBe("on");
+    expect(screen.getByRole("main").classList).toContain("workspace--alone");
+    const tip = screen.getByRole("note", { name: "Tip" });
+    expect(tip.textContent).toContain("You can show the code or the hardware while you play.");
     expect(
-      localStorage.getItem(LAYOUT_KEYS.code),
-      "the code and the Hardware panel take turns",
-    ).toBe("off");
+      screen.getByRole("button", { name: "Code" }).getAttribute("aria-describedby"),
+      "the switches are described by it",
+    ).toBe(tip.querySelector("p")?.id);
+    act(() => {
+      within(tip).getByRole("button", { name: "Got it" }).click();
+    });
+    expect(screen.queryByRole("note", { name: "Tip" })).toBeNull();
+
+    cleanup();
+    renderApp(session);
+    expect(screen.queryByRole("note", { name: "Tip" }), "not on the next visit").toBeNull();
+    expect(localStorage.getItem(LAYOUT_KEYS.romPanes), "nothing chosen yet").toBeNull();
+    session.dispose();
+  });
+
+  it("puts the tip away for good once a switch is used", async () => {
+    localStorage.clear();
+    const session = await pausedOnFirstFrame();
+    renderApp(session);
+    showHardware();
+    expect(screen.queryByRole("note", { name: "Tip" })).toBeNull();
+    expect(localStorage.getItem(LAYOUT_KEYS.panesTip)).not.toBeNull();
+    session.dispose();
+  });
+
+  it("remembers the panes apart for ROMs and for projects", async () => {
+    localStorage.clear();
+    localStorage.setItem(LAYOUT_KEYS.panesTip, "dismissed");
+    const session = await pausedOnFirstFrame();
+    const workbench = renderApp(session);
+    const main = () => screen.getByRole("main");
+    expect(main().classList, "a ROM, the first time").toContain("workspace--alone");
+    showHardware();
+    expect(localStorage.getItem(LAYOUT_KEYS.romPanes)).toBe("hardware");
+
+    const build = openFromBar("Build");
+    act(() => {
+      within(build).getByRole("button", { name: "Tutorial project" }).click();
+    });
+    expect(
+      await screen.findByRole("region", { name: "Code" }),
+      "a project, the first time",
+    ).toBeDefined();
+    await waitFor(() => {
+      expect(session.getState().program?.romName).toBe("hello.nes");
+    });
+    act(() => {
+      screen.getByRole("button", { name: "Code", pressed: true }).click();
+    });
+    expect(main().classList).toContain("workspace--alone");
+    expect(localStorage.getItem(LAYOUT_KEYS.projectPanes)).toBe("none");
+
+    await act(() => workbench.close());
+    await act(() =>
+      session.open([opened("backdrop.nes", nromImage(BACKDROP_PROGRAM))]).then(() => undefined),
+    );
+    expect(main().classList, "as the last ROM was left").toContain("workspace--cabled");
+
+    await act(() => workbench.resume());
+    await waitFor(() => {
+      expect(session.getState().program?.romName).toBe("hello.nes");
+    });
+    expect(main().classList, "as the last project was left").toContain("workspace--alone");
     session.dispose();
   });
 
   it("brings the code up for a new project, with the trace off", async () => {
-    localStorage.setItem(LAYOUT_KEYS.code, "off");
+    localStorage.setItem(LAYOUT_KEYS.projectPanes, "hardware");
     const session = await pausedOnFirstFrame();
     renderApp(session);
     const build = openFromBar("Build");
@@ -859,13 +925,23 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Trace" }).getAttribute("aria-pressed")).toBe(
       "false",
     );
-    expect(localStorage.getItem(LAYOUT_KEYS.code)).toBe("on");
+    expect(localStorage.getItem(LAYOUT_KEYS.projectPanes)).toBe("code");
     expect(localStorage.getItem(LAYOUT_KEYS.trace)).toBe("off");
     session.dispose();
   });
 
-  it("opens a game made here from the Build dialog, its source showing", () => {
-    localStorage.setItem(LAYOUT_KEYS.code, "off");
+  it("closes the Play dialog when a game is chosen", () => {
+    const session = new Session(wasm, new FakePlatform());
+    renderApp(session);
+    const play = openFromBar("Play");
+    act(() => {
+      within(play).getByRole("button", { name: "Play Gorlorn" }).click();
+    });
+    expect(screen.queryByRole("dialog", { name: "Play" })).toBeNull();
+    session.dispose();
+  });
+
+  it("closes the Build dialog when a game made here is opened", () => {
     const session = new Session(wasm, new FakePlatform());
     renderApp(session);
     const build = openFromBar("Build");
@@ -873,21 +949,7 @@ describe("App", () => {
     act(() => {
       within(games).getByRole("button", { name: "Open Gorlorn" }).click();
     });
-    expect(screen.queryByRole("dialog", { name: "Build" }), "the dialog closes").toBeNull();
-    expect(localStorage.getItem(LAYOUT_KEYS.code)).toBe("on");
-    session.dispose();
-  });
-
-  it("switches the code on to play a game made here over another", async () => {
-    const session = await pausedOnFirstFrame();
-    renderApp(session);
-    showHardware();
-    const play = openFromBar("Play");
-    act(() => {
-      within(play).getByRole("button", { name: "Play Gorlorn" }).click();
-    });
-    expect(localStorage.getItem(LAYOUT_KEYS.code)).toBe("on");
-    expect(localStorage.getItem(LAYOUT_KEYS.hardware)).toBe("off");
+    expect(screen.queryByRole("dialog", { name: "Build" })).toBeNull();
     session.dispose();
   });
 
@@ -911,8 +973,7 @@ describe("App", () => {
   });
 
   it("shows the console alone when the code and the Hardware panel are off", async () => {
-    localStorage.setItem(LAYOUT_KEYS.hardware, "off");
-    localStorage.setItem(LAYOUT_KEYS.code, "off");
+    localStorage.setItem(LAYOUT_KEYS.romPanes, "none");
     const session = await pausedOnFirstFrame();
     renderApp(session);
     const main = screen.getByRole("main");

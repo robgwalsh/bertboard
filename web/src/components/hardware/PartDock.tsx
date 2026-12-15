@@ -5,8 +5,6 @@ interface PartDockProps {
   readonly id: string;
   /** The colour of the part explained, if it has one. */
   readonly tone: string | undefined;
-  /** What can be done from here, at its foot. */
-  readonly hint: string;
   /** Lets go of the part it is kept on, if it is kept on one. */
   readonly onRelease: (() => void) | undefined;
   readonly children: ReactNode;
@@ -18,8 +16,9 @@ interface PartDockProps {
  * comes and goes as the pointer crosses the drawing, and the page is laid
  * out beside it (`.part-dock` in the stylesheet), so it covers nothing. It
  * is drawn outside the page's containers, so it is as high as the window.
+ * While a part is kept in it, its foot lets it go.
  */
-export function PartDock({ id, tone, hint, onRelease, children }: PartDockProps) {
+export function PartDock({ id, tone, onRelease, children }: PartDockProps) {
   return createPortal(
     <aside
       id={id}
@@ -28,15 +27,13 @@ export function PartDock({ id, tone, hint, onRelease, children }: PartDockProps)
       style={tone === undefined ? undefined : ({ "--part-tone": tone } as CSSProperties)}
     >
       <div className="part-dock__about">{children}</div>
-      <footer className="part-dock__foot">
-        {onRelease === undefined ? (
-          hint
-        ) : (
+      {onRelease !== undefined && (
+        <footer className="part-dock__foot">
           <button type="button" onClick={onRelease}>
             Kept here · let go
           </button>
-        )}
-      </footer>
+        </footer>
+      )}
     </aside>,
     document.body,
   );

@@ -137,9 +137,132 @@ kbd {
   justify-content: center;
 }
 
+.app-bar__group--start {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: flex-start;
+}
+
+/* The Hardware panel's breadcrumb, at the bar's left above the panel while a
+   part is open: the way back to the board, outlined in the Hardware switch's
+   green, joined to the part, filled, as it is where the reader is. */
+.xray__crumbs ol {
+  --tone: var(--green);
+
+  display: flex;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.xray__crumbs li {
+  display: flex;
+}
+
+.app-bar .xray__crumbs button,
+.xray__crumbs [aria-current="page"] {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--tone);
+  font: 700 13px var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.app-bar .xray__crumbs button {
+  gap: 8px;
+  border-color: color-mix(in srgb, var(--tone) 60%, transparent);
+  border-radius: 5px 0 0 5px;
+  background: transparent;
+  color: var(--tone);
+}
+
+.app-bar .xray__crumbs button::before {
+  font-size: 18px;
+  line-height: 0;
+  content: "‹";
+}
+
+.app-bar .xray__crumbs button:hover {
+  border-color: var(--tone);
+}
+
+.xray__crumbs [aria-current="page"] {
+  margin-left: -1px;
+  border-radius: 0 5px 5px 0;
+  background: var(--tone);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 22%),
+    0 0 14px color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--ground);
+}
+
 .app-bar__group--end {
+  position: relative;
   grid-column: 3;
   justify-content: flex-end;
+}
+
+/* The tip under the Code and Hardware switches, shown over a ROM until put
+   away: a callout whose arrow points up between the two. */
+.panes-tip {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 250px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--ground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.panes-tip::before {
+  position: absolute;
+  top: -7px;
+  right: 88px;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line-strong);
+  background: var(--ground);
+  transform: rotate(45deg);
+  content: "";
+}
+
+.panes-tip p {
+  margin: 0;
+  color: var(--text);
+}
+
+.panes-tip__code {
+  color: var(--violet);
+}
+
+.panes-tip__hardware {
+  color: var(--green);
+}
+
+.app-bar .panes-tip__dismiss {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.app-bar .panes-tip__dismiss:hover {
+  border-color: var(--white);
 }
 
 .bar-menu {
@@ -2052,6 +2175,28 @@ kbd {
   --tone: var(--glue);
 }
 
+/* The units of an opened chip have colours by what they do, all about as light. */
+
+.tone--rose {
+  --tone: #e8979a;
+}
+
+.tone--gold {
+  --tone: #dfb56c;
+}
+
+.tone--iris {
+  --tone: #a3a9f0;
+}
+
+.tone--teal {
+  --tone: #68c4c4;
+}
+
+.tone--leaf {
+  --tone: #a0c882;
+}
+
 /* The Hardware panel: the board as a schematic */
 
 /* The board lies on the page's pegboard, and takes whatever height the
@@ -3129,35 +3274,8 @@ kbd {
   font-size: 13px;
 }
 
-/* Inside a part: the breadcrumb back out, the part's view growing out of
-   the rectangle it was opened from, its blocks and their registers. */
-
-.xray__crumbs ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-  margin: 0;
-  padding: 8px 12px 0;
-  list-style: none;
-  font: 12px var(--mono);
-}
-
-.xray__crumbs li + li::before {
-  margin-right: 4px;
-  color: var(--faint);
-  content: "›";
-}
-
-.xray__crumbs button {
-  min-height: 26px;
-  padding: 0 8px;
-  font: 12px var(--mono);
-}
-
-.xray__crumbs [aria-current="page"] {
-  color: var(--amber);
-}
+/* Inside a part: the part's view growing out of the rectangle it was opened
+   from, its blocks and their registers. */
 
 .xray__zoom {
   display: flex;
@@ -3339,11 +3457,6 @@ kbd {
   visibility: hidden;
 }
 
-.xray--moving .xray__crumbs {
-  position: relative;
-  z-index: 1;
-}
-
 /* An opened part: its drawing, centred in the panel as the mainboard is. */
 .chip-drawing {
   position: relative;
@@ -3361,6 +3474,8 @@ kbd {
    lower drawn once and the upper with every frame. Where nothing gives it a
    height it is as wide as its column and three quarters as high. */
 .opened {
+  --silicon: #121318;
+
   position: relative;
   flex: none;
   aspect-ratio: 4 / 3;
@@ -3392,10 +3507,6 @@ kbd {
   background: #143a2b;
 }
 
-.opened__live--far .die-part {
-  stroke: none;
-}
-
 .opened__pin {
   fill: #b9c2bd;
   stroke: #7d8782;
@@ -3422,77 +3533,75 @@ kbd {
 
 .opened__lead {
   fill: none;
-  stroke: #8f9a98;
+  stroke: #6f7779;
   stroke-linejoin: round;
 }
 
 .opened__paddle {
-  fill: #59625f;
-}
-
-.opened__die {
-  fill: #12161c;
+  fill: #34393c;
 }
 
 .opened__wire {
-  fill: #e2bf62;
-  stroke: #e2bf62;
+  fill: #d9bd74;
+  stroke: #d9bd74;
   stroke-width: 2;
 }
 
-/* The die's metal: aluminium, tinted by what it carries. */
-.metal--ground {
-  fill: #3d5a52;
+/* The die's metal: grey, but for each unit's, which is dyed with the colour
+   of its work. The bare silicon is drawn over it with the metal cut out. */
+.metal {
+  fill: var(--tone, #3f434d);
 }
 
-.metal--power {
-  fill: #6e4a43;
+.metal--deep {
+  fill: color-mix(in oklab, var(--tone) 80%, black);
 }
 
-.metal--signal {
-  fill: #566173;
+.metal--pale {
+  fill: color-mix(in oklab, var(--tone) 78%, white);
+}
+
+/* Power and ground, dimmed. */
+.metal__supply {
+  fill: var(--silicon);
+  fill-opacity: 0.54;
+}
+
+.metal__bare {
+  fill: var(--silicon);
 }
 
 .die-ground {
   fill: transparent;
 }
 
-/* A unit: a tint over its metal that deepens with the frame's use of it,
-   and lights when the selected cycle used it. */
+/* A unit: its colour faintly over its ground, and more so the more the frame
+   used it, and lit when the selected cycle used it. It has no edge of its
+   own: its metal's colour ends where it does. */
 .die-unit {
   cursor: pointer;
   outline: none;
 }
 
 .die-unit path {
-  fill: color-mix(in srgb, var(--tone) 60%, transparent);
-  fill-opacity: calc(0.1 + 0.45 * var(--heat, 0));
-  stroke: color-mix(in srgb, var(--tone) 75%, transparent);
-  stroke-width: calc(1.5px / var(--px));
-}
-
-.die-unit--hovered path,
-.die-unit:focus-visible path {
-  stroke: var(--tone);
-  stroke-width: calc(2.5px / var(--px));
-}
-
-.die-unit--held path {
-  stroke: var(--tone);
-  stroke-width: calc(2.5px / var(--px));
+  fill: var(--tone);
+  fill-opacity: calc(0.06 + 0.12 * var(--heat, 0));
 }
 
 .die-unit--lit path {
-  fill: var(--tone);
-  fill-opacity: 0.6;
-  stroke: var(--tone);
+  fill-opacity: 0.45;
 }
 
-/* The parts of a die: faint outlines, all the pointer's to ask about. */
+.die-unit:is(.die-unit--hovered, .die-unit--held, :focus-visible) path {
+  fill-opacity: 0.3;
+  stroke: color-mix(in oklab, var(--tone) 45%, white);
+  stroke-width: calc(2px / var(--px));
+}
+
+/* The parts of a die, all the pointer's to ask about, and the lines between
+   those of a unit. */
 .die-part {
   fill: transparent;
-  stroke: color-mix(in srgb, var(--tone) 45%, transparent);
-  stroke-width: calc(1px / var(--px));
   cursor: help;
 }
 
@@ -3500,9 +3609,11 @@ kbd {
   cursor: pointer;
 }
 
-.die-part--alone {
-  fill: rgb(10 13 17 / 0.45);
-  stroke-dasharray: calc(4px / var(--px)) calc(3px / var(--px));
+.die-dividers {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: calc(1px / var(--px));
+  pointer-events: none;
 }
 
 .die-run {
@@ -3558,21 +3669,24 @@ kbd {
   fill: var(--tone);
 }
 
-.chip-words text {
-  font-family: var(--mono);
+.chip-words {
+  font-family: var(--sans);
+  font-weight: 500;
 }
 
-.chip-words__plate {
-  fill: rgb(8 11 14 / 0.72);
+/* Words stand on a clearing in the metal: their unit's ground. */
+.chip-words__clearing {
+  fill: color-mix(in oklab, var(--tone) 9%, var(--silicon));
+  fill-opacity: 0.88;
 }
 
 .chip-words__unit {
-  fill: color-mix(in srgb, var(--tone) 70%, white);
-  font-weight: 600;
+  fill: color-mix(in oklab, var(--tone) 45%, white);
+  font-weight: 700;
 }
 
 .chip-words__line {
-  fill: #c9d3d8;
+  fill: #e2e5e8;
 }
 
 .chip-words--lit .chip-words__unit,
@@ -3581,15 +3695,12 @@ kbd {
 }
 
 .chip-words__part {
-  fill: #dfe6ea;
-  paint-order: stroke;
-  stroke: rgb(8 11 14 / 0.8);
-  stroke-width: 0.22em;
-  stroke-linejoin: round;
+  fill: #dbdfe4;
 }
 
 .chip-words__pin text {
   fill: #c5d0cb;
+  font-family: var(--mono);
   text-anchor: middle;
 }
 
@@ -4264,6 +4375,35 @@ kbd {
   color: var(--muted);
 }
 
+/* A warning in a part's explanation: what the drawing shows that could
+   mislead, in a yellow card among its paragraphs. */
+.tooltip__about .tooltip__warning {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--amber) 12%, var(--panel));
+  color: var(--text);
+}
+
+.tooltip__about .tooltip__warning::before {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--amber);
+  color: var(--ground);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  content: "!";
+}
+
 /* The facts in a column beside the words. */
 .tooltip__facts {
   display: grid;
@@ -4415,6 +4555,80 @@ body:has(> .part-dock) .app {
 
 .part-dock .tooltip__data:not(:empty) {
   margin-top: 20px;
+}
+
+/* The colours of an opened chip's units. */
+.colour-key {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 18px;
+  list-style: none;
+}
+
+.colour-key li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.colour-key li::before {
+  flex: none;
+  width: 24px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--tone);
+  content: "";
+}
+
+/* What the mainboard is made of: each material drawn small, as the board
+   draws it, beside what it is. */
+.material-key {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.material-key ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.material-key li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 12px;
+  align-items: start;
+  color: var(--muted);
+}
+
+/* Only holds the swatches' filter. */
+.material-key__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.material-key li svg {
+  display: block;
+  width: 40px;
+  height: 24px;
+}
+
+.material-key strong {
+  color: var(--text);
+}
+
+.material-key p {
+  margin-top: 14px;
+  color: var(--faint);
 }
 
 .part-dock__foot {

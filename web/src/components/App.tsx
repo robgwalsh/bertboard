@@ -15,11 +15,12 @@ import { LearnDialog, type Lesson } from "./LearnDialog";
 import type { RunningBoard } from "./library/BoardLibrary";
 import { LibraryDialog } from "./library/LibraryDialog";
 import { Tricks } from "./library/Tricks";
+import { CrumbsSlotContext } from "./crumbs-slot";
 import { OpenBoardContext } from "./open-board";
 import { PixelProvenance } from "./PixelProvenance";
 import { PlayDialog } from "./PlayDialog";
 import { useSession, useSessionState } from "./session-context";
-import { LAYOUT_KEYS, usePanes, useSwitch } from "./use-layout";
+import { LAYOUT_KEYS, useDismissal, usePanes, useSwitch, type Opened } from "./use-layout";
 import { VideoCable } from "./VideoCable";
 import { useWorkbench, useWorkbenchState } from "./workbench-context";
 
@@ -49,8 +50,15 @@ export function App() {
   const workbench = useWorkbench();
   const { project } = useWorkbenchState();
   const [dragging, setDragging] = useState(false);
-  const { code, hardware, toggleCode, showCode, toggleHardware, showHardware } = usePanes();
+  const { status } = state;
+  // A project, while the workbench has one; else a ROM, while the console has a program.
+  const opened: Opened | undefined =
+    project !== undefined ? "project" : status === "empty" ? undefined : "rom";
+  const { code, hardware, toggleCode, toggleHardware, choose } = usePanes(opened);
   const [trace, toggleTrace] = useSwitch(LAYOUT_KEYS.trace);
+  // The tip pointing out the Code and Hardware switches, shown over a ROM until put away.
+  const [tipDismissed, dismissTip] = useDismissal(LAYOUT_KEYS.panesTip);
+  const tip = opened === "rom" && !tipDismissed;
   const [dialog, setDialog] = useState<BarDialog>();
   // What was opened to learn from, if anything is, and where in it.
   const [lesson, setLesson] = useState<Lesson>();
@@ -58,6 +66,8 @@ export function App() {
   const [picking, setPicking] = useState(false);
   // Whether Board Paint is open.
   const [painting, setPainting] = useState(false);
+  // The bar's place for the Hardware panel's breadcrumb, once the bar is drawn.
+  const [crumbsSlot, setCrumbsSlot] = useState<HTMLDivElement | null>(null);
   const openPaint = useCallback(() => {
     setPainting(true);
   }, []);
@@ -115,8 +125,7 @@ export function App() {
     void filesFromDrop(event.dataTransfer).then((files) => workbench.open(files));
   };
 
-  const { program, snapshot, traffic, selected, status, exhibit, error, errorMapper, pixel } =
-    state;
+  const { program, snapshot, traffic, selected, exhibit, error, errorMapper, pixel } = state;
   // The running board, for the Board Library to mark and follow.
   const board = program?.cartridge.board;
   const banks = snapshot?.banks;
@@ -124,36 +133,25 @@ export function App() {
     (): RunningBoard | undefined => (board === undefined ? undefined : { board, banks }),
     [board, banks],
   );
-  const working = status !== "empty" || project !== undefined;
+  const working = opened !== undefined;
   const closeDialog = useCallback(() => {
     setDialog(undefined);
   }, []);
-  // A game played from the home page keeps its Hardware panel; one played
-  // over another, if made here, opens with its source showing.
-  const play = useCallback(
-    (made: boolean) => {
-      setDialog(undefined);
-      if (!working) {
-        showHardware();
-      } else if (made) {
-        showCode();
-      }
-    },
-    [working, showHardware, showCode],
-  );
-  // A game opened to build is opened for its source, wherever from.
-  const openGame = useCallback(() => {
-    setDialog(undefined);
-    showCode();
-  }, [showCode]);
   // A new project is for writing: its source comes up, with the trace out of the way.
   const startProject = useCallback(() => {
     setDialog(undefined);
-    showCode();
+    choose("project", "code");
     if (trace) {
       toggleTrace();
     }
-  }, [showCode, trace, toggleTrace]);
+  }, [choose, trace, toggleTrace]);
+  // Using a switch is what the tip was for, so it is not shown again.
+  const switchPane = (toggle: () => void) => () => {
+    if (tip) {
+      dismissTip();
+    }
+    toggle();
+  };
   const learn = useCallback((chosen: Lesson) => {
     setDialog(undefined);
     setLesson(chosen);
@@ -255,9 +253,11 @@ export function App() {
           void workbench.close();
         }}
         code={code}
-        onToggleCode={toggleCode}
+        onToggleCode={switchPane(toggleCode)}
         hardware={hardware}
-        onToggleHardware={toggleHardware}
+        onToggleHardware={switchPane(toggleHardware)}
+        tip={tip}
+        onDismissTip={dismissTip}
         pixelTool={pickingShown}
         onTogglePixelTool={() => {
           if (pickingShown) {
@@ -268,66 +268,67 @@ export function App() {
           }
         }}
         onOpenPaint={openPaint}
+        crumbs={setCrumbsSlot}
       />
-      <OpenBoardContext value={openBoard}>
-        <div className="app__body">
-          {error !== undefined && (
-            <p className="banner banner--error" role="alert">
-              {error}
-              {missingBoard !== undefined && (
-                <>
-                  {" "}
-                  <button
-                    type="button"
-                    className="banner__action"
-                    onClick={() => {
-                      openBoard(missingBoard.id);
-                    }}
-                  >
-                    Read about {missingBoard.name} ›
-                  </button>
-                </>
-              )}
-            </p>
-          )}
-          {program?.warnings.map((warning) => (
-            <p className="banner" key={warning}>
-              {warning}
-            </p>
-          ))}
-          {working ? (
-            <main className={workspace}>
-              {hardware && <VideoCable />}
-              {code && (
-                <CodePanel
-                  trace={trace}
-                  onToggleTrace={toggleTrace}
-                  onOpenInstruction={openInstruction}
+      <CrumbsSlotContext value={crumbsSlot}>
+        <OpenBoardContext value={openBoard}>
+          <div className="app__body">
+            {error !== undefined && (
+              <p className="banner banner--error" role="alert">
+                {error}
+                {missingBoard !== undefined && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="banner__action"
+                      onClick={() => {
+                        openBoard(missingBoard.id);
+                      }}
+                    >
+                      Read about {missingBoard.name} ›
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
+            {program?.warnings.map((warning) => (
+              <p className="banner" key={warning}>
+                {warning}
+              </p>
+            ))}
+            {working ? (
+              <main className={workspace}>
+                {hardware && <VideoCable />}
+                {code && (
+                  <CodePanel
+                    trace={trace}
+                    onToggleTrace={toggleTrace}
+                    onOpenInstruction={openInstruction}
+                  />
+                )}
+                {hardware && (
+                  <section className="views" aria-label="Visualizers">
+                    <div className="panels">{hardwarePanel()}</div>
+                  </section>
+                )}
+                <Console picking={pickingShown} />
+              </main>
+            ) : (
+              exhibit !== undefined && (
+                <Explorer
+                  exhibit={exhibit}
+                  onFillSlot={() => {
+                    setDialog("play");
+                  }}
                 />
-              )}
-              {hardware && (
-                <section className="views" aria-label="Visualizers">
-                  <div className="panels">{hardwarePanel()}</div>
-                </section>
-              )}
-              <Console picking={pickingShown} />
-            </main>
-          ) : (
-            exhibit !== undefined && (
-              <Explorer
-                exhibit={exhibit}
-                onFillSlot={() => {
-                  setDialog("play");
-                }}
-              />
-            )
-          )}
-        </div>
-      </OpenBoardContext>
-      {dialog === "play" && <PlayDialog onClose={closeDialog} onPlay={play} />}
-      {dialog === "build" && (
-        <BuildDialog onClose={closeDialog} onNewProject={startProject} onOpenGame={openGame} />
-      )}
+              )
+            )}
+          </div>
+        </OpenBoardContext>
+      </CrumbsSlotContext>
+      {dialog === "play" && <PlayDialog onClose={closeDialog} />}
+      {dialog === "build" && <BuildDialog onClose={closeDialog} onNewProject={startProject} />}
       {dialog === "learn" && <LearnDialog onClose={closeDialog} onChoose={learn} />}
       {lesson?.page === "boards" && (
         <LibraryDialog

@@ -11,6 +11,14 @@ export interface PartFact {
   readonly value: string;
 }
 
+/** A paragraph set apart as a warning, in a yellow card: what the drawing shows that could mislead. */
+export interface PartWarning {
+  readonly warning: string;
+}
+
+/** A paragraph of a part's explanation: plain words, or a warning. */
+export type PartParagraph = string | PartWarning;
+
 /** What a part on the board is, for someone meeting it for the first time. */
 export interface PartInfo {
   /** What it is, in plain words. */
@@ -18,7 +26,7 @@ export interface PartInfo {
   /** Its part number, or what the hardware documentation calls it. */
   readonly part: string;
   /** What it does, a paragraph each. */
-  readonly paragraphs: readonly string[];
+  readonly paragraphs: readonly PartParagraph[];
   readonly facts: readonly PartFact[];
 }
 
@@ -37,16 +45,80 @@ export function chrSizes(cartridge: Cartridge): string {
     : `${kib(rom)} of ROM + ${kib(cartridge.chrRamLength)} of RAM`;
 }
 
-/** The mainboard itself. */
+/**
+ * The mainboard itself. Its history is from Wikipedia's article on the NES
+ * (dates, price, designers), Nintendo's own sales figures (the Famicom's and
+ * the NES's together), silvestron's board map of the NES-CPU-07
+ * (the revisions, its years and chips), the NESdev forum's list of the
+ * revisions (what is known to change between them) and the board's own
+ * printing (its © 1987); `CREDITS.md` has the links.
+ */
 export const BOARD_INFO: PartInfo = {
   name: "The NES's mainboard",
   part: "NES-CPU-07",
   paragraphs: [
-    "Everything inside the console, drawn from a photograph of a real board. The CPU runs the game, the PPU draws the picture, and the cartridge holds the program and the tiles.",
-    "Nothing is running yet. Play a game to see its data move over these wires.",
+    "The main circuit board of the NES-001, the Nintendo Entertainment System sold in North America.",
+    "The board came in versions numbered NES-CPU-01 to NES-CPU-11, revised to reduce costs while maintaining the same functionality. This one is from the middle of the run, made from about 1988 to 1990.",
   ],
-  facts: [],
+  facts: [
+    { label: "Made by", value: "Nintendo; CPU and PPU by Ricoh" },
+    { label: "Console", value: "NES-001 (NTSC)" },
+    { label: "On sale", value: "October 1985 – August 1995" },
+    { label: "Launch price", value: "US$180" },
+    { label: "Sold", value: "61.91 million, with the Famicom, worldwide" },
+    { label: "Chips", value: "RP2A03G CPU, RP2C02G PPU, 3193A lockout" },
+    { label: "Crystal", value: "21.47727 MHz" },
+  ],
 };
+
+/** What the board is made of, each as the drawing shows it. */
+export type BoardMaterial = "board" | "copper" | "solder" | "plating" | "ink" | "hole" | "steel";
+
+/** A material of the board, for the board's key. */
+export interface MaterialInfo {
+  readonly material: BoardMaterial;
+  readonly name: string;
+  readonly text: string;
+}
+
+/** The board's key: what each colour of the drawing is, from the bottom layer up. */
+export const BOARD_MATERIALS: readonly MaterialInfo[] = [
+  {
+    material: "board",
+    name: "Board",
+    text: "A copper insulating sheet everything is built on. The green color is the soldermask, a thin coat of lacquer over most of the board that insulates and protects it.",
+  },
+  {
+    material: "copper",
+    name: "Copper",
+    text: "The wires, created by etching away the copper on the rest of the board. It is the lighter green, as seen through the soldermask.",
+  },
+  {
+    material: "solder",
+    name: "Solder",
+    text: "Where the mask is left off a pad: a part's leg soldered to the copper, or a via, where a track goes through to the other side.",
+  },
+  {
+    material: "plating",
+    name: "Bare metal",
+    text: "Copper left out of the mask and tinned, along the edges and round the screw holes, where the metal shield and the screws touch the board.",
+  },
+  {
+    material: "ink",
+    name: "Printing",
+    text: "White ink on the mask: each part's outline and its name, such as R5 or C12.",
+  },
+  {
+    material: "hole",
+    name: "Hole",
+    text: "Drilled through the board, for screws or for parts' legs.",
+  },
+  {
+    material: "steel",
+    name: "Steel",
+    text: "The RF modulator's can, with its own small board inside, drawn from its solder side.",
+  },
+];
 
 /** What `chip` is and does, on a board holding `cartridge`. */
 export function partInfo(chip: Chip, cartridge: Cartridge): PartInfo {
@@ -294,14 +366,33 @@ export function supportInfo(part: SupportPart): PartInfo {
         ],
         facts: [],
       };
+    // What it does and holds is from the NESdev wiki's MOD RF page (the Alps
+    // board's parts, read off a photograph of one), ConsoleArtisan's repair
+    // reference and the NESdev forum; the Alps logo is stamped on the can in
+    // Evan-Amos's photograph of the board's underside, whose description says
+    // which way the mainboard faces in the console. How an RF modulator works
+    // (channels 3 and 4, AM picture, FM sound 4.5 MHz above it) is the NTSC
+    // broadcast standard's. `CREDITS.md` has the links.
     case "rf":
       return {
         name: "RF modulator",
-        part: "Video and audio out",
+        part: "Video, audio and power",
         paragraphs: [
-          "The PPU's composite video and the sound leave the console here: as they are, on the two RCA jacks, or as a TV signal on channel 3 or 4 through the RF jack.",
+          "The RF modulator turns the console's picture and sound into a TV broadcast signal, transmitting on channel 3 or 4, sent via a cable instead of through the air. In 1985 RCA was still a luxury feature, so this was a way to make the console available to the masses.",
+          {
+            warning:
+              "Seen solder-side. The motherboard and rf modulator face opposite directions. Its actually the motherboard that faces down towards the ground.",
+          },
+          "It is in its own steel housing, shielding it so its signal doesn't leak. The same housing also holds the power circuit: the rectifier, the 2200 µF capacitor and the 5 V regulator. That's why it's labelled the “AV/power module” in repair guides.",
+          "The unit also includes composite and audio RCA jacks for the people with fancy TVs. These outputs give a significantly cleaner picture, because with the RF method the picture is squeezed into a narrow channel, the colour and brightness interfere with each other, and noise creeps in. Thats why NES games back in the day had that blur and shimmer.",
         ],
-        facts: [],
+        facts: [
+          { label: "Made by", value: "Alps" },
+          { label: "Transistors", value: "3 × 2SC1740, 1 × 2SC461 for the VHF signal" },
+          { label: "Coils", value: "4 wound by hand, for the radio-frequency circuits" },
+          { label: "Power", value: "9 V AC in, rectified, smoothed by 2200 µF, regulated to 5 V" },
+          { label: "Switch", value: "Channel 3 or 4" },
+        ],
       };
     case "panel":
       return {

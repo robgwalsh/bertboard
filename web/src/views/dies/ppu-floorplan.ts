@@ -17,7 +17,16 @@
 
 import { CHIP_SHAPES } from "../motherboard";
 import { CHIP_PINS } from "../netlist/nes-cpu-07";
-import { pinsFrom, placeParts, planSoleChip, soleChip, type ChipPlan } from "./chip-plan";
+import {
+  pinsFrom,
+  placeParts,
+  planSoleChip,
+  soleChip,
+  tidyPlaces,
+  toneAmong,
+  type ChipPlan,
+  type Work,
+} from "./chip-plan";
 import { placeUnits, type Tone, type UnitPlaces } from "./die";
 import { RP2C02G_PARTS } from "./parts/rp2c02g";
 import type { PpuBlock } from "./ppu";
@@ -83,7 +92,7 @@ const CHIP = soleChip({
     part: "Ricoh RP2C02G",
     paragraphs: [
       "The chip itself: a small square of silicon, in a long package that is there to hold it and its pins. It is drawn larger than life, and the way the pins' legs run in to it is how such packages are made, not this one measured.",
-      "The lines are its metal, the top layer of wiring, traced from a real one: power, ground and signals each in a colour. The transistors are underneath.",
+      "The lines are its metal, the top layer of wiring, traced from a real one. Each unit's is in the colour of its work, and what carries power and ground is dimmer. The transistors are underneath.",
     ],
     facts: [
       { label: "Made by", value: "Ricoh" },
@@ -144,8 +153,6 @@ const PLACES: UnitPlaces<PpuBlock> = {
   ],
 };
 
-export const PPU_UNITS = placeUnits(PLACES, CHIP.placed.boxOf);
-
 /** The units, in the order they are drawn and tabbed through: the CPU's way in, then as a pixel is made. */
 export const PPU_BLOCKS: readonly PpuBlock[] = [
   "port",
@@ -159,13 +166,35 @@ export const PPU_BLOCKS: readonly PpuBlock[] = [
   "video",
 ];
 
-/** A part's colour: the PPU's, but for what is in none of its units. */
-function toneOf(unit: PpuBlock | undefined): Tone {
-  return unit === undefined ? "glue" : "ppu";
+/** What the units do, which colours them. */
+const WORKS: readonly Work<PpuBlock>[] = [
+  { dye: "leaf", name: "Registers", units: { plain: ["port"] } },
+  {
+    dye: "teal",
+    name: "Background and scrolling",
+    units: { plain: ["background"], deep: ["scroll"] },
+  },
+  {
+    dye: "iris",
+    name: "Sprites",
+    units: { plain: ["oam"], deep: ["evaluation"], pale: ["sprites"] },
+  },
+  { dye: "gold", name: "Palette and priority", units: { plain: ["mux"], deep: ["palette"] } },
+  { dye: "rose", name: "Video signal", units: { plain: ["video"] } },
+];
+
+/** A unit's colour, and its parts'. */
+export function ppuTone(unit: PpuBlock | undefined): Tone {
+  return toneAmong(WORKS, unit);
 }
 
-/** The 2C02 opened. */
-export const PPU_PLAN: ChipPlan = planSoleChip(
-  CHIP,
-  placeParts(RP2C02G_PARTS, CHIP.placed, toneOf),
+const TIDY = tidyPlaces(
+  placeUnits(PLACES, CHIP.placed.boxOf),
+  placeParts(RP2C02G_PARTS, CHIP.placed, ppuTone),
 );
+
+/** Every unit in its place. */
+export const PPU_UNITS = TIDY.units;
+
+/** The 2C02 opened. */
+export const PPU_PLAN: ChipPlan = planSoleChip(CHIP, TIDY, WORKS);

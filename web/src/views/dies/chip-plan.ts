@@ -6,9 +6,10 @@
 
 import type { PartInfo } from "../hardware-parts";
 import type { ChipRef } from "../netlist/nes-cpu-07";
-import type { Box, Tone } from "./die";
+import { piecesOf, type Box, type Dye, type PlacedUnit, type Tone } from "./die";
 import { PACKAGE, openPackage, type OpenPackage } from "./package";
 import { placeDie, type PlacedDie, type TracedDie, type Turn } from "./silicon";
+import { alignShapes, dividersOf } from "./tidy";
 
 /** A part as it is written down: its places are in its die's picture. */
 export interface PartNote<Unit extends string = string> {
@@ -57,12 +58,38 @@ export interface PlannedChip {
   readonly serves: Readonly<Partial<Record<number, readonly string[]>>>;
 }
 
+/** How light a unit's metal is: units that do the same work side by side are told apart by it. */
+export const SHADES = ["plain", "deep", "pale"] as const;
+export type Shade = (typeof SHADES)[number];
+
+/** One kind of work a chip's units do, and the colour of those that do it. */
+export interface Work<Unit extends string = string> {
+  readonly dye: Dye;
+  /** What the work is, for the key to the colours. */
+  readonly name: string;
+  /** The units that do it, by shade: no two of one shade side by side. */
+  readonly units: Readonly<Partial<Record<Shade, readonly Unit[]>>>;
+}
+
+/** A unit whose metal is dyed with the colour of its work. */
+export interface DyedUnit<Unit extends string = string> {
+  readonly id: Unit;
+  readonly dye: Dye;
+  readonly shade: Shade;
+  readonly boxes: readonly Box[];
+  /** The lines between its parts, as a path. */
+  readonly dividers: string;
+}
+
 /** Everything an opened chip's drawing shows but its units' values. */
 export interface ChipPlan {
   readonly width: number;
   readonly height: number;
   readonly chips: readonly PlannedChip[];
+  readonly units: readonly DyedUnit[];
   readonly parts: readonly DiePart[];
+  /** The key to its units' colours. */
+  readonly works: readonly Work[];
   /** What shows when the chip is opened: its die, in the middle of its package. */
   readonly home: Box;
 }
@@ -176,14 +203,90 @@ export function placeParts<Unit extends string>(
   });
 }
 
+/** A die's units and parts where they are drawn. */
+export interface TidyPlaces<Unit extends string> {
+  readonly units: Readonly<Record<Unit, PlacedUnit>>;
+  readonly parts: readonly DiePart<Unit>[];
+}
+
+/**
+ * `units` and `parts` with the edges that nearly meet brought together:
+ * first the units' and those of the parts that are in none, then, to the
+ * walls of each unit, the parts' in it.
+ */
+export function tidyPlaces<Unit extends string>(
+  units: Readonly<Record<Unit, PlacedUnit>>,
+  parts: readonly DiePart<Unit>[],
+): TidyPlaces<Unit> {
+  const ids = Object.keys(units) as Unit[];
+  const loose = parts.filter(({ unit }) => unit === undefined);
+  const shapes = alignShapes([
+    ...ids.map((id) => piecesOf(units[id])),
+    ...loose.map(({ boxes }) => boxes),
+  ]);
+  const places: Record<Unit, PlacedUnit> = { ...units };
+  const placed = new Map(loose.map((part, index) => [part.id, shapes[ids.length + index]]));
+  for (const [index, id] of ids.entries()) {
+    const walls = shapes[index] ?? [];
+    const [first, ...more] = walls;
+    places[id] = first === undefined ? units[id] : { ...first, more };
+    const own = parts.filter(({ unit }) => unit === id);
+    const aligned = alignShapes(
+      own.map(({ boxes }) => boxes),
+      walls,
+    );
+    for (const [at, part] of own.entries()) {
+      placed.set(part.id, aligned[at]);
+    }
+  }
+  return {
+    units: places,
+    parts: parts.map((part) => ({ ...part, boxes: placed.get(part.id) ?? part.boxes })),
+  };
+}
+
+/** The colour of the unit `unit` among `works`; of what is in no unit, the glue's. */
+export function toneAmong<Unit extends string>(
+  works: readonly Work<Unit>[],
+  unit: Unit | undefined,
+): Tone {
+  const work = works.find(({ units }) =>
+    SHADES.some((shade) => unit !== undefined && units[shade]?.includes(unit)),
+  );
+  return work?.dye ?? "glue";
+}
+
 /** The drawing of `chip` by itself, opened on its die. */
-export function planSoleChip(chip: PlannedChip, parts: readonly DiePart[]): ChipPlan {
+export function planSoleChip<Unit extends string>(
+  chip: PlannedChip,
+  { units, parts }: TidyPlaces<Unit>,
+  works: readonly Work<Unit>[],
+): ChipPlan {
   const frame = chipFrame(chip);
   return {
     width: frame.x + frame.width,
     height: frame.y + frame.height,
     chips: [chip],
+    units: works.flatMap((work) =>
+      SHADES.flatMap((shade) =>
+        (work.units[shade] ?? []).map((id): DyedUnit<Unit> => {
+          const boxes = piecesOf(units[id]);
+          const own = parts.filter(({ unit }) => unit === id);
+          return {
+            id,
+            dye: work.dye,
+            shade,
+            boxes,
+            dividers: dividersOf(
+              boxes,
+              own.map((part) => part.boxes),
+            ),
+          };
+        }),
+      ),
+    ),
     parts,
+    works,
     home: chipHome(chip),
   };
 }

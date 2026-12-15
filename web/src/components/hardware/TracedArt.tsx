@@ -236,7 +236,7 @@ interface TracedArtProps {
  * along it, lighter and darker, over broad soft mottling, from noise
  * stretched along the board's length.
  */
-function BrushedMetal({ id }: { readonly id: string }) {
+export function BrushedMetal({ id }: { readonly id: string }) {
   return (
     <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
       <feTurbulence

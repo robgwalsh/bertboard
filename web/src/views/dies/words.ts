@@ -7,9 +7,45 @@
 
 import type { Box } from "./die";
 
-/** How wide a letter is in the drawing's monospaced type, and how far apart lines are, as parts of the type's size. */
-const ADVANCE = 0.6;
+/** How far apart lines are, as a part of the type's size. */
 const LEADING = 1.3;
+
+/**
+ * How wide the letters are in Space Grotesk Bold, the widest face the words
+ * are set in, in hundredths of the type's size: measured in Chrome from the
+ * font files the app serves. Those not here are as wide as `OTHER`.
+ */
+const WIDTHS: Readonly<Record<number, string>> = {
+  22: "·",
+  26: " I|ijl",
+  30: "',!.:;`",
+  36: "[]",
+  40: ")/\\(r",
+  44: "-f",
+  47: "1t{}",
+  52: '"szF',
+  55: "*L7Ev",
+  59: "k?Zae–&2Tcx",
+  61: "58P$3JSo",
+  63: "+69<=>VY^_hnuy~×÷AKR",
+  65: "#4CXbdgpq0",
+  68: "BGHDNUOQ",
+  78: "%w",
+  90: "mMW—",
+  101: "@",
+};
+const OTHER = 0.65;
+
+const WIDTH_OF: ReadonlyMap<string, number> = new Map(
+  Object.entries(WIDTHS).flatMap(([hundredths, letters]) =>
+    Array.from(letters, (letter) => [letter, Number(hundredths) / 100] as const),
+  ),
+);
+
+/** How wide `text` is, as a part of its type's size. */
+function widthOf(text: string): number {
+  return Array.from(text).reduce((sum, letter) => sum + (WIDTH_OF.get(letter) ?? OTHER), 0);
+}
 
 /** The sizes words are drawn at, in CSS pixels: as they like to be, and the smallest worth drawing. */
 const TITLE = { wanted: 13, least: 7 } as const;
@@ -35,7 +71,7 @@ export interface Words {
 
 /** The size, in CSS pixels, that `text` fits a space `across` × `down` CSS pixels at, no larger than it likes to be. */
 function fitted(text: string, across: number, down: number, wanted: number): number {
-  return Math.min(wanted, across / (Math.max(text.length, 1) * ADVANCE), down / LEADING);
+  return Math.min(wanted, across / Math.max(widthOf(text), OTHER), down / LEADING);
 }
 
 /** The words of a place `across` × `down` CSS pixels, laid out from its top left, in CSS pixels; undefined if its name does not fit. */
@@ -58,7 +94,7 @@ function layOut(title: string, lines: readonly string[], across: number, down: n
   }
   return {
     placed,
-    width: Math.max(...placed.map((line) => line.text.length * line.size * ADVANCE)),
+    width: Math.max(...placed.map((line) => widthOf(line.text) * line.size)),
     bottom: top,
   };
 }

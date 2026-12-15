@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Cartridge, FrameSnapshot } from "../../emulator";
 import type { FrameTraffic } from "../../trace/traffic";
 import { cycleAt, dollar } from "../../views/dies/die";
@@ -9,6 +10,7 @@ import { stopBounds } from "../../views/netlist/lights";
 import { SIGNALS } from "../../views/netlist/signals";
 import { FIT, bringInto, type View } from "../../views/pan-zoom";
 import type { Chip, CycleRoute } from "../../views/xray-model";
+import { useCrumbsSlot } from "../crumbs-slot";
 import { LAYOUT_KEYS, useSwitch, useWideWindow } from "../use-layout";
 import type { Tour } from "./BoardLights";
 import { BoardView } from "./BoardView";
@@ -16,10 +18,13 @@ import { CartridgeView } from "./CartridgeView";
 import type { ChipViewProps, HardwareInspector, PadsState } from "./chip-view";
 import { CpuView } from "./CpuView";
 import { GlueView } from "./GlueView";
+import { LiveDetails } from "./LiveDetails";
+import { MaterialKey } from "./MaterialKey";
 import { MemoryView } from "./MemoryView";
 import { prepare } from "./metals";
 import { NametableView } from "./NametableView";
 import { PadView } from "./PadView";
+import { PatternTables } from "./PatternTables";
 import { PpuView } from "./PpuView";
 import { SignalTour } from "./SignalTour";
 import { PAD_ICON, TOUR_ICON, ZoomControls, ZoomSwitch } from "./use-pan-zoom";
@@ -55,20 +60,27 @@ interface HardwarePanelProps {
   readonly corner?: ReactNode;
 }
 
+/** The board's tile memory, whose drawer shows the tiles in it. */
+const TILES: Chip = "chr";
+
 function viewKey(view: ZoomView): string {
   return Object.values(view).join(":");
 }
 
-/** What the dock says of `view`, or of the board, before a part is pointed at. */
+/**
+ * What the dock says of `view`, or of the board, while no part is pointed at:
+ * on the board, the board itself; in a part, the part, or the last of its
+ * units pointed at.
+ */
 function dockFor(view: ZoomView | undefined, cartridge: Cartridge): Dock {
   return view === undefined
     ? {
         resting: BOARD_INFO,
-        hint: "Point at anything to see what it is · click a chip to open it · scroll to zoom",
+        lingers: false,
       }
     : {
         resting: partInfo(chipOf(view), cartridge),
-        hint: "Point at anything to see what it is · click to keep it here · Esc for the board",
+        lingers: true,
       };
 }
 
@@ -96,7 +108,7 @@ function ChipView({ view, ...props }: ChipViewProps & { readonly view: ZoomView 
  * The Hardware panel: the console's mainboard as a schematic, and each part
  * of it inside. Opening a part flies into it, the board and the part's view
  * moving as one (`useZoomFlight`): its functional blocks, lit by the selected
- * cycle, each explained by a drawer with its registers. A breadcrumb, or Escape, goes back out.
+ * cycle, each explained by a drawer with its registers. A breadcrumb (in the bar, when the page has one), or Escape, goes back out.
  */
 export function HardwarePanel({
   traffic,
@@ -113,6 +125,7 @@ export function HardwarePanel({
   corner,
 }: HardwarePanelProps) {
   const [open, setOpen] = useState<ZoomView>();
+  const crumbsSlot = useCrumbsSlot();
   const [move, setMove] = useState<Move>();
   const [returnTo, setReturnTo] = useState<Chip>();
   const boardRef = useRef<HTMLDivElement>(null);
@@ -121,15 +134,17 @@ export function HardwarePanel({
   const [controllers, toggleControllers] = useSwitch(LAYOUT_KEYS.controllers, false);
   const wide = useWideWindow();
   const tips = usePartTooltip(idle && wide ? dockFor(open, cartridge) : undefined);
-  const { hovered, partProps, explain, hide, dismiss, tooltip } = tips;
+  const { hovered, shown, partProps, explain, hide, dismiss, tooltip } = tips;
   const [tour, setTour] = useState<Tour>();
   const index = selected ?? snapshot.events.count - 1;
 
   // The opened part drawn, if one is: the one open, or on the way back to the board the one closed.
   const view = open ?? move?.leaving;
+  // The chips are read only for that, or for the tiles in the drawer of the board's tile memory.
+  const read = view !== undefined || shown === TILES;
   const reading = useMemo(
-    () => (view === undefined ? undefined : inspector.chipsAt(index)),
-    [view, inspector, index],
+    () => (read ? inspector.chipsAt(index) : undefined),
+    [read, inspector, index],
   );
   const cycle = useMemo(
     () => cycleAt(snapshot, index, inspector.opcodes),
@@ -229,6 +244,22 @@ export function HardwarePanel({
     return route === undefined ? when : `${when} ${route.text}`;
   };
 
+  // In the bar while there is one, so that it is out of the drawing's way.
+  const crumbs = open !== undefined && (
+    <nav aria-label="Zoom" className="xray__crumbs">
+      <ol>
+        <li>
+          <button type="button" onClick={zoomOut}>
+            Board
+          </button>
+        </li>
+        <li>
+          <span aria-current="page">{viewName(open)}</span>
+        </li>
+      </ol>
+    </nav>
+  );
+
   return (
     <section
       className={move === undefined ? "panel xray" : "panel xray xray--moving"}
@@ -236,20 +267,7 @@ export function HardwarePanel({
       onKeyDown={onKeyDown}
       data-tooltip-frame
     >
-      {open !== undefined && (
-        <nav aria-label="Zoom" className="xray__crumbs">
-          <ol>
-            <li>
-              <button type="button" onClick={zoomOut}>
-                Board
-              </button>
-            </li>
-            <li>
-              <span aria-current="page">{viewName(open)}</span>
-            </li>
-          </ol>
-        </nav>
-      )}
+      {crumbsSlot === undefined ? crumbs : crumbsSlot !== null && createPortal(crumbs, crumbsSlot)}
       <figure className="xray__figure">
         {(open === undefined || move !== undefined) && (
           <div key="board" ref={boardRef} className="xray__zoom xray__zoom--board">
@@ -273,6 +291,16 @@ export function HardwarePanel({
               view={boardView}
               onView={setBoardView}
               controllers={controllers}
+            />
+            <LiveDetails
+              tips={tips}
+              details={(key) =>
+                key === TILES &&
+                reading?.kind === "read" && (
+                  <PatternTables chips={reading.chips} palette={inspector.palette} />
+                )
+              }
+              resting={<MaterialKey />}
             />
             {tour !== undefined && (
               <SignalTour

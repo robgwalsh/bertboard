@@ -3,8 +3,12 @@ import { localSettings } from "../settings";
 
 /** Where the page remembers its layout, in `localStorage`. */
 export const LAYOUT_KEYS = {
-  hardware: "nes.showHardware",
-  code: "nes.showCode",
+  /** What a ROM opens with beside the console: the code, the Hardware panel or neither. */
+  romPanes: "nes.panes.rom",
+  /** What a project opens with beside the console. */
+  projectPanes: "nes.panes.project",
+  /** Whether the tip pointing out the Code and Hardware switches was put away for good. */
+  panesTip: "nes.panesTipDismissed",
   trace: "nes.showTrace",
   /** Whether the Hardware panel's board draws the controllers over it. */
   controllers: "nes.showControllers",
@@ -42,56 +46,76 @@ export function useWideWindow(): boolean {
   return useSyncExternalStore(onResize, () => window.innerWidth >= WIDE);
 }
 
+/** What is open: a ROM, or a project, which the workbench builds. */
+export type Opened = "rom" | "project";
+
+/** What is shown beside the console. */
+export type PaneChoice = "code" | "hardware" | "none";
+
+const PANES_KEYS: Readonly<Record<Opened, string>> = {
+  rom: LAYOUT_KEYS.romPanes,
+  project: LAYOUT_KEYS.projectPanes,
+};
+
+/** What each opens with until it is first switched: a ROM is for playing, a project for writing. */
+const FIRST_PANES: Readonly<Record<Opened, PaneChoice>> = { rom: "none", project: "code" };
+
+function storedPanes(opened: Opened): PaneChoice {
+  const stored = localSettings.read(PANES_KEYS[opened]);
+  return stored === "code" || stored === "hardware" || stored === "none"
+    ? stored
+    : FIRST_PANES[opened];
+}
+
 /** What the bar's switches show beside the console: the code or the Hardware panel, never both. */
 export interface Panes {
   readonly code: boolean;
   readonly hardware: boolean;
   readonly toggleCode: () => void;
-  /** Switches the code on, if it is off, and so the Hardware panel off. */
-  readonly showCode: () => void;
   readonly toggleHardware: () => void;
-  /** Switches the Hardware panel on, if it is off, and so the code off. */
-  readonly showHardware: () => void;
+  /** Sets what `opened` shows: at once if it is what is open, else the next time one opens. */
+  readonly choose: (opened: Opened, choice: PaneChoice) => void;
 }
 
 /**
- * The code and the Hardware panel, remembered across visits. They take
- * turns: switching one on switches the other off, and with both remembered
- * as on, the code wins. The result changes only when they do.
+ * The code and the Hardware panel, remembered across visits apart for ROMs
+ * and for projects, so each opens as the last one was left. They take
+ * turns: switching one on switches the other off, and both can be off.
+ * With nothing open neither is shown, and the switches do nothing. The
+ * result changes only when they do.
  */
-export function usePanes(): Panes {
-  const [hardwareOn, toggleHardwareSwitch] = useSwitch(LAYOUT_KEYS.hardware);
-  const [code, toggleCodeSwitch] = useSwitch(LAYOUT_KEYS.code);
+export function usePanes(opened: Opened | undefined): Panes {
+  const [choices, setChoices] = useState((): Readonly<Record<Opened, PaneChoice>> => ({
+    rom: storedPanes("rom"),
+    project: storedPanes("project"),
+  }));
+  const choose = useCallback((kind: Opened, choice: PaneChoice) => {
+    localSettings.write(PANES_KEYS[kind], choice);
+    setChoices((before) => ({ ...before, [kind]: choice }));
+  }, []);
   return useMemo(() => {
-    const hardware = hardwareOn && !code;
-    const toggleCode = () => {
-      if (!code && hardwareOn) {
-        toggleHardwareSwitch();
-      }
-      toggleCodeSwitch();
-    };
-    const showCode = () => {
-      if (!code) {
-        toggleCode();
+    const shown = opened === undefined ? "none" : choices[opened];
+    const toggle = (pane: "code" | "hardware") => () => {
+      if (opened !== undefined) {
+        choose(opened, shown === pane ? "none" : pane);
       }
     };
-    const toggleHardware = () => {
-      if (hardware) {
-        toggleHardwareSwitch();
-        return;
-      }
-      if (code) {
-        toggleCodeSwitch();
-      }
-      if (!hardwareOn) {
-        toggleHardwareSwitch();
-      }
+    return {
+      code: shown === "code",
+      hardware: shown === "hardware",
+      toggleCode: toggle("code"),
+      toggleHardware: toggle("hardware"),
+      choose,
     };
-    const showHardware = () => {
-      if (!hardware) {
-        toggleHardware();
-      }
-    };
-    return { code, hardware, toggleCode, showCode, toggleHardware, showHardware };
-  }, [hardwareOn, code, toggleHardwareSwitch, toggleCodeSwitch]);
+  }, [opened, choices, choose]);
+}
+
+/** A notice that, once put away, stays away across visits: whether it is, and how to put it away. */
+export function useDismissal(key: string): [boolean, () => void] {
+  const [dismissed, setDismissed] = useState(() => localSettings.read(key) !== null);
+  const dismiss = useCallback(() => {
+    localSettings.write(key, "dismissed");
+    setDismissed(true);
+  }, [key]);
+  return [dismissed, dismiss];
 }

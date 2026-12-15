@@ -26,11 +26,17 @@ export function PartDetails({
       <div className="tooltip__drawer">
         <div className="tooltip__about">
           <p className="tooltip__name">{info.name}</p>
-          {info.paragraphs.map((paragraph) => (
-            <p key={paragraph} className="tooltip__text">
-              {paragraph}
-            </p>
-          ))}
+          {info.paragraphs.map((paragraph) =>
+            typeof paragraph === "string" ? (
+              <p key={paragraph} className="tooltip__text">
+                {paragraph}
+              </p>
+            ) : (
+              <p key={paragraph.warning} className="tooltip__warning" role="note">
+                {paragraph.warning}
+              </p>
+            ),
+          )}
         </div>
         {info.facts.length > 0 && (
           <dl className="tooltip__facts">
@@ -126,10 +132,10 @@ export interface PartTooltip {
 
 /** A panel kept at the window's right in place of the drawer. */
 export interface Dock {
-  /** What it explains until something is pointed at. */
+  /** What it explains until something is pointed at, and, unless it `lingers`, once nothing is. */
   readonly resting: PartInfo;
-  /** What can be done from here, in a few words. */
-  readonly hint: string;
+  /** Whether it goes on explaining the last part pointed at once the pointer leaves it. */
+  readonly lingers: boolean;
 }
 
 /**
@@ -142,16 +148,17 @@ export interface Dock {
  * scroll that moves the part closes it (other panes scroll as the console
  * runs), and so does Escape.
  *
- * With a `dock` it is a panel at the window's right instead, always there:
- * it goes on explaining the last part pointed at, until another is or it is
- * dismissed.
+ * With a `dock` it is a panel at the window's right instead, always there,
+ * explaining what is pointed at, or else what it rests on; a dock that
+ * `lingers` goes on explaining the last part pointed at, until another is or
+ * it is dismissed.
  */
 export function usePartTooltip(dock?: Dock): PartTooltip {
   const [hovered, setHovered] = useState<Hovered>();
   const [held, setHeld] = useState<Hovered>();
   const [last, setLast] = useState<Hovered>();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const shown = held ?? hovered ?? (dock === undefined ? undefined : last);
+  const shown = held ?? hovered ?? (dock?.lingers === true ? last : undefined);
   const id = useId();
 
   const element = hovered?.element;
@@ -235,7 +242,6 @@ export function usePartTooltip(dock?: Dock): PartTooltip {
         <PartDock
           id={id}
           tone={shown?.tone}
-          hint={dock.hint}
           onRelease={
             held &&
             (() => {

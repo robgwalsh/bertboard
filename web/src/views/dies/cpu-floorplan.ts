@@ -23,8 +23,10 @@ import {
   placeParts,
   planSoleChip,
   soleChip,
+  tidyPlaces,
+  toneAmong,
   type ChipPlan,
-  type DiePart,
+  type Work,
 } from "./chip-plan";
 import { placeUnits, type Box, type Tone, type UnitPlaces } from "./die";
 import { RP2A03G_PARTS, core } from "./parts/rp2a03g";
@@ -97,7 +99,7 @@ const CHIP = soleChip({
     part: "Ricoh RP2A03G",
     paragraphs: [
       "The chip itself: a small square of silicon, in a long package that is there to hold it and its pins. It is drawn larger than life, and the way the pins' legs run in to it is how such packages are made, not this one measured.",
-      "The lines are its metal, the top layer of wiring, traced from a real one: power, ground and signals each in a colour. The transistors are underneath.",
+      "The lines are its metal, the top layer of wiring, traced from a real one. Each unit's is in the colour of its work, and what carries power and ground is dimmer. The transistors are underneath.",
     ],
     facts: [
       { label: "Made by", value: "Ricoh" },
@@ -176,8 +178,6 @@ const PLACES: UnitPlaces<CpuBlock> = {
   data: [core(3415, 2905, 3905, 4535)],
 };
 
-export const CPU_UNITS = placeUnits(PLACES, CHIP.placed.boxOf);
-
 /** The 6502 core's corner of the die. */
 export const CORE: Box = CHIP.placed.boxOf(span(3300, 3040, 5700, 5650));
 
@@ -215,25 +215,52 @@ export const CPU_BLOCKS: readonly CpuBlock[] = [
   ...CORE_BLOCKS,
 ];
 
-const APU_UNIT_SET: ReadonlySet<CpuBlock> = new Set(APU_BLOCKS);
-
-/** Whether `block` is one of the APU's units. */
-function isApuUnit(block: CpuBlock): block is ApuBlock {
-  return APU_UNIT_SET.has(block);
-}
+/** What the units do, which colours them. */
+const WORKS: readonly Work<CpuBlock>[] = [
+  {
+    dye: "rose",
+    name: "Decoding, flags and interrupts",
+    units: { plain: ["decode"], deep: ["flags"], pale: ["interrupts"] },
+  },
+  {
+    dye: "gold",
+    name: "Registers and arithmetic",
+    // The address latch runs up the side of all the others.
+    units: {
+      plain: ["data", "accumulator", "index"],
+      deep: ["pc", "alu"],
+      pale: ["address"],
+    },
+  },
+  {
+    dye: "iris",
+    name: "Sound channels",
+    units: { plain: ["pulse1", "dmc"], deep: ["pulse2", "noise"], pale: ["triangle"] },
+  },
+  {
+    dye: "teal",
+    name: "Sound timing",
+    units: { plain: ["length"], deep: ["frame-counter"] },
+  },
+  {
+    dye: "leaf",
+    name: "DMA and controllers",
+    units: { plain: ["sprite-dma", "ports"], deep: ["sample-dma"] },
+  },
+];
 
 /** A unit's colour, and its parts'. */
 export function cpuTone(unit: CpuBlock | undefined): Tone {
-  if (unit === undefined) {
-    return "glue";
-  }
-  if (unit === "ports") {
-    return "pads";
-  }
-  return isApuUnit(unit) ? "apu" : "cpu";
+  return toneAmong(WORKS, unit);
 }
 
-const PARTS: readonly DiePart<CpuBlock>[] = placeParts(RP2A03G_PARTS, CHIP.placed, cpuTone);
+const TIDY = tidyPlaces(
+  placeUnits(PLACES, CHIP.placed.boxOf),
+  placeParts(RP2A03G_PARTS, CHIP.placed, cpuTone),
+);
+
+/** Every unit in its place. */
+export const CPU_UNITS = TIDY.units;
 
 /** The 2A03 opened. */
-export const CPU_PLAN: ChipPlan = planSoleChip(CHIP, PARTS);
+export const CPU_PLAN: ChipPlan = planSoleChip(CHIP, TIDY, WORKS);

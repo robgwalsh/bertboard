@@ -17,10 +17,9 @@ import {
 } from "../../views/dies/cartridge";
 import { cartridgePlan } from "../../views/dies/cartridge-floorplan";
 import { codePlace, dollar, row } from "../../views/dies/die";
-import { TABLE_SIZE, drawPatternTable, paletteColours } from "../../views/dies/patterns";
 import type { ChipViewProps } from "./chip-view";
 import { OpenedDie } from "./OpenedDie";
-import { PixelCanvas } from "./PixelCanvas";
+import { PatternTables } from "./PatternTables";
 import { useOpenBoard } from "../open-board";
 import { Registers } from "./Registers";
 
@@ -157,13 +156,12 @@ export function CartridgeView({
   inspector,
   tips,
 }: ChipViewProps) {
-  const { mapper, vectors, patterns, ppu } = chips;
+  const { mapper, vectors } = chips;
   const name = (addr: number) => {
     const label = inspector.placeName(codePlace(addr, snapshot.banks));
     return label === undefined ? dollar(addr, 4) : `${dollar(addr, 4)} (${label})`;
   };
   const writes = mapperWrites(cartridge, snapshot);
-  const colours = paletteColours(ppu.palette, 0, inspector.palette);
   const hasMapper = cartridge.bankingChip !== undefined;
   const plan = useMemo(() => cartridgePlan(cartridge), [cartridge]);
   return (
@@ -192,23 +190,8 @@ export function CartridgeView({
           case "chr":
             return (
               <>
+                <PatternTables chips={chips} palette={inspector.palette} />
                 <BankStrips cartridge={cartridge} snapshot={snapshot} which="chr" />
-                <section className="registers-table" aria-label="Pattern tables">
-                  <h3 className="registers-table__title">Pattern tables, as mapped now</h3>
-                  <div className="pattern-tables">
-                    {[0, 1].map((table) => (
-                      <figure key={table} className="pattern-tables__table">
-                        <PixelCanvas
-                          width={TABLE_SIZE}
-                          height={TABLE_SIZE}
-                          pixels={drawPatternTable(patterns, table, colours)}
-                          label={`Pattern table ${dollar(table * 0x1000, 4)}`}
-                        />
-                        <figcaption>{dollar(table * 0x1000, 4)}</figcaption>
-                      </figure>
-                    ))}
-                  </div>
-                </section>
               </>
             );
           case "mapper":

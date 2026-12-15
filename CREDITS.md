@@ -174,6 +174,43 @@ NESN-CPU-01, the top-loading NES's mainboard
 - <https://commons.wikimedia.org/wiki/File:Nintendo-NES-Tetris-Cartridge-Board.jpg>
 - <https://boardmaps.silvestron.com/nintendo-entertainment-system/NES-CPU-07>
 
+### The mainboard's history
+
+What the Hardware panel says of the NES-CPU-07 and the console it is in comes
+from: Wikipedia's article on the NES (when it was on sale, its launch price,
+who designed it); Nintendo's sales figures for the Famicom and the NES
+together; silvestron's board map (that the revisions cut costs and do the same
+work, the NES-CPU-07's years and its chips); and the NESdev forum's list of the
+revisions, gathered by its users (that what is known to change between them is
+mostly the lockout chip's wiring). The © 1987 is printed on the board in
+Evan-Amos's photograph. In our own words.
+
+- <https://en.wikipedia.org/wiki/Nintendo_Entertainment_System>
+- <https://www.nintendo.co.jp/ir/en/sales/hard_soft/index.html>
+- <https://boardmaps.silvestron.com/nintendo-entertainment-system/NES-CPU-07>
+- <https://nesdev.nes.science/f9/t15985.xhtml>
+
+### The RF modulator
+
+What the Hardware panel says of the RF modulator: its parts are from the NESdev
+wiki's MOD RF page, whose list of the Alps board's parts alphamule read off
+Wyatt's photograph of one (the photograph itself is not used); that it is a
+separate shielded box, bought from Alps or Mitsumi, soldered in by five pins
+and its ground tabs, holding the rectifier, the 2200 µF reservoir and the
+regulator, is from ConsoleArtisan's NES-001 repair reference, the NESdev
+forum's recap thread (lidnariq: it regulates 9 V to 5 V and amplifies video and
+audio) and ampli.fi's write-up of removing it; that the power adapter gives 9 V
+AC is its label. That ours is the Alps one is the logo stamped on its can in
+Evan-Amos's photograph of the board's underside, whose description also says
+the mainboard faces down in the console. In our own words.
+
+- <https://www.nesdev.org/wiki/MOD_RF>
+- <https://consoleartisan.com/reference/nes-frontloader/>
+- <https://forums.nesdev.org/viewtopic.php?t=13762>
+- <https://blog.ampli.fi/nintendo-nes-rf-module-removal/>
+- <https://commons.wikimedia.org/wiki/File:Nintendo-NES-Mk1-Motherboard-Bottom.jpg>
+- <https://commons.wikimedia.org/wiki/File:Nintendo-Entertainment-System-NES-Motherboard-Bottom.jpg>
+
 ### RapidOCR and PaddleOCR: reading a board's labels
 
 `scripts/label-board.sh BOARD propose` reads the words printed on a board's

@@ -9,8 +9,8 @@ import { useSession } from "./session-context";
 import { LAYOUT_KEYS, useSwitch } from "./use-layout";
 
 interface GameLibraryProps {
-  /** Called as a game is chosen, before it opens: `made` for the games made here. */
-  readonly onPlay: (made: boolean) => void;
+  /** Called as a game is chosen, before it opens. */
+  readonly onPlay: () => void;
   /** Called to pick a ROM to open, which does not add it to the library. */
   readonly onOpenRom: () => void;
 }
@@ -59,7 +59,7 @@ export function GameLibrary({ onPlay, onOpenRom }: GameLibraryProps) {
   const folderPicker = useFilePicker({ folder: true, label: "A folder to add", onPick: add });
   const open = useCallback(
     (entry: ListedGame, state?: number) => {
-      onPlay(entry.kind === "made");
+      onPlay();
       void library.open(entry.id, state);
     },
     [library, onPlay],

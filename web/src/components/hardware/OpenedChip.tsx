@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ChipPlan } from "../../views/dies/chip-plan";
+import type { ChipPlan, Work } from "../../views/dies/chip-plan";
 import type { Die } from "../../views/dies/die";
 import type { Levels } from "../../views/dies/runs";
 import { ChipDrawing, PART } from "./ChipDrawing";
@@ -20,6 +20,19 @@ interface OpenedChipProps<Id extends string> {
   /** What the selected cycle put on each chip's pins, where it is known. */
   readonly levels?: readonly Levels[] | undefined;
   readonly tips: PartTooltip;
+}
+
+/** What each colour of the units' metal means. */
+function ColourKey({ works }: { readonly works: readonly Work[] }) {
+  return (
+    <ul aria-label="What the colours mean" className="colour-key">
+      {works.map(({ dye, name }) => (
+        <li key={dye} className={`tone--${dye}`}>
+          {name}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** A chip opened, each of its pieces explained by a drawer, with its registers. */
@@ -56,7 +69,7 @@ export function OpenedChip<Id extends string>({
         furthest={CHIP_FURTHEST}
         closeUp={{ name: "the die", shown: opened.home, show: opened.goHome }}
       />
-      <LiveDetails tips={tips} details={detailsOf} />
+      <LiveDetails tips={tips} details={detailsOf} resting={<ColourKey works={plan.works} />} />
     </div>
   );
 }

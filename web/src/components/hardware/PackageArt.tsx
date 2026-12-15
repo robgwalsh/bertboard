@@ -1,8 +1,8 @@
 import { memo } from "react";
-import type { ChipPlan, PlannedChip } from "../../views/dies/chip-plan";
+import type { ChipPlan, DyedUnit, PlannedChip } from "../../views/dies/chip-plan";
 import type { Box } from "../../views/dies/die";
 import { PACKAGE, bondWire, chamfered } from "../../views/dies/package";
-import type { TracedDie } from "../../views/dies/silicon";
+import { outlineOf, type TracedDie } from "../../views/dies/silicon";
 import { notchPath } from "../../views/motherboard";
 
 /** How much of the plastic is left round the cut. */
@@ -26,12 +26,43 @@ function Notch({ body }: { readonly body: Box }) {
   );
 }
 
+/**
+ * The die's metal, each unit's dyed with its colour. The colours are laid
+ * down whole, and the bare silicon over them with the metal cut out of it,
+ * so that metal changes colour just where its unit ends.
+ */
+function DyedMetal({
+  chip,
+  metal,
+  units,
+}: {
+  readonly chip: PlannedChip;
+  readonly metal: TracedDie;
+  readonly units: readonly DyedUnit[];
+}) {
+  const bare = `M0 0H${String(metal.width)}V${String(metal.height)}H0Z`;
+  return (
+    <>
+      <rect {...chip.package.die} className="metal" />
+      {units.map(({ id, dye, shade, boxes }) => (
+        <path key={id} d={outlineOf(boxes)} className={`metal metal--${shade} tone--${dye}`} />
+      ))}
+      <g transform={chip.placed.transform} fillRule="evenodd">
+        <path d={metal.ground + metal.power} className="metal__supply" />
+        <path d={bare + metal.ground + metal.power + metal.signal} className="metal__bare" />
+      </g>
+    </>
+  );
+}
+
 function Package({
   chip,
   metal,
+  units,
 }: {
   readonly chip: PlannedChip;
   readonly metal: TracedDie | undefined;
+  readonly units: readonly DyedUnit[];
 }) {
   const { body, die, pins } = chip.package;
   return (
@@ -51,13 +82,10 @@ function Package({
         />
       ))}
       <rect {...inset(die, -20)} rx={4} className="opened__paddle" />
-      <rect {...die} className="opened__die" />
-      {metal !== undefined && (
-        <g transform={chip.placed.transform} fillRule="evenodd">
-          <path d={metal.ground} className="metal metal--ground" />
-          <path d={metal.power} className="metal metal--power" />
-          <path d={metal.signal} className="metal metal--signal" />
-        </g>
+      {metal === undefined ? (
+        <rect {...die} className="metal__bare" />
+      ) : (
+        <DyedMetal chip={chip} metal={metal} units={units} />
       )}
       {pins.map((pin) => {
         const [from, to] = bondWire(pin);
@@ -85,6 +113,11 @@ export const PackageArt = memo(function PackageArt({
   readonly metals: readonly (TracedDie | undefined)[];
 }) {
   return plan.chips.map((chip, index) => (
-    <Package key={String(chip.package.body.x)} chip={chip} metal={metals[index]} />
+    <Package
+      key={String(chip.package.body.x)}
+      chip={chip}
+      metal={metals[index]}
+      units={plan.units}
+    />
   ));
 });

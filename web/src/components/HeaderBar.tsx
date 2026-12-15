@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode, type Ref } from "react";
 import { BarMenu, type BarMenuItem } from "./BarMenu";
 import { BuildStatus } from "./BuildControls";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -31,11 +31,17 @@ interface HeaderBarProps {
   /** Whether the Hardware panel is shown beside the console. */
   readonly hardware: boolean;
   readonly onToggleHardware: () => void;
+  /** Whether to point out the Code and Hardware switches, as nobody has put the tip away. */
+  readonly tip: boolean;
+  /** Puts the tip away for good. */
+  readonly onDismissTip: () => void;
   /** Whether the Pixel Provenance tool is on: its window open, the screen picking pixels. */
   readonly pixelTool: boolean;
   readonly onTogglePixelTool: () => void;
   /** Opens Board Paint, the editor for a traced board's reading. */
   readonly onOpenPaint: () => void;
+  /** The bar's left end, where the Hardware panel puts its breadcrumb while a part is open. */
+  readonly crumbs: Ref<HTMLDivElement>;
 }
 
 /** A spanner, for the Tools menu. */
@@ -145,7 +151,8 @@ function Opened({ dialog, button, name, onClose }: OpenedProps) {
  * The controls along the top, floating over the page: the Play and Build
  * buttons, the one that what is open belongs to joined to its name and a
  * close button; the Learn button; the keys, the Download menu once a game is
- * loaded, and the Tools menu; and, once something is open, one strip at the
+ * loaded, and the Tools menu; at the left, above the Hardware panel, its
+ * breadcrumb while a part is open; and, once something is open, one strip at the
  * right of switches for the code and the Hardware panel. They are as large as
  * Play and Build, and take turns. With nothing open the page is the Hardware
  * panel, so there is nothing to switch.
@@ -158,10 +165,14 @@ export function HeaderBar({
   onToggleCode,
   hardware,
   onToggleHardware,
+  tip,
+  onDismissTip,
   pixelTool,
   onTogglePixelTool,
   onOpenPaint,
+  crumbs,
 }: HeaderBarProps) {
+  const tipId = useId();
   const { project } = useWorkbenchState();
   const { program } = useSessionState();
   const play = <Launch dialog="play" onOpen={onOpen} />;
@@ -169,6 +180,7 @@ export function HeaderBar({
 
   return (
     <header className="app-bar">
+      <div ref={crumbs} className="app-bar__group app-bar__group--start" />
       <div className="app-bar__group app-bar__group--centre">
         {project === undefined && program !== undefined ? (
           <Opened dialog="play" button={play} name={program.romName} onClose={onClose} />
@@ -199,6 +211,7 @@ export function HeaderBar({
             <button
               type="button"
               className="toggle toggle--code"
+              aria-describedby={tip ? tipId : undefined}
               aria-pressed={code}
               onClick={onToggleCode}
             >
@@ -207,15 +220,40 @@ export function HeaderBar({
             <button
               type="button"
               className="toggle toggle--hardware"
+              aria-describedby={tip ? tipId : undefined}
               aria-pressed={hardware}
               onClick={onToggleHardware}
             >
               Hardware
             </button>
           </div>
+          {tip && <PanesTip id={tipId} onDismiss={onDismissTip} />}
         </div>
       )}
     </header>
+  );
+}
+
+interface PanesTipProps {
+  readonly id: string;
+  readonly onDismiss: () => void;
+}
+
+/**
+ * A callout under the Code and Hardware switches, its arrow pointing up at
+ * them, saying what they are for, with a button that puts it away for good.
+ */
+function PanesTip({ id, onDismiss }: PanesTipProps) {
+  return (
+    <div className="panes-tip" role="note" aria-label="Tip">
+      <p id={id}>
+        You can show the <strong className="panes-tip__code">code</strong> or the{" "}
+        <strong className="panes-tip__hardware">hardware</strong> while you play.
+      </p>
+      <button type="button" className="panes-tip__dismiss" onClick={onDismiss}>
+        Got it
+      </button>
+    </div>
   );
 }
 

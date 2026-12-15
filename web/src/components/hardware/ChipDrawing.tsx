@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ChipPlan } from "../../views/dies/chip-plan";
-import type { Box, Die } from "../../views/dies/die";
+import { piecesOf, type Box, type Die } from "../../views/dies/die";
 import { PACKAGE, runPath } from "../../views/dies/package";
 import { runInfo, type Levels } from "../../views/dies/runs";
 import { outlineOf, type TracedDie } from "../../views/dies/silicon";
@@ -18,8 +18,11 @@ export const PART = "die-part:";
 const RUN = "die-run:";
 const DIE = "die:";
 
-/** Below this many CSS pixels to a unit, a die's parts are too small to outline. */
-const FAR = 0.3;
+/** How round the corners of the clearing behind words are, as a part of their size. */
+const CLEARING = 0.3;
+
+/** The CSS pixels to a unit at which a unit starts to show its parts, their names and the lines between them, and shows them in full. */
+const CLOSE = { from: 1.1, full: 1.9 } as const;
 
 const runKey = (chip: number, pin: number) => `${RUN}${String(chip)}:${String(pin)}`;
 
@@ -39,7 +42,7 @@ function WordsOn({ words, kind }: { readonly words: Words; readonly kind: "unit"
         turned === undefined ? undefined : `rotate(-90 ${String(turned.x)} ${String(turned.y)})`
       }
     >
-      {kind === "unit" && <rect {...plate} className="chip-words__plate" />}
+      <rect {...plate} rx={title.size * CLEARING} className="chip-words__clearing" />
       <WordLine word={title} className={`chip-words__${kind}`} />
       {lines.map((line) => (
         <WordLine key={line.text} word={line} className="chip-words__line" />
@@ -103,7 +106,7 @@ const FineParts = memo(function FineParts({ plan, explain, hide, onUnit }: FineP
           data-unit={part.unit}
           role="img"
           aria-label={part.info.name}
-          className={`die-part tone--${part.tone}${part.unit === undefined ? " die-part--alone" : ""}`}
+          className={`die-part tone--${part.tone}`}
         />
       ))}
       {plan.chips.map((chip, index) =>
@@ -127,6 +130,27 @@ const FineParts = memo(function FineParts({ plan, explain, hide, onUnit }: FineP
         )),
       )}
     </g>
+  );
+});
+
+/** The lines between the parts of each unit, once close enough to want them. */
+const Dividers = memo(function Dividers({
+  plan,
+  px,
+}: {
+  readonly plan: ChipPlan;
+  readonly px: number;
+}) {
+  const shown = Math.min(1, (px - CLOSE.from) / (CLOSE.full - CLOSE.from));
+  return (
+    shown > 0 && (
+      <path
+        d={plan.units.map((unit) => unit.dividers).join("")}
+        opacity={shown}
+        aria-hidden="true"
+        className="die-dividers"
+      />
+    )
   );
 });
 
@@ -174,7 +198,8 @@ function sameCover(one: readonly Box[], other: readonly Box[], px: number): bool
 
 /**
  * The names of the fine parts and of the pins, as many as have room clear of
- * the units' words; drawn again only when the zoom or those words change.
+ * the units' words, those of parts in a unit only close up; drawn again only
+ * when the zoom or those words change.
  */
 const FineWords = memo(
   function FineWords({ plan, px, taken }: FineWordsProps) {
@@ -182,7 +207,8 @@ const FineWords = memo(
       <g aria-hidden="true" className="chip-words">
         {plan.parts.map((part) => {
           const [box] = part.boxes;
-          const words = box && nameClearOf(box, part.label, taken, px);
+          const named = part.unit === undefined || px >= CLOSE.from;
+          const words = named && box && nameClearOf(box, part.label, taken, px);
           return (
             words && (
               <g key={part.id} className={`tone--${part.tone}`}>
@@ -379,7 +405,7 @@ export function ChipDrawing<Id extends string>({
           viewBox={viewBox}
           role="group"
           aria-label={label}
-          className={`opened__live ${panZoom.className}${px < FAR ? " opened__live--far" : ""}`}
+          className={`opened__live ${panZoom.className}`}
           style={{ ...panZoom.style, "--px": px } as CSSProperties}
         >
           <DieGround plan={plan} explain={explain} hide={hide} />
@@ -407,10 +433,11 @@ export function ChipDrawing<Id extends string>({
                 aria-pressed={held === key}
                 data-block={block.id}
               >
-                <path d={outlineOf([block, ...(block.more ?? [])])} />
+                <path d={outlineOf(piecesOf(block))} />
               </g>
             );
           })}
+          <Dividers plan={plan} px={px} />
           <FineParts plan={plan} explain={explain} hide={hide} onUnit={onUnit} />
           {levels !== undefined && <PinLevels plan={plan} levels={levels} />}
           <FineLights plan={plan} metals={metals} hovered={hovered} />

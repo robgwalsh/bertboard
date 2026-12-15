@@ -6,11 +6,10 @@ import { PageDialog } from "./PageDialog";
 import { useWorkbench, useWorkbenchState } from "./workbench-context";
 
 interface BuildDialogProps {
+  /** Puts the dialog away: the cross, Escape, a press on the backdrop, or a project chosen, before it opens. */
   readonly onClose: () => void;
-  /** Called when a new project is chosen, before it opens. */
+  /** Called when a new project is chosen, before it opens, in place of `onClose`. */
   readonly onNewProject: () => void;
-  /** Called when a game made here is chosen, before its source opens. */
-  readonly onOpenGame: () => void;
 }
 
 /**
@@ -19,11 +18,7 @@ interface BuildDialogProps {
  * here included, as they come with their source. Memoised, as the page draws
  * again with every frame of a game running behind it.
  */
-export const BuildDialog = memo(function BuildDialog({
-  onClose,
-  onNewProject,
-  onOpenGame,
-}: BuildDialogProps) {
+export const BuildDialog = memo(function BuildDialog({ onClose, onNewProject }: BuildDialogProps) {
   const workbench = useWorkbench();
   const { project, saved } = useWorkbenchState();
   const picker = useProjectPicker(onClose);
@@ -64,7 +59,7 @@ export const BuildDialog = memo(function BuildDialog({
             void workbench.create("tutorial");
           }}
         />
-        <CoolGames onChoose={onOpenGame} />
+        <CoolGames onChoose={onClose} />
         {picker.input}
       </div>
     </PageDialog>
