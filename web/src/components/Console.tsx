@@ -5,6 +5,12 @@ import { Screen } from "./Screen";
 import { useSession, useSessionState } from "./session-context";
 import { useStirred } from "./use-stirred";
 
+/** A computed length in pixels, or 0 where there is none. */
+function pixels(length: string): number {
+  const value = Number.parseFloat(length);
+  return Number.isNaN(value) ? 0 : value;
+}
+
 interface ConsoleProps {
   /** Whether a click on the picture picks a pixel (the Pixel Provenance tool is on). */
   readonly picking: boolean;
@@ -13,7 +19,8 @@ interface ConsoleProps {
 /**
  * The console: its picture in a frame standing on the page, as tall as the
  * pane lets it be and as wide as that height needs (the stylesheet bounds
- * it), with its front panel under the picture. The frame is where the video
+ * it, and the frame then hugs the smaller picture), with its front panel
+ * under the picture. The frame is where the video
  * cable from the board plugs in. Full screen enlarges the whole frame: the
  * picture fills the screen and the front panel floats over its foot, shown
  * while the mouse is moving over it (`data-stirred`).
@@ -51,10 +58,13 @@ export function Console({ picking }: ConsoleProps) {
     };
   }, []);
 
+  // The frame hugs the picture, so the picture's room is the pane's height
+  // less the bench round the frame and the frame's own edge and front panel.
   useEffect(() => {
     const section = sectionRef.current;
+    const box = frameRef.current;
     const screen = screenRef.current;
-    if (section === null || screen === null) {
+    if (section === null || box === null || screen === null) {
       return;
     }
     // Apply the width on the next frame, as setting it can change the layout
@@ -63,13 +73,15 @@ export function Console({ picking }: ConsoleProps) {
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        section.style.setProperty(
-          "--fit-width",
-          `${String(pictureWidthFor(screen.clientHeight))}px`,
-        );
+        const style = getComputedStyle(section);
+        const bench = pixels(style.paddingTop) + pixels(style.paddingBottom);
+        const edges = box.offsetHeight - screen.clientHeight;
+        const room = section.clientHeight - bench - edges;
+        section.style.setProperty("--fit-width", `${String(pictureWidthFor(room))}px`);
       });
     });
-    observer.observe(screen);
+    observer.observe(section);
+    observer.observe(box);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);

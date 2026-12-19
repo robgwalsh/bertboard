@@ -74,6 +74,7 @@ use crate::cartridge::Cartridge;
 use crate::controller::{Buttons, Controller, Port};
 use crate::inspect::{ApuState, MapperState, PadState, Vectors};
 use crate::mapper::{CIRAM_LEN, CartridgeInfo, Mapper, MapperError, SaveRamError};
+use crate::picture_banks::{PictureBanks, WINDOW};
 use crate::ppu::{Ppu, VideoMemory};
 
 const RAM_LEN: usize = 2 * 1024;
@@ -166,6 +167,10 @@ pub struct Board {
     /// Bit 0 of the last `$4016` write: the strobe the controllers get at
     /// the end of the next get cycle.
     strobe_latch: bool,
+    /// The character banks this frame's lines were drawn with, for
+    /// observers.
+    #[serde(skip)]
+    picture_banks: PictureBanks,
 }
 
 impl Board {
@@ -191,6 +196,7 @@ impl Board {
             last_register: None,
             halted_at: None,
             strobe_latch: false,
+            picture_banks: PictureBanks::default(),
         })
     }
 
@@ -296,6 +302,25 @@ impl Board {
             .collect()
     }
 
+    /// The pattern tables as the banks most of this frame's lines were drawn
+    /// with map them, or as mapped now before any line has been; see
+    /// [`ChipState::picture_patterns`](crate::inspect::ChipState::picture_patterns).
+    pub(crate) fn picture_patterns(&self) -> Box<[u8]> {
+        let Some(map) = self.picture_banks.most_drawn() else {
+            return self.pattern_tables();
+        };
+        map.iter()
+            .flat_map(|&start| (start..start + WINDOW).map(|offset| self.cartridge.chr_at(offset)))
+            .collect()
+    }
+
+    /// Each OAM entry's pattern as the PPU drew it this frame; see
+    /// [`ChipState::sprite_patterns`](crate::inspect::ChipState::sprite_patterns).
+    pub(crate) fn sprite_patterns(&self) -> Box<[u8]> {
+        self.ppu
+            .sprite_patterns(|addr| self.cartridge.chr_read(addr))
+    }
+
     /// The four nametables, `$2000`–`$2FFF`, as the cartridge mirrors them now.
     pub(crate) fn nametable_view(&self) -> Box<[u8]> {
         (0x2000..0x3000)
@@ -398,20 +423,20 @@ impl Board {
         self.cartridge.nametable_index(addr)
     }
 
-    /// Splits the board into the PPU and the memory on its bus.
-    fn ppu_and_memory(&mut self) -> (&mut Ppu, VideoBus<'_>) {
-        let memory = VideoBus {
+    /// Runs the PPU `dots` dots against the memory on its bus, noting the
+    /// character banks each line is drawn with.
+    fn tick_ppu(&mut self, dots: usize) {
+        let mut memory = VideoBus {
             cartridge: &mut self.cartridge,
             nametables: &mut self.nametables,
             traffic: &mut self.video_traffic,
         };
-        (&mut self.ppu, memory)
-    }
-
-    fn tick_ppu(&mut self, dots: usize) {
-        let (ppu, mut memory) = self.ppu_and_memory();
         for _ in 0..dots {
-            ppu.tick(&mut memory);
+            self.ppu.tick(&mut memory);
+            let cartridge = &*memory.cartridge;
+            self.picture_banks.after_dot(self.ppu.beam(), || {
+                std::array::from_fn(|window| cartridge.chr_offset(window_address(window)))
+            });
         }
     }
 
@@ -575,6 +600,11 @@ struct VideoBus<'a> {
     cartridge: &'a mut Mapper,
     nametables: &'a mut [u8; CIRAM_LEN],
     traffic: &'a mut VideoTraffic,
+}
+
+/// The first address of pattern-table window `window`.
+fn window_address(window: usize) -> u16 {
+    u16::try_from(window * WINDOW).unwrap_or_default()
 }
 
 /// Where each nametable's attribute table starts, as an offset within it.

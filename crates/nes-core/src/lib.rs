@@ -22,6 +22,7 @@ pub mod inspect;
 mod mapper;
 pub mod nes;
 pub mod palette;
+mod picture_banks;
 pub mod ppu;
 mod state;
 

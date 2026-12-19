@@ -49,6 +49,7 @@
 
 mod address;
 mod background;
+mod drawn;
 mod io_bus;
 mod pins;
 mod provenance;
@@ -61,6 +62,7 @@ use std::fmt;
 use crate::inspect::PpuState;
 use address::VramAddress;
 use background::Background;
+use drawn::DrawnSprites;
 use io_bus::IoBus;
 use pins::{AddressSteps, DataReader, DataStep, DataWriter, Pins};
 use registers::{Control, Mask, Status};
@@ -213,6 +215,10 @@ pub struct Ppu {
     probe: Option<(u8, u8)>,
     #[serde(skip)]
     probed: Option<PixelOrigin>,
+    /// The pattern rows each OAM entry was drawn with this frame, for
+    /// observers.
+    #[serde(skip)]
+    drawn: DrawnSprites,
 }
 
 impl Ppu {
@@ -253,6 +259,7 @@ impl Ppu {
             frame: Frame::new(),
             probe: None,
             probed: None,
+            drawn: DrawnSprites::default(),
         }
     }
 
@@ -335,6 +342,21 @@ impl Ppu {
                 .filter_map(SpriteUnit::index)
                 .collect(),
         }
+    }
+
+    /// Each OAM entry's pattern as it was drawn this frame, rows not drawn
+    /// as `peek` reads them now, laid out as [`ChipState::sprite_patterns`]
+    /// says.
+    ///
+    /// [`ChipState::sprite_patterns`]: crate::inspect::ChipState::sprite_patterns
+    pub(crate) fn sprite_patterns(&self, peek: impl Fn(u16) -> u8) -> Box<[u8]> {
+        let table = if self.control.contains(Control::SPRITE_TABLE) {
+            0x1000
+        } else {
+            0
+        };
+        let tall = self.control.contains(Control::TALL_SPRITES);
+        self.drawn.patterns(&self.oam, tall, table, peek)
     }
 
     /// Where the beam is now, and whether the PPU is rendering.
@@ -651,6 +673,7 @@ impl Ppu {
                     self.status
                         .remove(Status::VBLANK | Status::SPRITE_ZERO_HIT | Status::SPRITE_OVERFLOW);
                     self.warmed_up = true;
+                    self.drawn.clear();
                 }
                 self.render_dot(memory);
             }
@@ -818,6 +841,15 @@ impl Ppu {
             7 => {
                 let high = self.bus_read(pattern_address + 8, memory);
                 let source = self.evaluator.source(slot);
+                if present {
+                    let tall = self.control.contains(Control::TALL_SPRITES);
+                    self.drawn.keep(
+                        source,
+                        pattern_address,
+                        tall,
+                        [self.sprite_pattern_low, high],
+                    );
+                }
                 if let Some(unit) = self.sprites.units.get_mut(slot) {
                     unit.load(
                         self.sprite_entry,
@@ -1351,6 +1383,27 @@ mod tests {
         assert_eq!((sprite.palette, sprite.colour), (1, 1));
         assert_eq!(origin.palette[0x09], 0x27);
         assert_eq!(ppu.frame().pixels()[19 * WIDTH + 43], 0x16);
+    }
+
+    #[test]
+    fn sprites_are_shown_with_the_rows_they_were_drawn_with() {
+        let (mut ppu, mut memory) = tile_and_sprite(0);
+        let start = ppu.frames;
+        while ppu.frames < start + 2 {
+            ppu.tick(&mut memory);
+        }
+        // Below the sprite, the game switches its tile's bank for another.
+        run_to(&mut ppu, &mut memory, 100, 0);
+        memory.0[0x0020..0x0030].fill(0xEE);
+        run_to(&mut ppu, &mut memory, VBLANK_LINE, 2);
+        let patterns = ppu.sprite_patterns(|addr| memory.peek(addr));
+        assert_eq!(patterns[6..8], [0x10, 0x00], "row 3 as it was drawn");
+        assert_eq!(patterns[16..32], [0; 16], "an 8×8 sprite has no more rows");
+
+        // In the next frame's rendering, the rows are the new bank's.
+        run_to(&mut ppu, &mut memory, 100, 0);
+        let patterns = ppu.sprite_patterns(|addr| memory.peek(addr));
+        assert_eq!(patterns[6..8], [0xEE, 0xEE]);
     }
 
     #[test]

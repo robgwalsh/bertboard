@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { Exhibit } from "../explorer";
 import { controllerFrame } from "../views/controller-model";
 import { Credits, Scoreboard } from "./Credits";
+import type { Tour } from "./hardware/BoardLights";
 import { HardwarePanel, type HardwareInspector, type PadsState } from "./hardware/HardwarePanel";
 import { useSession } from "./session-context";
 
@@ -10,6 +11,9 @@ interface ExplorerProps {
   readonly exhibit: Exhibit;
   /** Offers the games to open, from the empty cartridge slot. */
   readonly onFillSlot: () => void;
+  /** The signal tour, as the Hardware panel takes it. */
+  readonly tour: Tour | undefined;
+  readonly onTour: (tour: Tour | undefined) => void;
 }
 
 /**
@@ -19,7 +23,7 @@ interface ExplorerProps {
  * dialog. No data flows, so there is nothing to pause or select; every part
  * can still be opened. The credits links float over its bottom left corner.
  */
-export function Explorer({ exhibit, onFillSlot }: ExplorerProps) {
+export function Explorer({ exhibit, onFillSlot, tour, onTour }: ExplorerProps) {
   const session = useSession();
   const { snapshot } = exhibit;
   // The console never runs, so its chips are always as the snapshot holds them.
@@ -50,6 +54,8 @@ export function Explorer({ exhibit, onFillSlot }: ExplorerProps) {
         selected={undefined}
         idle
         onFillSlot={onFillSlot}
+        tour={tour}
+        onTour={onTour}
         corner={
           <p className="credits-links">
             <Credits /> · <Scoreboard />

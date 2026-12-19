@@ -215,10 +215,6 @@ const CHIP = "M8 8h8v8H8zM10 8V4M14 8V4M10 20v-4M14 20v-4M8 10H4M8 14H4M20 10h-4
 export const PAD_ICON =
   "M5 7h14a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM7 10.5v3M5.5 12h3M15 13h.01M18 11h.01";
 
-/** A path with a stop at each end, for the signal tour's switch. */
-export const TOUR_ICON =
-  "M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 17h5V7h5";
-
 /** A switch beside the zoom keys, in a strip of its own, lit while on. */
 export function ZoomSwitch({
   on,

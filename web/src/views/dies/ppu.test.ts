@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AccessKind } from "../../trace/events";
 import type { CycleAt } from "./die";
-import { beamPhase, loopy, ppuBlocksUsed, scrollOrigin, sprites } from "./ppu";
+import { beamPhase, loopy, ppuBlocksUsed, scrollOrigin, spriteText, sprites } from "./ppu";
 
 function at(scanline: number, dot: number, kind: number = AccessKind.Read, addr = 0x8000): CycleAt {
   return { index: 0, kind, addr, data: 0, scanline, dot, rendering: true, instruction: undefined };
@@ -53,6 +53,22 @@ describe("the PPU", () => {
     oam.set([0x20, 0x41, 0b1110_0010, 0x80], 4);
     const [first, second] = sprites(oam);
     expect(first?.hidden).toBe(true);
-    expect(second).toEqual({ index: 1, x: 0x80, y: 0x20, hidden: false });
+    expect(second).toEqual({
+      index: 1,
+      x: 0x80,
+      y: 0x20,
+      hidden: false,
+      tile: 0x41,
+      palette: 2,
+      behind: true,
+      flipX: true,
+      flipY: true,
+    });
+    expect(second && spriteText(second)).toBe(
+      "Sprite 1, at 128, 33: tile $41, palette 2, mirrored, upside down, behind the background.",
+    );
+    expect(first && spriteText(first)).toBe(
+      "Sprite 0, parked below the picture: tile $FF, palette 3, mirrored, upside down, behind the background.",
+    );
   });
 });

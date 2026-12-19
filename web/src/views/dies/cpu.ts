@@ -290,6 +290,52 @@ function registerGroups(
   };
 }
 
+/** One of the 6502's registers in `cpuRegisterTable`: its name, its value and what it holds. */
+export interface CpuRegisterRow {
+  readonly name: string;
+  readonly value: string;
+  readonly holds: string;
+}
+
+/**
+ * The 6502's six registers as a table: each one's value now (as it was
+ * `before` the instruction too, where that changed it) and what it holds
+ * now, the program counter by its label where `name` knows one.
+ */
+export function cpuRegisterTable(
+  cpu: CpuState,
+  before: Registers | undefined,
+  name: NamePlace,
+  banks: BankWindows,
+): readonly CpuRegisterRow[] {
+  const label = name(codePlace(cpu.pc, banks));
+  const set = FLAGS.filter(
+    ([letter], index) => letter !== "-" && letter !== "B" && bit(cpu.p, 7 - index),
+  )
+    .map(([letter]) => letter)
+    .join(" ");
+  return [
+    { name: "A", value: change(before?.a, cpu.a, 2), holds: `accumulator: ${String(cpu.a)}` },
+    { name: "X", value: change(before?.x, cpu.x, 2), holds: `index: ${String(cpu.x)}` },
+    { name: "Y", value: change(before?.y, cpu.y, 2), holds: `index: ${String(cpu.y)}` },
+    {
+      name: "S",
+      value: change(before?.s, cpu.s, 2),
+      holds: `stack pointer: the next free byte is ${dollar(0x100 + cpu.s, 4)}`,
+    },
+    {
+      name: "PC",
+      value: change(before?.pc, cpu.pc, 4),
+      holds: label === undefined ? "the next instruction" : `the next instruction, in ${label}`,
+    },
+    {
+      name: "P",
+      value: `${change(before?.p, cpu.p, 2)} ${flagString(cpu.p)}`,
+      holds: set === "" ? "flags: none set" : `flags set: ${set}`,
+    },
+  ];
+}
+
 /** The last value the frame wrote to `addr`, if it wrote one. */
 function lastWrite(snapshot: FrameSnapshot, addr: number, until: number): number | undefined {
   const { events } = snapshot;

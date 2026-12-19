@@ -10,19 +10,22 @@ interface PatternTablesProps {
   readonly palette: readonly Rgb[];
 }
 
-/** The tiles the PPU sees: both pattern tables through the banks switched in, in the first background palette. */
+/**
+ * The tiles the PPU sees: both pattern tables through the banks most of the
+ * picture was drawn with, in the first background palette.
+ */
 export function PatternTables({ chips, palette }: PatternTablesProps) {
   const colours = paletteColours(chips.ppu.palette, 0, palette);
   return (
     <section className="registers-table" aria-label="Pattern tables">
-      <h3 className="registers-table__title">Pattern tables, as mapped now</h3>
+      <h3 className="registers-table__title">Pattern tables, as the picture was drawn</h3>
       <div className="pattern-tables">
         {[0, 1].map((table) => (
           <figure key={table} className="pattern-tables__table">
             <PixelCanvas
               width={TABLE_SIZE}
               height={TABLE_SIZE}
-              pixels={drawPatternTable(chips.patterns, table, colours)}
+              pixels={drawPatternTable(chips.picturePatterns, table, colours)}
               label={`Pattern table ${dollar(table * 0x1000, 4)}`}
             />
             <figcaption>{dollar(table * 0x1000, 4)}</figcaption>

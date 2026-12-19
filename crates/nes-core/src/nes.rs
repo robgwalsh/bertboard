@@ -131,6 +131,8 @@ impl<B: Bus + AsRef<Board> + AsMut<Board>> Nes<B> {
             ram: board.ram().into(),
             nametables: board.nametable_view(),
             patterns: board.pattern_tables(),
+            picture_patterns: board.picture_patterns(),
+            sprite_patterns: board.sprite_patterns(),
             vectors: board.vectors(),
         }
     }

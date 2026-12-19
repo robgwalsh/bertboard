@@ -120,26 +120,14 @@ entry links its sources.
 - <https://github.com/mamedev/mame/blob/master/hash/nes.xml>
 - <http://fms.komkon.org/iNES/>
 
-### Tricks' sources
+### Gorlorn's sprite swap
 
-The Learn dialog's Tricks describe what commercial games did about the
-console's limits. Beyond the NESdev wiki (above all its pages on games that
-are tricky to emulate, sprite overflow, sprite size, the MMC2, the MMC3 and
-the APU's sample channel) they draw on threads of the NESdev forum, where
-rainwarrior traced Rad Racer's road and members listed the games that draw
-characters as background; on Wikipedia's articles on the games; on Nintendo's
-*Iwata Asks* interview with Super Mario Bros.' developers; and on Mark Moxon's
-annotated disassembly of Elite. The hardware rules that Gorlorn's sprite swap
-follows (when rendering can be switched off without corrupting sprites, the
-backdrop override, the MMC3 counter with rendering off) are from the wiki's
-Errata, PPU palettes and MMC3 pages. Facts only, in our own words; each trick
-links its sources.
+The hardware rules that Gorlorn's sprite swap follows (when rendering can be
+switched off without corrupting sprites, the backdrop override, the MMC3
+counter with rendering off) are from the NESdev wiki's Errata, PPU palettes
+and MMC3 pages.
 
-- <https://www.nesdev.org/wiki/Tricky-to-emulate_games>
 - <https://www.nesdev.org/wiki/Errata>
-- <https://nesdev.nes.science/> (the forum's archive)
-- <https://www.nintendo.co.uk/Iwata-Asks/Super-Mario-Bros-25th-Anniversary/>
-- <https://elite.bbcelite.com/>
 
 ### Rodrigo Copetti: *NES Architecture*
 

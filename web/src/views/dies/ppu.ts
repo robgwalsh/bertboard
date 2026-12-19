@@ -258,7 +258,7 @@ export function ppuGroups(ppu: PpuState): Record<"port" | "scroll", RegisterGrou
   };
 }
 
-/** A sprite of OAM: where it is on the picture. */
+/** A sprite of OAM: where it is on the picture, and how it is drawn there. */
 export interface Sprite {
   readonly index: number;
   readonly x: number;
@@ -266,14 +266,50 @@ export interface Sprite {
   readonly y: number;
   /** Whether it is parked below the picture, which is how games hide one. */
   readonly hidden: boolean;
+  /** Its tile number, as OAM holds it: for 8 × 16 sprites, bit 0 picks the pattern table. */
+  readonly tile: number;
+  /** Which of the four sprite palettes it is drawn in. */
+  readonly palette: number;
+  /** Whether the background's opaque pixels are drawn over it. */
+  readonly behind: boolean;
+  /** Whether it is mirrored left to right. */
+  readonly flipX: boolean;
+  /** Whether it is turned upside down: for 8 × 16 sprites, both tiles, swapping them. */
+  readonly flipY: boolean;
 }
 
-/** OAM's 64 sprites. */
+/** OAM's 64 sprites: each four bytes, Y, tile, attributes and X. */
 export function sprites(oam: Uint8Array): Sprite[] {
   return Array.from({ length: 64 }, (_, index) => {
     const y = oam[index * 4] ?? 0;
-    return { index, x: oam[index * 4 + 3] ?? 0, y, hidden: y >= 0xef };
+    const attributes = oam[index * 4 + 2] ?? 0;
+    return {
+      index,
+      x: oam[index * 4 + 3] ?? 0,
+      y,
+      hidden: y >= 0xef,
+      tile: oam[index * 4 + 1] ?? 0,
+      palette: bits(attributes, 1, 0),
+      behind: bit(attributes, 5),
+      flipX: bit(attributes, 6),
+      flipY: bit(attributes, 7),
+    };
   });
+}
+
+/** What OAM says of `sprite`, in words. */
+export function spriteText(sprite: Sprite): string {
+  const how = [
+    `tile ${dollar(sprite.tile, 2)}`,
+    `palette ${String(sprite.palette)}`,
+    sprite.flipX && "mirrored",
+    sprite.flipY && "upside down",
+    sprite.behind && "behind the background",
+  ].filter((part) => part !== false);
+  const where = sprite.hidden
+    ? "parked below the picture"
+    : `at ${String(sprite.x)}, ${String(sprite.y + 1)}`;
+  return `Sprite ${String(sprite.index)}, ${where}: ${how.join(", ")}.`;
 }
 
 /** What the PPU view needs. */

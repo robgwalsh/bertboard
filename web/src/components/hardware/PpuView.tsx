@@ -1,6 +1,6 @@
 import type { PpuState } from "../../chip-state";
 import type { Rgb } from "../../emulator";
-import { bit, dollar } from "../../views/dies/die";
+import { dollar } from "../../views/dies/die";
 import { PPU_PLAN } from "../../views/dies/ppu-floorplan";
 import {
   PRE_RENDER_LINE,
@@ -9,11 +9,11 @@ import {
   phaseText,
   ppuDie,
   ppuGroups,
-  sprites,
   type PpuBlock,
 } from "../../views/dies/ppu";
 import { ppuLevels } from "../../views/dies/runs";
 import type { ChipViewProps } from "./chip-view";
+import { ObjectMemory } from "./ObjectMemory";
 import { OpenedChip } from "./OpenedChip";
 import { Registers } from "./Registers";
 
@@ -48,36 +48,6 @@ function BeamDiagram({ scanline, dot }: { readonly scanline: number; readonly do
       <line x1="0" y1={scanline} x2={DOTS} y2={scanline} className="beam__cross" />
       <circle cx={dot} cy={scanline} r="5" className="beam__spot" />
     </svg>
-  );
-}
-
-/** The sprites in OAM where they are on the picture, those on the beam's line marked. */
-function SpriteMap({ ppu }: { readonly ppu: PpuState }) {
-  const onLine = new Set(ppu.lineSprites);
-  const height = bit(ppu.control, 5) ? 16 : 8;
-  const shown = sprites(ppu.oam).filter((sprite) => !sprite.hidden);
-  const about = `${String(shown.length)} of 64 sprites on the picture`;
-  return (
-    <figure className="sprite-map">
-      <svg viewBox="0 0 256 240" role="img" aria-label={about}>
-        <rect width="256" height="240" className="sprite-map__picture" />
-        {shown.map((sprite) => (
-          <rect
-            key={sprite.index}
-            x={sprite.x}
-            y={sprite.y + 1}
-            width="8"
-            height={height}
-            className={
-              onLine.has(sprite.index)
-                ? "sprite-map__sprite sprite-map__sprite--line"
-                : "sprite-map__sprite"
-            }
-          />
-        ))}
-      </svg>
-      <figcaption>{about}</figcaption>
-    </figure>
   );
 }
 
@@ -136,7 +106,13 @@ export function PpuView({ snapshot, traffic, chips, cycle, inspector, tips }: Ch
           case "scroll":
             return <Registers group={groups[unit]} only={only} />;
           case "oam":
-            return <SpriteMap ppu={ppu} />;
+            return (
+              <ObjectMemory
+                ppu={ppu}
+                spritePatterns={chips.spritePatterns}
+                palette={inspector.palette}
+              />
+            );
           case "palette":
             return <PaletteSwatches ppu={ppu} colours={inspector.palette} />;
           case "video":

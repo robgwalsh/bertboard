@@ -1354,6 +1354,12 @@ kbd {
   --others: 720px;
 }
 
+/* Beside the Hardware panel the console takes half the width, until its
+   picture is as big as the pane's height allows; the board has the rest. */
+.workspace--cabled {
+  --others: 50cqw;
+}
+
 /* Nothing beside the console: it stands in the middle of the page. */
 .workspace--alone {
   --others: 0px;
@@ -1372,12 +1378,13 @@ kbd {
 
 /* The console: its picture in a frame standing on the pegboard, as tall as
    the pane allows and as wide as that height needs (--fit-width, measured
-   by the Console), within bounds. When the bounds are narrower, the picture
-   sits in the middle of the frame's black. */
+   by the Console), within bounds. When the bounds are narrower, the frame
+   hugs the smaller picture, in the middle of the pane's height. */
 .console {
   display: flex;
   box-sizing: border-box;
   flex-direction: column;
+  justify-content: center;
   width: clamp(
     280px,
     calc(var(--fit-width, 512px) + 2 * (var(--bench) + var(--bezel))),
@@ -1389,7 +1396,7 @@ kbd {
 .console__frame {
   position: relative;
   display: flex;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   flex-direction: column;
   min-height: 0;
   padding: calc(var(--bezel) - 1px);
@@ -1401,9 +1408,10 @@ kbd {
 
 .console__screen {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   align-items: center;
   min-height: 0;
+  overflow: hidden;
   background: #000;
 }
 
@@ -3015,26 +3023,38 @@ kbd {
   stroke-linecap: round;
 }
 
+/* A wire is a fine line in its bus's colour; the frame's traffic runs along
+   it as short pulses of light, brighter and quicker the busier it is. */
 .xray__trace {
-  stroke-width: 3;
-  opacity: 0.16;
+  stroke-width: 1.4;
+  opacity: 0.4;
 }
 
 .xray__flow {
-  stroke-width: calc(2px + 3px * var(--level));
-  stroke-dasharray: 3 9;
-  opacity: var(--level);
+  stroke-width: calc(1.4px + 1px * var(--level));
+  stroke-dasharray: 8 32;
+  opacity: calc(0.45 + 0.55 * var(--level));
   animation: flow var(--flow-seconds) linear infinite;
 }
 
 .xray__lit {
-  stroke-width: 7;
-  opacity: 0.55;
+  stroke-width: 3;
+  opacity: 0.9;
+}
+
+/* The violet of the sound wire is dark beside the board's green: lighter, and
+   its line less faint. */
+.xray__wire.tone--apu {
+  --tone: #c8b8ff;
+}
+
+.xray__wire.tone--apu .xray__trace {
+  opacity: 0.6;
 }
 
 @keyframes flow {
   to {
-    stroke-dashoffset: -24;
+    stroke-dashoffset: -40;
   }
 }
 
@@ -3980,6 +4000,10 @@ kbd {
   white-space: nowrap;
 }
 
+.registers-table__value {
+  white-space: nowrap;
+}
+
 .registers-table__range {
   white-space: nowrap;
 }
@@ -4013,6 +4037,38 @@ kbd {
 .sprite-map__sprite--line {
   fill: color-mix(in srgb, var(--amber) 40%, transparent);
   stroke: var(--amber);
+}
+
+.sprite-map__sprite--pointed {
+  fill: color-mix(in srgb, var(--text) 45%, transparent);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+/* OAM: the sprites as drawn, in OAM's order, beside where they are. */
+.oam {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  align-items: start;
+  max-width: 560px;
+}
+
+.oam__sheet {
+  width: min(100%, 234px);
+  margin: 0;
+}
+
+/* Twice as tall, so drawn at two thirds of the size. */
+.oam__sheet--tall {
+  width: min(100%, 156px);
+}
+
+.oam__sheet figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
 }
 
 .beam-row {
@@ -4478,19 +4534,26 @@ kbd {
   }
 }
 
-/* The dock: the same explanations down the right of the window, where the
-   Hardware panel has the page to itself. The page makes room for it. */
+/* The dock: the same explanations in a panel down the window's right, on
+   the home page and beside a game, the page making room for it and for the
+   rail it folds to. */
 :root {
-  --dock: clamp(340px, 25vw, 460px);
+  --dock-right: clamp(340px, 25vw, 460px);
+  --dock-rail: 30px;
 }
 
-body:has(> .part-dock) .app {
-  margin-right: var(--dock);
+body:has(> .part-dock--right) .app {
+  margin-right: var(--dock-right);
+}
+
+body:has(> .part-dock--right.part-dock--folded) .app {
+  margin-right: var(--dock-rail);
 }
 
 .part-dock {
   --part-tone: var(--muted);
   --edge: oklch(from var(--part-tone) max(l, 0.62) c h);
+  --pad: 22px;
 
   position: fixed;
   inset: 0 0 0 auto;
@@ -4498,12 +4561,16 @@ body:has(> .part-dock) .app {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: var(--dock);
+  width: var(--dock-right);
   border-left: 1px solid var(--line-strong);
   background: var(--panel);
   container-type: inline-size;
   font-size: 14px;
   line-height: 21px;
+}
+
+.part-dock--right.part-dock--folded {
+  width: var(--dock-rail);
 }
 
 .part-dock p {
@@ -4513,8 +4580,79 @@ body:has(> .part-dock) .app {
 .part-dock__about {
   flex: 1;
   min-height: 0;
-  padding: 22px 22px 16px;
+  padding: var(--pad) var(--pad) 16px;
   overflow: auto;
+}
+
+/* Folds the dock to its rail: a chevron in a corner, pointing the way the
+   dock will go. Folded, the whole rail is the button, and names the part
+   pointed at along its length. */
+.part-dock__fold {
+  position: absolute;
+  top: calc(var(--pad) - 6px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.part-dock--right .part-dock__fold {
+  left: 8px;
+}
+
+.part-dock__fold:hover,
+.part-dock__fold:focus-visible {
+  background: var(--line);
+  color: var(--text);
+}
+
+.part-dock__fold svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.part-dock--right:not(.part-dock--folded) .part-dock__fold svg {
+  transform: rotate(180deg);
+}
+
+/* The right dock's chevron is in its corner by the page, where the tab starts. */
+.part-dock--right:not(.part-dock--folded) .tooltip__tab {
+  padding-left: 26px;
+}
+
+.part-dock--folded .part-dock__fold {
+  inset: 0;
+  width: auto;
+  height: auto;
+  padding: 14px 0;
+  border-radius: 0;
+}
+
+.part-dock__rail {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--edge);
+  font: 700 12px/18px var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  writing-mode: vertical-rl;
 }
 
 .part-dock .tooltip__tab {
@@ -4634,7 +4772,7 @@ body:has(> .part-dock) .app {
 .part-dock__foot {
   box-sizing: border-box;
   min-height: 61px;
-  padding: 12px 22px;
+  padding: 12px var(--pad);
   border-top: 1px solid var(--line);
   color: var(--faint);
   font-size: 12px;
@@ -5331,9 +5469,9 @@ body:has(> .part-dock) .app {
   background: var(--text);
 }
 
-/* A dialog laid over the page, with a red cross at its top right: Play, the
-   libraries and Tricks over most of the screen, what they hold scrolling
-   under the cross; Build and Learn only as big as their choices. */
+/* A dialog laid over the page, with a red cross at its top right: Play and the
+   libraries over most of the screen, what they hold scrolling under the
+   cross; Build and Learn only as big as their choices. */
 .page-dialog {
   box-sizing: border-box;
   max-width: none;
@@ -5366,8 +5504,8 @@ body:has(> .part-dock) .app {
 }
 
 /* The Board Library: every board, a row each, by who made it; each row
-   opens the board's page on the NESdev wiki. Tricks and the Instruction
-   Library are laid out as it is. */
+   opens the board's page on the NESdev wiki. The Instruction Library is
+   laid out as it is. */
 .library {
   --tone: var(--pink);
 
@@ -5412,11 +5550,6 @@ body:has(> .part-dock) .app {
   width: min(1100px, 100%);
 }
 
-/* A case study's page has no fixed top of its own: its scroll starts below the close button. */
-.library--page {
-  padding-top: 52px;
-}
-
 .library__head {
   display: flex;
   flex-wrap: wrap;
@@ -5424,32 +5557,10 @@ body:has(> .part-dock) .app {
   gap: 12px 20px;
 }
 
-.library__head h2,
-.board-page__header h2 {
+.library__head h2 {
   margin: 0 0 12px;
   color: var(--tone);
   font: 700 26px var(--sans);
-}
-
-.board-page__prose p {
-  margin: 0 0 12px;
-  color: var(--text);
-  font-size: 15px;
-  line-height: 24px;
-}
-
-.board-page__sources {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.board-page__sources ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-
-.board-page__sources a {
-  color: var(--amber);
 }
 
 .library__head h2 {
@@ -5504,43 +5615,6 @@ body:has(> .part-dock) .app {
   margin: -8px 0 0;
 }
 
-.library__cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A board: its drawing, name, maker and badges over its summary. */
-.board-card__open {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  width: 100%;
-  height: 100%;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--inset);
-  text-align: left;
-}
-
-.board-card__open:hover:not(:disabled) {
-  border-color: var(--tone);
-}
-
-.board-card__name {
-  color: var(--text);
-  font: 700 16px var(--sans);
-}
-
-.board-card__summary {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
-}
-
 .board-badges {
   display: flex;
   flex-wrap: wrap;
@@ -5570,50 +5644,6 @@ body:has(> .part-dock) .app {
   border-color: var(--amber);
   background: color-mix(in srgb, var(--amber) 16%, transparent);
   color: var(--amber);
-}
-
-/* One board's page. */
-.board-page {
-  display: grid;
-  gap: 22px;
-}
-
-.board-page__crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.board-page__back {
-  min-height: 26px;
-  border-color: var(--tone);
-  color: var(--tone);
-}
-
-.board-page__header {
-  display: grid;
-  gap: 6px;
-}
-
-.board-page__header h2 {
-  margin: 0;
-}
-
-.board-page__summary {
-  margin: 4px 0 0;
-  font-size: 17px;
-  line-height: 26px;
-}
-
-.board-page__prose h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-}
-
-.board-page__prose {
-  max-width: 760px;
 }
 
 .about-board {
@@ -6201,128 +6231,6 @@ body:has(> .part-dock) .app {
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 3px;
-}
-
-/* A trick: its name, the games it is known from, the limit, then how. */
-.tricks {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trick {
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel);
-}
-
-.trick h4 {
-  margin: 0 0 6px;
-  color: var(--tone);
-  font: 700 17px var(--sans);
-}
-
-.trick p {
-  max-width: 760px;
-  margin: 0 0 10px;
-  color: var(--text);
-  font-size: 15px;
-  line-height: 24px;
-}
-
-.trick .trick__limit {
-  color: var(--amber);
-}
-
-.trick__games {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-}
-
-.trick__game {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.trick__credit {
-  color: var(--muted);
-}
-
-/* A case study's map of a frame: its bands of lines, each as tall as its
-   share of the picture, and never too short for its name. */
-.frame-map {
-  max-width: 760px;
-  margin: 0;
-}
-
-.frame-map__bands {
-  display: flex;
-  flex-direction: column;
-  height: 420px;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  list-style: none;
-}
-
-.frame-map__band {
-  display: grid;
-  grid-template-columns: 110px 90px 1fr;
-  flex-basis: 0;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 14px;
-  font-size: 13px;
-}
-
-.frame-map__band--sky {
-  background: var(--inset);
-}
-
-.frame-map__band--bar {
-  background: var(--pink);
-  color: var(--ink);
-}
-
-.frame-map__band--grid {
-  background: color-mix(in srgb, var(--pink) 14%, var(--inset));
-}
-
-.frame-map__lines {
-  font-family: var(--mono);
-}
-
-.frame-map__label {
-  font-weight: 700;
-}
-
-.frame-map figcaption,
-.study__table caption {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: left;
-}
-
-.study__table caption {
-  margin: 0 0 6px;
-  caption-side: top;
-}
-
-.study__table tbody th {
-  font-weight: 400;
-  text-align: left;
 }
 
 /* Board Paint: the editor for a traced board's reading, over the whole

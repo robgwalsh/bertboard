@@ -228,6 +228,22 @@ export interface ChipState {
   readonly nametables: Uint8Array;
   /** The pattern tables, `$0000`–`$1FFF`, as mapped then. */
   readonly patterns: Uint8Array;
+  /**
+   * The pattern tables as the banks most of the frame's lines up to then
+   * were drawn with map them, or as mapped then before any line was drawn.
+   * A game can switch banks partway down the frame, for a status bar, so
+   * these are the tiles the picture came from where `patterns` can show
+   * others.
+   */
+  readonly picturePatterns: Uint8Array;
+  /**
+   * Each OAM entry's pattern as the PPU drew it in the frame up to then, 32
+   * bytes each in OAM's order: its 16 rows' two bitplanes (low, high), top
+   * to bottom before flipping, 8 × 8 sprites leaving the last 8 rows clear.
+   * A game can switch banks partway down the frame, so these can differ
+   * from `patterns`; rows not drawn are as mapped then.
+   */
+  readonly spritePatterns: Uint8Array;
   readonly vectors: Vectors;
 }
 

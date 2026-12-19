@@ -57,7 +57,7 @@ export const BOARD_INFO: PartInfo = {
   name: "The NES's mainboard",
   part: "NES-CPU-07",
   paragraphs: [
-    "The main circuit board of the NES-001, the Nintendo Entertainment System sold in North America.",
+    "The main circuit board of the NES-001, the front loading version sold in North America.",
     "The board came in versions numbered NES-CPU-01 to NES-CPU-11, revised to reduce costs while maintaining the same functionality. This one is from the middle of the run, made from about 1988 to 1990.",
   ],
   facts: [

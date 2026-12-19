@@ -4,14 +4,23 @@
  * no imports, like the failure page, so the app's code is never fetched.
  */
 
+/** What the browser says of the device: `navigator`'s fields of the same names. */
+export interface Device {
+  readonly userAgent: string;
+  readonly maxTouchPoints: number;
+}
+
 /**
- * Whether the device is a phone or tablet: none of its pointers is fine
- * (a mouse, trackpad or stylus), only touch.
- *
- * @param matches whether a media query matches: `matchMedia(query).matches`
+ * Whether the device is a phone or tablet, by what its browser calls it:
+ * Android, an iPhone, iPad or iPod, or a Mac that can be touched, which is how
+ * an iPad asks for desktop pages. Not by its pointers: desktops with a touch
+ * screen, or reached through remote desktop, can report none that is fine.
  */
-export function isMobile(matches: (query: string) => boolean): boolean {
-  return !matches("(any-pointer: fine)");
+export function isMobile({ userAgent, maxTouchPoints }: Device): boolean {
+  return (
+    /Android|iPhone|iPad|iPod/u.test(userAgent) ||
+    (userAgent.includes("Macintosh") && maxTouchPoints > 1)
+  );
 }
 
 /** Replaces everything in `root` with the message that there is no mobile version. */

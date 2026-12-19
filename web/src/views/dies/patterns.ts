@@ -1,8 +1,10 @@
 /**
- * Pictures of the PPU's memory: the pattern tables as tiles, and the
- * nametables as the PPU would draw them, each as RGBA for a canvas.
+ * Pictures of the PPU's memory: the pattern tables as tiles, the
+ * nametables as the PPU would draw them, and OAM's sprites, each as RGBA
+ * for a canvas.
  *
  * - https://www.nesdev.org/wiki/PPU_pattern_tables
+ * - https://www.nesdev.org/wiki/PPU_OAM
  * - https://www.nesdev.org/wiki/PPU_nametables
  * - https://www.nesdev.org/wiki/PPU_attribute_tables
  */
@@ -30,11 +32,11 @@ export function patternPixel(
   return ((low >> shift) & 1) | (((high >> shift) & 1) << 1);
 }
 
-function put(rgba: Uint8ClampedArray, offset: number, colour: Rgb): void {
+function put(rgba: Uint8ClampedArray, offset: number, colour: Rgb, alpha = 255): void {
   rgba[offset] = colour[0];
   rgba[offset + 1] = colour[1];
   rgba[offset + 2] = colour[2];
-  rgba[offset + 3] = 255;
+  rgba[offset + 3] = alpha;
 }
 
 /** Pattern table `table` as a 128 × 128 RGBA picture, its colours 0–3 drawn as `colours`. */
@@ -125,5 +127,85 @@ export function drawNametables(
       rgba.set(screen.subarray(from, from + SCREEN_WIDTH * 4), ((top + y) * width + left) * 4);
     }
   }
+  return rgba;
+}
+
+/** What `drawSprites` needs of a sprite: its tile, palette and flips, and whether it is parked off the picture. */
+export interface SpriteLook {
+  readonly tile: number;
+  readonly palette: number;
+  readonly flipX: boolean;
+  readonly flipY: boolean;
+  readonly hidden: boolean;
+}
+
+/** Pixels between two sprites' cells in `drawSprites`' picture. */
+export const SPRITE_GUTTER = 2;
+/** Sprites to a row of `drawSprites`' picture, and rows of them. */
+const SHEET_SIDE = 8;
+/** How opaque the sprites parked below the picture are drawn, of 255. */
+const FAINT = 70;
+
+/** The size of `drawSprites`' picture: 8 × 8 sprites, or 8 × 16 (`tall`). */
+export function spriteSheetSize(tall: boolean): {
+  readonly width: number;
+  readonly height: number;
+} {
+  const span = (cell: number) => SHEET_SIDE * cell + (SHEET_SIDE - 1) * SPRITE_GUTTER;
+  return { width: span(8), height: span(tall ? 16 : 8) };
+}
+
+/** Which sprite's cell pixel (`x`, `y`) of `drawSprites`' picture is in, or undefined for the gutters. */
+export function spriteAt(x: number, y: number, tall: boolean): number | undefined {
+  const across = Math.floor(x / (8 + SPRITE_GUTTER));
+  const down = Math.floor(y / ((tall ? 16 : 8) + SPRITE_GUTTER));
+  const inCell =
+    x % (8 + SPRITE_GUTTER) < 8 && y % ((tall ? 16 : 8) + SPRITE_GUTTER) < (tall ? 16 : 8);
+  return inCell && across < SHEET_SIDE && down < SHEET_SIDE
+    ? down * SHEET_SIDE + across
+    : undefined;
+}
+
+/** Bytes of each sprite's pattern in the chips' `spritePatterns`: two bitplanes for each of 16 rows. */
+export const SPRITE_PATTERN_BYTES = 32;
+
+/**
+ * OAM's sprites in rows of eight, in OAM's order, each as the PPU drew it:
+ * its rows from `spritePatterns` (the chips' own, what the PPU fetched for
+ * it this frame, which a bank switched partway down the frame cannot
+ * change), flipped as its attributes say, in its sprite palette, its colour
+ * 0 (which is clear) drawn as `ground`; 8 × 16 sprites (`tall`) are two
+ * tiles, upside down swapping them. Sprites parked below the picture are
+ * drawn faint, and the gutters between the cells are left clear.
+ */
+export function drawSprites(
+  sprites: readonly SpriteLook[],
+  spritePatterns: Uint8Array,
+  paletteRam: Uint8Array,
+  rgb: readonly Rgb[],
+  tall: boolean,
+  ground: Rgb,
+): Uint8ClampedArray<ArrayBuffer> {
+  const { width, height } = spriteSheetSize(tall);
+  const rows = tall ? 16 : 8;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  sprites.slice(0, SHEET_SIDE * SHEET_SIDE).forEach((sprite, index) => {
+    const colours = paletteColours(paletteRam, 4 + sprite.palette, rgb);
+    const left = (index % SHEET_SIDE) * (8 + SPRITE_GUTTER);
+    const top = Math.floor(index / SHEET_SIDE) * (rows + SPRITE_GUTTER);
+    const alpha = sprite.hidden ? FAINT : 255;
+    for (let y = 0; y < rows; y++) {
+      const row = sprite.flipY ? rows - 1 - y : y;
+      const at = index * SPRITE_PATTERN_BYTES + row * 2;
+      const low = spritePatterns[at] ?? 0;
+      const high = spritePatterns[at + 1] ?? 0;
+      for (let x = 0; x < 8; x++) {
+        const shift = sprite.flipX ? x : 7 - x;
+        const colour = ((low >> shift) & 1) | (((high >> shift) & 1) << 1);
+        const offset = ((top + y) * width + left + x) * 4;
+        put(rgba, offset, colour === 0 ? ground : (colours[colour] ?? ground), alpha);
+      }
+    }
+  });
   return rgba;
 }

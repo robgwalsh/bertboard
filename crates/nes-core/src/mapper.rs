@@ -734,7 +734,12 @@ impl Mapper {
 
     /// A PPU read of the pattern tables, `$0000`–`$1FFF`.
     pub(crate) fn chr_read(&self, addr: u16) -> u8 {
-        let offset = self.logic.chr_offset(addr);
+        self.chr_at(self.logic.chr_offset(addr))
+    }
+
+    /// The byte at `offset` in character memory (ROM, then RAM), as
+    /// [`chr_offset`](Self::chr_offset) gives offsets.
+    pub(crate) fn chr_at(&self, offset: usize) -> u8 {
         match offset.checked_sub(self.chr_rom.len()) {
             Some(ram) => self.chr_ram[ram],
             None => self.chr_rom[offset],

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cartridge } from "../../emulator";
 import { Button } from "../../input/buttons";
@@ -9,7 +10,9 @@ import { AccessKind } from "../../trace/events";
 import { NO_VIDEO_TRAFFIC, type FrameTraffic } from "../../trace/traffic";
 import type { PortRead } from "../../views/controller-model";
 import { BOARD_MATERIALS } from "../../views/hardware-parts";
+import { SIGNALS } from "../../views/netlist/signals";
 import { LAYOUT_KEYS } from "../use-layout";
+import type { Tour } from "./BoardLights";
 import { HardwarePanel, type HardwareInspector, type PadsState } from "./HardwarePanel";
 
 const IDLE: FrameTraffic = {
@@ -81,6 +84,12 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** The dock that explains the parts. */
+const dock = () => screen.getByRole("complementary", { name: "About this part" });
+
+/** Whether the dock is resting on the board, explaining no part. */
+const resting = () => within(dock()).queryByText("The NES's mainboard") !== null;
+
 /** A frame of one opcode fetch, and a console that knows nothing else. */
 const FRAME = frameOf([{ addr: 0x8000, data: 0xea, kind: AccessKind.OpcodeFetch }]);
 
@@ -92,14 +101,51 @@ const INSPECTOR: HardwareInspector = {
   opcodes: Array.from({ length: 256 }, () => ({ mnemonic: "NOP", mode: "", official: true })),
 };
 
+/** The panel, holding its tour as the page does, from `start`. */
+function Toured({
+  start,
+  ...props
+}: Omit<ComponentProps<typeof HardwarePanel>, "tour" | "onTour"> & {
+  readonly start?: Tour | undefined;
+}) {
+  const [tour, setTour] = useState(start);
+  return <HardwarePanel {...props} tour={tour} onTour={setTour} />;
+}
+
+/** The first signal's tour at its first stop, as the Learn dialog starts it. */
+function firstTour(): Tour {
+  const [signal] = SIGNALS;
+  if (signal === undefined) {
+    throw new Error("no signals to follow");
+  }
+  return { signal, stop: 0 };
+}
+
+/** The home page's panel, which has the page to itself. */
+function renderIdle() {
+  render(
+    <Toured
+      traffic={IDLE}
+      cartridge={MMC3}
+      snapshot={FRAME}
+      inspector={INSPECTOR}
+      route={undefined}
+      pads={UNREAD}
+      selected={undefined}
+      idle
+    />,
+  );
+}
+
 function renderPanel(
   cartridge: Cartridge = MMC3,
   pads: PadsState = UNREAD,
   selected?: number,
   onSelect: (index: number) => void = () => undefined,
+  start?: Tour,
 ) {
   render(
-    <HardwarePanel
+    <Toured
       traffic={IDLE}
       cartridge={cartridge}
       snapshot={FRAME}
@@ -108,6 +154,7 @@ function renderPanel(
       pads={pads}
       selected={selected}
       onSelect={onSelect}
+      start={start}
     />,
   );
 }
@@ -149,15 +196,15 @@ describe("HardwarePanel", () => {
     const ppu = screen.getByRole("button", { name: /^PPU/ });
     fireEvent.pointerEnter(ppu);
 
-    const tooltip = screen.getByRole("tooltip");
-    expect(ppu.getAttribute("aria-describedby")).toBe(tooltip.id);
-    expect(within(tooltip).getByText("PPU, the graphics chip")).toBeDefined();
-    expect(within(tooltip).getByText("Ricoh RP2C02")).toBeDefined();
-    expect(tooltip.textContent).toContain("The Picture Processing Unit draws the picture.");
-    expect(within(tooltip).getByText("256 × 240 pixels")).toBeDefined();
+    const about = dock();
+    expect(ppu.getAttribute("aria-describedby")).toBe(about.id);
+    expect(within(about).getByText("PPU, the graphics chip")).toBeDefined();
+    expect(within(about).getByText("Ricoh RP2C02")).toBeDefined();
+    expect(about.textContent).toContain("The Picture Processing Unit draws the picture.");
+    expect(within(about).getByText("256 × 240 pixels")).toBeDefined();
 
     fireEvent.pointerLeave(ppu);
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(resting()).toBe(true);
     expect(ppu.hasAttribute("aria-describedby")).toBe(false);
   });
 
@@ -165,7 +212,7 @@ describe("HardwarePanel", () => {
     renderPanel();
     const point = (name: RegExp) => {
       fireEvent.pointerEnter(screen.getByRole("button", { name }));
-      return within(screen.getByRole("tooltip"));
+      return within(dock());
     };
     expect(
       point(/^Tile graphics/)
@@ -175,12 +222,32 @@ describe("HardwarePanel", () => {
     expect(point(/^Program ROM/).queryByRole("img")).toBeNull();
   });
 
+  it("shows OAM's sprites in the PPU's explanation, saying what OAM holds of the one pointed at", () => {
+    renderPanel();
+    fireEvent.pointerEnter(screen.getByRole("button", { name: /^PPU/ }));
+    const oam = within(within(dock()).getByRole("region", { name: "Object attribute memory" }));
+    const sheet = oam.getByRole("img", { name: /^The 64 sprites in OAM: 8 × 8 sprites/ });
+    expect(oam.getByRole("img", { name: "64 of 64 sprites on the picture" })).toBeDefined();
+    vi.spyOn(sheet, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 78, 78));
+    fireEvent.pointerMove(sheet, { clientX: 1, clientY: 1 });
+    expect(oam.getByText(/^Sprite 0, at 0, 1: tile \$00, palette 0\.$/)).toBeDefined();
+  });
+
+  it("shows the CPU's registers and their values in its explanation", () => {
+    renderPanel();
+    fireEvent.pointerEnter(screen.getByRole("button", { name: /^CPU/ }));
+    const table = within(within(dock()).getByRole("region", { name: "CPU registers" }));
+    const names = table.getAllByRole("rowheader").map((cell) => cell.textContent);
+    expect(names).toEqual(["A", "X", "Y", "S", "PC", "P"]);
+    expect(table.getByRole("row", { name: /^PC \$[0-9A-F]{4}/ })).toBeDefined();
+  });
+
   it("shows the tiles above the banks in the opened cartridge", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: /^Tile graphics/ }));
     const block = document.querySelector('[data-block="chr"]');
     fireEvent.pointerEnter(block ?? document.body);
-    const drawer = within(screen.getByRole("tooltip"));
+    const drawer = within(dock());
     const tiles = drawer.getByRole("region", { name: "Pattern tables" });
     const banks = drawer.getByRole("list", { name: "Character memory banks" });
     expect(
@@ -195,9 +262,9 @@ describe("HardwarePanel", () => {
     const said = (name: string) => {
       const part = screen.getByRole("img", { name });
       fireEvent.pointerEnter(part);
-      const tooltip = screen.getByRole("tooltip");
-      expect(part.getAttribute("aria-describedby")).toBe(tooltip.id);
-      const text = tooltip.textContent;
+      const about = dock();
+      expect(part.getAttribute("aria-describedby")).toBe(about.id);
+      const text = about.textContent;
       fireEvent.pointerLeave(part);
       return text;
     };
@@ -224,18 +291,20 @@ describe("HardwarePanel", () => {
     renderPanel();
     const pin = screen.getByRole("img", { name: "CPU pin 1" });
     fireEvent.pointerOver(pin);
-    const text = screen.getByRole("tooltip").textContent;
+    const text = dock().textContent;
     expect(text).toContain("AD1");
     expect(text).toContain("R4, R7");
     expect(document.querySelector(".lights__line")).not.toBeNull();
     fireEvent.pointerOut(pin);
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(resting()).toBe(true);
   });
 
   it("follows a signal across the board, stop by stop, until Escape", () => {
-    renderPanel();
-    const toggle = screen.getByRole("button", { name: "Signal tour", pressed: false });
-    fireEvent.click(toggle);
+    renderPanel(MMC3, UNREAD, undefined, undefined, firstTour());
+    expect(
+      screen.queryByRole("button", { name: "Signal tour" }),
+      "the Learn dialog starts it, not the zoom keys",
+    ).toBeNull();
     const bar = screen.getByRole("region", { name: "Signal tour" });
     expect(bar.textContent).toContain("The CPU plays the notes");
     expect(bar.textContent).toContain("1 of 7");
@@ -250,15 +319,35 @@ describe("HardwarePanel", () => {
     expect(bar.textContent).toContain("Power on, or the button");
     fireEvent.keyDown(bar, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Signal tour" })).toBeNull();
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("ends the tour when a part is opened", () => {
-    renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Signal tour" }));
+    renderPanel(MMC3, UNREAD, undefined, undefined, firstTour());
     fireEvent.click(screen.getByRole("button", { name: /^PPU/ }));
     fireEvent.click(screen.getByRole("button", { name: "Board" }));
     expect(screen.queryByRole("region", { name: "Signal tour" })).toBeNull();
+  });
+
+  it("goes back to the board when a tour starts with a part open", () => {
+    const panel = (tour: Tour | undefined) => (
+      <HardwarePanel
+        traffic={IDLE}
+        cartridge={MMC3}
+        snapshot={FRAME}
+        inspector={INSPECTOR}
+        route={undefined}
+        pads={UNREAD}
+        selected={undefined}
+        tour={tour}
+        onTour={() => undefined}
+      />
+    );
+    const { rerender } = render(panel(undefined));
+    fireEvent.click(screen.getByRole("button", { name: /^PPU/ }));
+    expect(screen.getByRole("navigation", { name: "Zoom" })).toBeDefined();
+    rerender(panel(firstTour()));
+    expect(screen.queryByRole("navigation", { name: "Zoom" }), "the part is closed").toBeNull();
+    expect(screen.getByRole("region", { name: "Signal tour" }).textContent).toContain("1 of 7");
   });
 
   it("explains each controller port by its own register, with the pads put away", () => {
@@ -269,7 +358,7 @@ describe("HardwarePanel", () => {
         name: `Controller port ${String(player)}: ${player === 1 ? "P4" : "P5"}, a 7-position header`,
       });
       fireEvent.pointerEnter(port);
-      const text = screen.getByRole("tooltip").textContent;
+      const text = dock().textContent;
       fireEvent.pointerLeave(port);
       return text;
     });
@@ -282,12 +371,12 @@ describe("HardwarePanel", () => {
     renderPanel();
     const mapper = screen.getByRole("button", { name: /^Mapper/ });
     fireEvent.focus(mapper);
-    expect(screen.getByRole("tooltip").textContent).toContain(
+    expect(dock().textContent).toContain(
       "On this board it switches $8000–$9FFF and $A000–$BFFF of the CPU's addresses",
     );
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(resting()).toBe(true);
   });
 
   it("stays open while other panes scroll, and closes when the part scrolls away", () => {
@@ -296,10 +385,10 @@ describe("HardwarePanel", () => {
     fireEvent.pointerEnter(screen.getByRole("button", { name: /^CPU/ }));
 
     fireEvent.scroll(pane);
-    expect(screen.getByRole("tooltip")).toBeDefined();
+    expect(resting()).toBe(false);
 
     fireEvent.scroll(document);
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(resting()).toBe(true);
     pane.remove();
   });
 
@@ -454,8 +543,8 @@ describe("HardwarePanel", () => {
     expect(screen.getByRole("navigation", { name: "Zoom" }).textContent).toBe("BoardCPU");
     expect(screen.getByRole("group", { name: /^The 2A03's die/ })).toBe(drawing);
     expect(noise.getAttribute("aria-pressed")).toBe("true");
-    const drawer = screen.getByRole("dialog", { name: "Noise channel" });
-    expect(within(drawer).getByRole("group", { name: "Envelope" })).toBeDefined();
+    expect(within(dock()).getByText("Noise channel")).toBeDefined();
+    expect(within(dock()).getByRole("group", { name: "Envelope" })).toBeDefined();
   });
 
   it("explains an opened chip's parts and pins, and opens a unit from its parts", () => {
@@ -465,22 +554,22 @@ describe("HardwarePanel", () => {
 
     const adder = within(drawing).getByRole("img", { name: "Adder and logic" });
     fireEvent.pointerOver(adder);
-    expect(screen.getByRole("tooltip").textContent).toContain("Adder hold register");
+    expect(dock().textContent).toContain("Adder hold register");
     fireEvent.pointerOut(adder);
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    const letGo = () => within(dock()).queryByRole("button", { name: /let go/ });
     fireEvent.click(adder);
     expect(screen.getByRole("button", { name: /^ALU/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(letGo()).not.toBeNull();
     fireEvent.click(adder);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(letGo()).toBeNull();
 
     // A part shows the registers it holds, and no others of its unit's.
     fireEvent.pointerOver(within(drawing).getByRole("img", { name: "X register" }));
-    const tooltip = screen.getByRole("tooltip");
-    expect(within(tooltip).getByRole("group", { name: "X" })).toBeDefined();
-    expect(within(tooltip).queryByRole("group", { name: "Y" })).toBeNull();
+    expect(within(dock()).getByRole("group", { name: "X" })).toBeDefined();
+    expect(within(dock()).queryByRole("group", { name: "Y" })).toBeNull();
 
     fireEvent.pointerOver(within(drawing).getByRole("img", { name: "Pin 33, /NMI" }));
-    const about = screen.getByRole("tooltip").textContent;
+    const about = dock().textContent;
     expect(about).toContain("CPU pin 33");
     expect(about).toContain("The 6502's input circuits");
   });
@@ -491,43 +580,29 @@ describe("HardwarePanel", () => {
     const port = screen.getByRole("button", { name: /^Registers: CTRL/ });
     const scroll = screen.getByRole("button", { name: /^Scroll v t x w/ });
 
+    const about = within(dock());
     fireEvent.pointerEnter(scroll);
-    expect(within(screen.getByRole("tooltip")).getByRole("group", { name: "v" })).toBeDefined();
+    expect(about.getByRole("group", { name: "v" })).toBeDefined();
     fireEvent.pointerLeave(scroll);
-    expect(screen.queryByRole("tooltip")).toBeNull();
 
     fireEvent.click(port);
-    const drawer = screen.getByRole("dialog");
-    expect(within(drawer).getByRole("group", { name: "PPUCTRL" })).toBeDefined();
+    expect(about.getByRole("group", { name: "PPUCTRL" })).toBeDefined();
     expect(port.getAttribute("aria-pressed")).toBe("true");
     // Pointing elsewhere on the way to it does not change it.
     fireEvent.pointerEnter(scroll);
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    expect(
-      within(screen.getByRole("dialog")).getByRole("group", { name: "PPUCTRL" }),
-    ).toBeDefined();
+    expect(about.queryByRole("group", { name: "v" })).toBeNull();
+    expect(about.getByRole("group", { name: "PPUCTRL" })).toBeDefined();
 
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
-    fireEvent.pointerLeave(scroll);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(about.getByRole("button", { name: /let go/ }));
+    expect(about.getByRole("group", { name: "v" })).toBeDefined();
+    expect(port.getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByRole("navigation", { name: "Zoom" })).toBeDefined();
   });
 
-  it("explains parts in a dock that stays, where it has a wide page to itself", () => {
-    vi.stubGlobal("innerWidth", 1600);
-    render(
-      <HardwarePanel
-        traffic={IDLE}
-        cartridge={MMC3}
-        snapshot={FRAME}
-        inspector={INSPECTOR}
-        route={undefined}
-        pads={UNREAD}
-        selected={undefined}
-        idle
-      />,
-    );
+  it("explains parts in a dock that stays at the right, on the home page as beside a game", () => {
+    renderIdle();
     const dock = screen.getByRole("complementary", { name: "About this part" });
+    expect(dock.classList).toContain("part-dock--right");
     expect(dock.textContent).toContain("The NES's mainboard");
     // The board's key says what each of its colours is made of.
     const materials = { name: "What the board is made of" };
@@ -573,9 +648,35 @@ describe("HardwarePanel", () => {
     expect(within(dock).queryByRole("button", { name: /let go/ })).toBeNull();
   });
 
+  it("folds the dock to a rail that names the part, remembered from the home page to a game", () => {
+    renderIdle();
+    const about = dock();
+    const fold = within(about).getByRole("button", { name: "Explanations", expanded: true });
+
+    fireEvent.click(fold);
+    expect(about.classList).toContain("part-dock--folded");
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    const explanation = document.getElementById(fold.getAttribute("aria-controls") ?? "");
+    expect(explanation?.hidden).toBe(true);
+    expect(fold.textContent).toBe("NES-CPU-07");
+    const ppu = screen.getByRole("button", { name: /^PPU/ });
+    fireEvent.pointerEnter(ppu);
+    expect(fold.textContent).toBe("Ricoh RP2C02");
+    fireEvent.pointerLeave(ppu);
+    expect(localStorage.getItem(LAYOUT_KEYS.rightDockFolded)).toBe("on");
+
+    cleanup();
+    renderPanel();
+    expect(dock().classList).toContain("part-dock--right");
+    const again = within(dock()).getByRole("button", { name: "Explanations", expanded: false });
+    fireEvent.click(again);
+    expect(document.getElementById(again.getAttribute("aria-controls") ?? "")?.hidden).toBe(false);
+    expect(localStorage.getItem(LAYOUT_KEYS.rightDockFolded)).toBe("off");
+  });
+
   it("says why it cannot show a part's insides", () => {
     render(
-      <HardwarePanel
+      <Toured
         traffic={IDLE}
         cartridge={MMC3}
         snapshot={FRAME}

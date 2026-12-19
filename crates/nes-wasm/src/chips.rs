@@ -25,6 +25,12 @@ pub struct ChipState {
     pub nametables: Vec<u8>,
     /// The pattern tables, `$0000`–`$1FFF`, as mapped now.
     pub patterns: Vec<u8>,
+    /// The pattern tables as most of this frame's lines were drawn; see
+    /// [`inspect::ChipState::picture_patterns`].
+    pub picture_patterns: Vec<u8>,
+    /// Each OAM entry's pattern as drawn this frame, 32 bytes each; see
+    /// [`inspect::ChipState::sprite_patterns`].
+    pub sprite_patterns: Vec<u8>,
     /// The NMI, reset and IRQ vectors.
     pub vectors: Vec<u16>,
 }
@@ -41,6 +47,8 @@ impl From<inspect::ChipState> for ChipState {
             ram: state.ram.into_vec(),
             nametables: state.nametables.into_vec(),
             patterns: state.patterns.into_vec(),
+            picture_patterns: state.picture_patterns.into_vec(),
+            sprite_patterns: state.sprite_patterns.into_vec(),
             vectors: vec![vectors.nmi, vectors.reset, vectors.irq],
         }
     }

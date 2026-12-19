@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { frameOf, idleChips } from "../../test/chips";
 import { AccessKind } from "../../trace/events";
-import { cpuBlocksUsed, cpuDie, cpuGroups, instructionLength, usesAlu, type CpuBlock } from "./cpu";
+import {
+  cpuBlocksUsed,
+  cpuDie,
+  cpuGroups,
+  cpuRegisterTable,
+  instructionLength,
+  usesAlu,
+  type CpuBlock,
+} from "./cpu";
 import { codePlace, type CycleAt } from "./die";
 
 function cycle(kind: number, addr: number, mnemonic?: string, mode = "#imm"): CycleAt {
@@ -108,6 +116,21 @@ describe("the CPU's blocks", () => {
       .map((block) => block.id);
     expect(lit).toEqual(expect.arrayContaining(["accumulator", "flags"]));
     expect(lit).not.toContain("index");
+  });
+
+  it("tables the six registers, with what the instruction changed and the flags set", () => {
+    const chips = idleChips();
+    const cpu = { ...chips.cpu, a: 2, s: 0xfb, pc: 0x8002, p: 0xa5 };
+    const before = { pc: 0x8000, a: 1, x: 0, y: 0, s: 0xfb, p: 0x24 };
+    const named = (label: string) => () => label;
+    const rows = cpuRegisterTable(cpu, before, named("main"), frameOf([]).banks);
+    const of = (name: string) => rows.find((row) => row.name === name);
+    expect(rows.map((row) => row.name)).toEqual(["A", "X", "Y", "S", "PC", "P"]);
+    expect(of("A")?.value).toBe("$01 → $02");
+    expect(of("S")?.value).toBe("$FB");
+    expect(of("S")?.holds).toContain("$01FB");
+    expect(of("PC")?.holds).toBe("the next instruction, in main");
+    expect(of("P")).toMatchObject({ value: "$24 → $A5 Nv-bdIzC", holds: "flags set: N I C" });
   });
 
   it("has the APU's registers with the 6502's, as they are one chip", () => {

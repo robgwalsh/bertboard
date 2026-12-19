@@ -3,24 +3,25 @@ import { entryForMapper } from "../boards/catalogue";
 import { filesFromDrop } from "../files";
 import { placeAt } from "../trace/events";
 import { controllerFrame } from "../views/controller-model";
+import { SIGNALS } from "../views/netlist/signals";
 import { cycleRoute } from "../views/xray-model";
 import { BuildDialog } from "./BuildDialog";
 import { CodePanel } from "./CodePanel";
 import { Console } from "./Console";
 import { Explorer } from "./Explorer";
+import type { Tour } from "./hardware/BoardLights";
 import { HardwarePanel, type HardwareInspector } from "./hardware/HardwarePanel";
 import { HeaderBar, type BarDialog } from "./HeaderBar";
 import { InstructionLibrary } from "./InstructionLibrary";
 import { LearnDialog, type Lesson } from "./LearnDialog";
 import type { RunningBoard } from "./library/BoardLibrary";
 import { LibraryDialog } from "./library/LibraryDialog";
-import { Tricks } from "./library/Tricks";
 import { CrumbsSlotContext } from "./crumbs-slot";
 import { OpenBoardContext } from "./open-board";
 import { PixelProvenance } from "./PixelProvenance";
 import { PlayDialog } from "./PlayDialog";
 import { useSession, useSessionState } from "./session-context";
-import { LAYOUT_KEYS, useDismissal, usePanes, useSwitch, type Opened } from "./use-layout";
+import { LAYOUT_KEYS, useDismissal, usePanes, type Opened } from "./use-layout";
 import { VideoCable } from "./VideoCable";
 import { useWorkbench, useWorkbenchState } from "./workbench-context";
 
@@ -55,13 +56,31 @@ export function App() {
   const opened: Opened | undefined =
     project !== undefined ? "project" : status === "empty" ? undefined : "rom";
   const { code, hardware, toggleCode, toggleHardware, choose } = usePanes(opened);
-  const [trace, toggleTrace] = useSwitch(LAYOUT_KEYS.trace);
+  // Each game or project opened starts with the trace off, as the tape and
+  // registers are a lot to take in at first; a project's rebuilds keep it.
+  const openedId =
+    project !== undefined
+      ? `project ${String(project.id)}`
+      : state.program === undefined
+        ? undefined
+        : `rom ${String(state.program.id)}`;
+  const [trace, setTrace] = useState(false);
+  const [traceFor, setTraceFor] = useState(openedId);
+  if (openedId !== traceFor) {
+    setTraceFor(openedId);
+    setTrace(false);
+  }
+  const toggleTrace = useCallback(() => {
+    setTrace((on) => !on);
+  }, []);
   // The tip pointing out the Code and Hardware switches, shown over a ROM until put away.
   const [tipDismissed, dismissTip] = useDismissal(LAYOUT_KEYS.panesTip);
   const tip = opened === "rom" && !tipDismissed;
   const [dialog, setDialog] = useState<BarDialog>();
   // What was opened to learn from, if anything is, and where in it.
   const [lesson, setLesson] = useState<Lesson>();
+  // The signal followed across the Hardware panel's board, if one is.
+  const [tour, setTour] = useState<Tour>();
   // Whether the Pixel Provenance tool is on, so a click on the screen picks a pixel.
   const [picking, setPicking] = useState(false);
   // Whether Board Paint is open.
@@ -137,25 +156,37 @@ export function App() {
   const closeDialog = useCallback(() => {
     setDialog(undefined);
   }, []);
-  // A new project is for writing: its source comes up, with the trace out of the way.
+  // A new project is for writing: its source comes up.
   const startProject = useCallback(() => {
     setDialog(undefined);
     choose("project", "code");
-    if (trace) {
-      toggleTrace();
-    }
-  }, [choose, trace, toggleTrace]);
-  // Using a switch is what the tip was for, so it is not shown again.
+  }, [choose]);
+  // Using a switch is what the tip was for, so it is not shown again. A
+  // tour ends with the board, or was not to be seen while it was away.
   const switchPane = (toggle: () => void) => () => {
     if (tip) {
       dismissTip();
     }
+    setTour(undefined);
     toggle();
   };
   const learn = useCallback((chosen: Lesson) => {
     setDialog(undefined);
     setLesson(chosen);
   }, []);
+  // The tour is on the Hardware panel's board: on the home page it is
+  // there already; beside a game it takes the code's place, if it is not.
+  const startTour = useCallback(() => {
+    const [signal] = SIGNALS;
+    setDialog(undefined);
+    if (signal === undefined) {
+      return;
+    }
+    if (opened !== undefined && !hardware) {
+      choose(opened, "hardware");
+    }
+    setTour({ signal, stop: 0 });
+  }, [opened, hardware, choose]);
   const missingBoard = errorMapper === undefined ? undefined : entryForMapper(errorMapper);
   const route =
     snapshot === undefined || selected === undefined || program === undefined
@@ -204,6 +235,8 @@ export function App() {
           session.select(index);
         }}
         videoOut
+        tour={tour}
+        onTour={setTour}
       />
     );
   // The tool picks pixels while a game is loaded, whatever panes are shown.
@@ -321,6 +354,8 @@ export function App() {
                   onFillSlot={() => {
                     setDialog("play");
                   }}
+                  tour={tour}
+                  onTour={setTour}
                 />
               )
             )}
@@ -329,7 +364,9 @@ export function App() {
       </CrumbsSlotContext>
       {dialog === "play" && <PlayDialog onClose={closeDialog} />}
       {dialog === "build" && <BuildDialog onClose={closeDialog} onNewProject={startProject} />}
-      {dialog === "learn" && <LearnDialog onClose={closeDialog} onChoose={learn} />}
+      {dialog === "learn" && (
+        <LearnDialog onClose={closeDialog} onChoose={learn} onTour={startTour} />
+      )}
       {lesson?.page === "boards" && (
         <LibraryDialog
           supported={session.boards}
@@ -341,7 +378,6 @@ export function App() {
       {lesson?.page === "instructions" && (
         <InstructionLibrary asked={lesson.asked} onClose={closeLesson} />
       )}
-      {lesson?.page === "tricks" && <Tricks onClose={closeLesson} />}
       {pickingShown && <PixelProvenance picked={picked} onClose={stopPicking} />}
       {painting && (
         <Suspense fallback={null}>

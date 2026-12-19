@@ -7,15 +7,15 @@ import { chipOf, viewName, viewOf, type ZoomView } from "../../views/hardware-zo
 import { BOARD_INFO, partInfo } from "../../views/hardware-parts";
 import { BOARD_WIDTH, boardFrame } from "../../views/motherboard";
 import { stopBounds } from "../../views/netlist/lights";
-import { SIGNALS } from "../../views/netlist/signals";
 import { FIT, bringInto, type View } from "../../views/pan-zoom";
 import type { Chip, CycleRoute } from "../../views/xray-model";
 import { useCrumbsSlot } from "../crumbs-slot";
-import { LAYOUT_KEYS, useSwitch, useWideWindow } from "../use-layout";
+import { LAYOUT_KEYS, useSwitch } from "../use-layout";
 import type { Tour } from "./BoardLights";
 import { BoardView } from "./BoardView";
 import { CartridgeView } from "./CartridgeView";
 import type { ChipViewProps, HardwareInspector, PadsState } from "./chip-view";
+import { CpuRegisters } from "./CpuRegisters";
 import { CpuView } from "./CpuView";
 import { GlueView } from "./GlueView";
 import { LiveDetails } from "./LiveDetails";
@@ -23,11 +23,12 @@ import { MaterialKey } from "./MaterialKey";
 import { MemoryView } from "./MemoryView";
 import { prepare } from "./metals";
 import { NametableView } from "./NametableView";
+import { ObjectMemory } from "./ObjectMemory";
 import { PadView } from "./PadView";
 import { PatternTables } from "./PatternTables";
 import { PpuView } from "./PpuView";
 import { SignalTour } from "./SignalTour";
-import { PAD_ICON, TOUR_ICON, ZoomControls, ZoomSwitch } from "./use-pan-zoom";
+import { PAD_ICON, ZoomControls, ZoomSwitch } from "./use-pan-zoom";
 import { usePartTooltip, type Dock } from "./use-part-tooltip";
 import { showsMoves, useZoomFlight, type Move } from "./use-zoom-flight";
 
@@ -48,8 +49,8 @@ interface HardwarePanelProps {
   /**
    * Whether nothing is running: the home page's console, switched on and
    * never run, so no data flows, there is nothing to pause and nothing to
-   * caption. Its cartridge slot is drawn empty. It has the page to itself, so
-   * in a wide window its parts are explained in a dock at the right.
+   * caption. Its cartridge slot is drawn empty. Either way its parts are
+   * explained in a dock at the window's right.
    */
   readonly idle?: boolean;
   /** Fills the empty cartridge slot, while `idle`: offers the games to open. */
@@ -58,10 +59,18 @@ interface HardwarePanelProps {
   readonly videoOut?: boolean;
   /** What floats over the panel, under its tooltips, but for while a tour's bar is there; it places itself. */
   readonly corner?: ReactNode;
+  /** The signal followed across the board, at one of its stops, if one is (the Learn dialog starts it). */
+  readonly tour: Tour | undefined;
+  /** Moves the tour to another stop or signal, or ends it. */
+  readonly onTour: (tour: Tour | undefined) => void;
 }
 
 /** The board's tile memory, whose drawer shows the tiles in it. */
 const TILES: Chip = "chr";
+/** The board's PPU, whose drawer shows the sprites in its OAM. */
+const PPU: Chip = "ppu";
+/** The board's CPU, whose drawer shows its registers. */
+const CPU: Chip = "cpu";
 
 function viewKey(view: ZoomView): string {
   return Object.values(view).join(":");
@@ -74,14 +83,8 @@ function viewKey(view: ZoomView): string {
  */
 function dockFor(view: ZoomView | undefined, cartridge: Cartridge): Dock {
   return view === undefined
-    ? {
-        resting: BOARD_INFO,
-        lingers: false,
-      }
-    : {
-        resting: partInfo(chipOf(view), cartridge),
-        lingers: true,
-      };
+    ? { resting: BOARD_INFO, lingers: false }
+    : { resting: partInfo(chipOf(view), cartridge), lingers: true };
 }
 
 /** The view for `view`. */
@@ -123,6 +126,8 @@ export function HardwarePanel({
   onFillSlot,
   videoOut = false,
   corner,
+  tour,
+  onTour,
 }: HardwarePanelProps) {
   const [open, setOpen] = useState<ZoomView>();
   const crumbsSlot = useCrumbsSlot();
@@ -132,16 +137,14 @@ export function HardwarePanel({
   const partRef = useRef<HTMLDivElement>(null);
   const [boardView, setBoardView] = useState<View>(FIT);
   const [controllers, toggleControllers] = useSwitch(LAYOUT_KEYS.controllers, false);
-  const wide = useWideWindow();
-  const tips = usePartTooltip(idle && wide ? dockFor(open, cartridge) : undefined);
+  const tips = usePartTooltip(dockFor(open, cartridge));
   const { hovered, shown, partProps, explain, hide, dismiss, tooltip } = tips;
-  const [tour, setTour] = useState<Tour>();
   const index = selected ?? snapshot.events.count - 1;
 
   // The opened part drawn, if one is: the one open, or on the way back to the board the one closed.
   const view = open ?? move?.leaving;
-  // The chips are read only for that, or for the tiles in the drawer of the board's tile memory.
-  const read = view !== undefined || shown === TILES;
+  // The chips are read only for that, or for the drawers of the board's tile memory, PPU and CPU.
+  const read = view !== undefined || shown === TILES || shown === PPU || shown === CPU;
   const reading = useMemo(
     () => (read ? inspector.chipsAt(index) : undefined),
     [read, inspector, index],
@@ -158,25 +161,23 @@ export function HardwarePanel({
     }
   }, [key]);
 
-  /** Goes to a stop of a signal's tour, moving a zoomed board to show it. */
-  const follow = (next: Tour) => {
-    setTour(next);
-    const frame = boardFrame(controllers);
-    const { x, y, width, height } = stopBounds(next.signal.stops[next.stop]?.places ?? []);
-    const at = (left: number, top: number) => ({
-      x: left / BOARD_WIDTH,
-      y: (top - frame.top) / frame.height,
-    });
-    setBoardView(bringInto(boardView, at(x, y), at(x + width, y + height)));
-  };
-  const toggleTour = () => {
-    const [signal] = SIGNALS;
-    if (tour !== undefined || signal === undefined) {
-      setTour(undefined);
-    } else {
-      follow({ signal, stop: 0 });
+  // Each stop of a tour, wherever it was started, is shown on the board: a
+  // part open goes back to it, and a zoomed board moves to show the stop.
+  const [followed, setFollowed] = useState(tour);
+  if (tour !== followed) {
+    setFollowed(tour);
+    if (tour !== undefined) {
+      setOpen(undefined);
+      setMove(undefined);
+      const frame = boardFrame(controllers);
+      const { x, y, width, height } = stopBounds(tour.signal.stops[tour.stop]?.places ?? []);
+      const at = (left: number, top: number) => ({
+        x: left / BOARD_WIDTH,
+        y: (top - frame.top) / frame.height,
+      });
+      setBoardView(bringInto(boardView, at(x, y), at(x + width, y + height)));
     }
-  };
+  }
   useZoomFlight(boardRef, partRef, move, () => {
     setMove(undefined);
   });
@@ -200,7 +201,7 @@ export function HardwarePanel({
     setOpen(next);
   };
   const zoomIn = (chip: Chip) => {
-    setTour(undefined);
+    onTour(undefined);
     setReturnTo(undefined);
     goTo(viewOf(chip), chip);
   };
@@ -220,7 +221,7 @@ export function HardwarePanel({
       return;
     }
     if (tour !== undefined) {
-      setTour(undefined);
+      onTour(undefined);
     } else {
       zoomOut();
     }
@@ -292,22 +293,12 @@ export function HardwarePanel({
               onView={setBoardView}
               controllers={controllers}
             />
-            <LiveDetails
-              tips={tips}
-              details={(key) =>
-                key === TILES &&
-                reading?.kind === "read" && (
-                  <PatternTables chips={reading.chips} palette={inspector.palette} />
-                )
-              }
-              resting={<MaterialKey />}
-            />
             {tour !== undefined && (
               <SignalTour
                 tour={tour}
-                onTour={follow}
+                onTour={onTour}
                 onClose={() => {
-                  setTour(undefined);
+                  onTour(undefined);
                 }}
               />
             )}
@@ -315,20 +306,12 @@ export function HardwarePanel({
               view={boardView}
               onView={setBoardView}
               switches={
-                <>
-                  <ZoomSwitch
-                    on={tour !== undefined}
-                    onToggle={toggleTour}
-                    label="Signal tour"
-                    icon={TOUR_ICON}
-                  />
-                  <ZoomSwitch
-                    on={controllers}
-                    onToggle={toggleControllers}
-                    label="Controllers"
-                    icon={PAD_ICON}
-                  />
-                </>
+                <ZoomSwitch
+                  on={controllers}
+                  onToggle={toggleControllers}
+                  label="Controllers"
+                  icon={PAD_ICON}
+                />
               }
             />
           </div>
@@ -354,6 +337,39 @@ export function HardwarePanel({
       </figure>
       {tour === undefined && corner}
       {tooltip}
+      {/* The board's tile memory, PPU and CPU show what is in them. */}
+      <LiveDetails
+        tips={tips}
+        details={(key) => {
+          if (reading?.kind !== "read") {
+            return undefined;
+          }
+          switch (key) {
+            case TILES:
+              return <PatternTables chips={reading.chips} palette={inspector.palette} />;
+            case PPU:
+              return (
+                <ObjectMemory
+                  ppu={reading.chips.ppu}
+                  spritePatterns={reading.chips.spritePatterns}
+                  palette={inspector.palette}
+                />
+              );
+            case CPU:
+              return (
+                <CpuRegisters
+                  cpu={reading.chips.cpu}
+                  before={cycle?.instruction?.before}
+                  name={inspector.placeName}
+                  banks={snapshot.banks}
+                />
+              );
+            default:
+              return undefined;
+          }
+        }}
+        resting={open === undefined && <MaterialKey />}
+      />
     </section>
   );
 }

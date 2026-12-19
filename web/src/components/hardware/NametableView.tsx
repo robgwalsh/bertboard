@@ -49,11 +49,13 @@ function Nametables({
   inspector,
   focused,
 }: Pick<ChipViewProps, "chips" | "inspector"> & { readonly focused: VramBlock }) {
-  const { nametables, patterns, ppu, mapper } = chips;
+  const { nametables, picturePatterns, ppu, mapper } = chips;
   const table = bit(ppu.control, 4) ? 1 : 0;
+  // Through the banks most of the picture was drawn with, not those a
+  // status bar's switch may leave mapped as the frame ends.
   const picture = useMemo(
-    () => drawNametables(nametables, patterns, table, ppu.palette, inspector.palette),
-    [nametables, patterns, table, ppu.palette, inspector.palette],
+    () => drawNametables(nametables, picturePatterns, table, ppu.palette, inspector.palette),
+    [nametables, picturePatterns, table, ppu.palette, inspector.palette],
   );
   const [pointed, setPointed] = useState<{ readonly x: number; readonly y: number }>();
   const slots = screenSlots(mapper.pages);

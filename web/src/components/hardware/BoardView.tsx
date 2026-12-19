@@ -243,9 +243,9 @@ function SupportParts({ partProps }: { readonly partProps: PartProps }) {
 
 const NUMBER = new Intl.NumberFormat("en-US");
 
-/** Seconds a dash takes to travel its pattern: busier wires flow faster. */
+/** Seconds a pulse takes to travel to the next one's place: busier wires flow faster. */
 function flowSeconds(level: number): number {
-  return 2.4 - 1.8 * level;
+  return 4 - 3 * level;
 }
 
 interface ReadCellsProps {

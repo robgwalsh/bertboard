@@ -155,6 +155,13 @@ function fetchOf(addr: string): HTMLElement {
   return fetch;
 }
 
+/** Switches the code's trace on, which each game opens without. */
+function showTrace(): void {
+  act(() => {
+    screen.getByRole("button", { name: "Trace", pressed: false }).click();
+  });
+}
+
 /** Switches the Hardware panel on, which puts the code away; returns its panel. */
 function showHardware(): HTMLElement {
   act(() => {
@@ -211,7 +218,7 @@ function openFromBar(name: "Play" | "Build" | "Learn"): HTMLElement {
 }
 
 /** Opens `name` from the bar's Learn dialog; returns its own dialog. */
-function learn(name: "Board Library" | "Instruction Library" | "Tricks"): HTMLElement {
+function learn(name: "Board Library" | "Instruction Library"): HTMLElement {
   const choices = openFromBar("Learn");
   act(() => {
     within(choices).getByRole("button", { name }).click();
@@ -307,14 +314,55 @@ describe("App", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    for (const name of ["Instruction Library", "Tricks"] as const) {
-      const opened = learn(name);
-      // Escape, which the browser reports as the dialog's close.
-      act(() => {
-        fireEvent(opened, new Event("close"));
-      });
-      expect(screen.queryByRole("dialog")).toBeNull();
-    }
+    const instructions = learn("Instruction Library");
+    // Escape, which the browser reports as the dialog's close.
+    act(() => {
+      fireEvent(instructions, new Event("close"));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    session.dispose();
+  });
+
+  it("starts the signal tour on the home page's board from the Learn dialog", () => {
+    const session = new Session(wasm, new FakePlatform());
+    renderApp(session);
+    const choices = openFromBar("Learn");
+    act(() => {
+      within(choices).getByRole("button", { name: "Signal tour" }).click();
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const hardware = screen.getByRole("region", { name: "Hardware" });
+    const tour = within(hardware).getByRole("region", { name: "Signal tour" });
+    expect(tour.textContent).toContain("1 of 7");
+    session.dispose();
+  });
+
+  it("puts the code away for the board when the tour starts beside a game", async () => {
+    const platform = new FakePlatform();
+    const session = new Session(wasm, platform);
+    renderApp(session);
+    await act(() => session.open([opened("backdrop.nes", nromImage(BACKDROP_PROGRAM))]));
+    act(() => {
+      platform.refresh(0);
+    });
+    expect(screen.getByRole("region", { name: "Code" })).toBeDefined();
+    const choices = openFromBar("Learn");
+    act(() => {
+      within(choices).getByRole("button", { name: "Signal tour" }).click();
+    });
+    expect(screen.queryByRole("region", { name: "Code" })).toBeNull();
+    const hardware = screen.getByRole("region", { name: "Hardware" });
+    expect(within(hardware).getByRole("region", { name: "Signal tour" })).toBeDefined();
+    act(() => {
+      screen.getByRole("button", { name: "Code", pressed: false }).click();
+    });
+    act(() => {
+      screen.getByRole("button", { name: "Hardware", pressed: false }).click();
+    });
+    expect(
+      screen.queryByRole("region", { name: "Signal tour" }),
+      "the tour ended when the board was put away",
+    ).toBeNull();
     session.dispose();
   });
 
@@ -450,8 +498,9 @@ describe("App", () => {
     act(() => {
       fireEvent.click(within(hardware).getByRole("button", { name: /^PC/ }));
     });
-    const drawer = screen.getByRole("dialog", { name: /^Program counter/ });
-    expect(within(drawer).getByRole("group", { name: "PC" })).toBeDefined();
+    const dock = screen.getByRole("complementary", { name: "About this part" });
+    expect(within(dock).getByText("Program counter")).toBeDefined();
+    expect(within(dock).getByRole("group", { name: "PC" })).toBeDefined();
     session.dispose();
   });
 
@@ -643,6 +692,7 @@ describe("App", () => {
   it("links the tape, the registers and the source to one selected cycle", async () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
+    showTrace();
 
     const tape = screen.getByRole("listbox", { name: "Bus cycles this frame" });
     const selected = () => within(tape).getByRole("option", { selected: true });
@@ -710,6 +760,7 @@ describe("App", () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
     // The cycle is picked on the trace, then the board shows it.
+    showTrace();
     act(() => {
       fireEvent.click(fetchOf("$8000"));
     });
@@ -726,6 +777,7 @@ describe("App", () => {
   it("opens the parts of the board, and shows their insides at the selected cycle", async () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
+    showTrace();
     act(() => {
       fireEvent.click(fetchOf("$8000"));
     });
@@ -760,21 +812,23 @@ describe("App", () => {
     act(() => {
       fireEvent.click(within(hardware).getByRole("button", { name: /^PC/ }));
     });
-    const drawer = screen.getByRole("dialog", { name: /^Program counter/ });
-    expect(within(drawer).getByRole("group", { name: "PC" })).toBeDefined();
+    const dock = screen.getByRole("complementary", { name: "About this part" });
+    expect(within(dock).getByText("Program counter")).toBeDefined();
+    expect(within(dock).getByRole("group", { name: "PC" })).toBeDefined();
     expect(within(hardware).getByText(/^After the instruction at \$8000, at cycle/)).toBeDefined();
 
     // And the APU's, on the same chip, until Escape puts them away.
     act(() => {
       fireEvent.click(within(hardware).getByRole("button", { name: /^Pulse 1/ }));
     });
-    expect(screen.getByRole("dialog", { name: "Pulse channel 1" })).toBeDefined();
+    expect(within(dock).getByText("Pulse channel 1")).toBeDefined();
+    expect(within(dock).getByRole("button", { name: /let go/ })).toBeDefined();
     act(() => {
       fireEvent.keyDown(within(hardware).getByRole("button", { name: /^Pulse 1/ }), {
         key: "Escape",
       });
     });
-    expect(screen.queryByRole("dialog", { name: "Pulse channel 1" })).toBeNull();
+    expect(within(dock).queryByRole("button", { name: /let go/ })).toBeNull();
     expect(
       within(screen.getByRole("navigation", { name: "Zoom" }))
         .getByText("CPU")
@@ -783,11 +837,14 @@ describe("App", () => {
     session.dispose();
   });
 
-  it("switches the code, its trace and the Hardware panel, and remembers them", async () => {
+  it("switches the code, its trace and the Hardware panel, and remembers the panes", async () => {
     const session = await pausedOnFirstFrame();
     renderApp(session);
     const tape = () => screen.queryByRole("listbox", { name: "Bus cycles this frame" });
 
+    expect(tape(), "the trace starts off").toBeNull();
+    showTrace();
+    expect(tape()).not.toBeNull();
     act(() => {
       screen.getByRole("button", { name: "Trace", pressed: true }).click();
     });
@@ -807,10 +864,7 @@ describe("App", () => {
     act(() => {
       screen.getByRole("button", { name: "Code", pressed: false }).click();
     });
-    act(() => {
-      screen.getByRole("button", { name: "Trace", pressed: false }).click();
-    });
-    expect(tape()).not.toBeNull();
+    expect(tape()).toBeNull();
 
     // The code and the Hardware panel take turns, and both can be off.
     const code = () => screen.getByRole("button", { name: "Code" });
@@ -926,7 +980,43 @@ describe("App", () => {
       "false",
     );
     expect(localStorage.getItem(LAYOUT_KEYS.projectPanes)).toBe("code");
-    expect(localStorage.getItem(LAYOUT_KEYS.trace)).toBe("off");
+    session.dispose();
+  });
+
+  it("opens each game with the trace off, and keeps it through a project's rebuilds", async () => {
+    const session = await pausedOnFirstFrame();
+    const workbench = renderApp(session);
+    const tape = () => screen.queryByRole("listbox", { name: "Bus cycles this frame" });
+    showTrace();
+    expect(tape()).not.toBeNull();
+
+    await act(() =>
+      session
+        .open([
+          opened("backdrop.nes", nromImage(BACKDROP_PROGRAM)),
+          opened("backdrop.dbg", DEBUG_INFO),
+          opened("backdrop.s", SOURCE),
+        ])
+        .then(() => undefined),
+    );
+    expect(screen.getByRole("region", { name: "Code" })).toBeDefined();
+    expect(tape(), "another game opened").toBeNull();
+
+    const build = openFromBar("Build");
+    act(() => {
+      within(build).getByRole("button", { name: "Tutorial project" }).click();
+    });
+    await waitFor(() => {
+      expect(session.getState().program?.romName).toBe("hello.nes");
+    });
+    showTrace();
+    const built = session.getState().program;
+    await act(() => workbench.build());
+    expect(session.getState().program, "built and run again").not.toBe(built);
+    expect(
+      screen.getByRole("button", { name: "Trace" }).getAttribute("aria-pressed"),
+      "the same project",
+    ).toBe("true");
     session.dispose();
   });
 
@@ -987,7 +1077,6 @@ describe("App", () => {
   });
 
   it("shows the trace alone, saying why, when the program has no source", async () => {
-    localStorage.setItem(LAYOUT_KEYS.trace, "off");
     const session = await pausedOnFirstFrame(true);
     renderApp(session);
     const code = screen.getByRole("region", { name: "Code" });
@@ -1061,14 +1150,22 @@ describe("App", () => {
   });
 
   it("makes the picture as wide as it must be to fill the height it has", async () => {
+    // Every element's inside is 400 pixels tall here, and the frame is 64
+    // taller than its screen, for its edge and front panel.
+    const frameHeight = vi
+      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+      .mockImplementation(function offsetHeight(this: HTMLElement) {
+        return this.classList.contains("console__frame") ? 464 : 0;
+      });
     const session = await pausedOnFirstFrame();
     renderApp(session);
     const region = screen.getByRole("region", { name: "Console" });
-    // Every element is 400 pixels tall here, so the picture is 400 × 256 / 240 wide.
+    // So the picture has 400 − 64 = 336 of the pane's 400, and is 336 × 256 / 240 wide.
     await waitFor(() => {
-      expect(region.style.getPropertyValue("--fit-width")).toBe("426px");
+      expect(region.style.getPropertyValue("--fit-width")).toBe("358px");
     });
     session.dispose();
+    frameHeight.mockRestore();
   });
 
   it("shows the picture on the whole screen, and says when the browser will not", async () => {

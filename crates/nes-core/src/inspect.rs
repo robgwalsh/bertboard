@@ -38,6 +38,21 @@ pub struct ChipState {
     pub nametables: Box<[u8]>,
     /// The pattern tables, `$0000`–`$1FFF`, as the cartridge maps them now.
     pub patterns: Box<[u8]>,
+    /// The pattern tables, `$0000`–`$1FFF`, as the banks most of this
+    /// frame's lines were drawn with map them (in the middle of each line),
+    /// or as mapped now before any line has been drawn. A game can switch
+    /// banks partway down the frame, for a status bar, so these show the
+    /// tiles the picture came from where [`patterns`](Self::patterns) can
+    /// show others.
+    pub picture_patterns: Box<[u8]>,
+    /// Each OAM entry's pattern as the PPU drew it this frame, 32 bytes
+    /// each in OAM's order: its rows' two bitplanes (low, high), top to
+    /// bottom as in memory, before flipping; 8×8 sprites leave the last 16
+    /// bytes clear. A game can switch banks partway down the frame, so these
+    /// can differ from [`patterns`](Self::patterns): rows the PPU fetched
+    /// since this frame's rendering began are as fetched, for the tile OAM
+    /// holds now, and the rest as mapped now.
+    pub sprite_patterns: Box<[u8]>,
     /// The addresses in the vectors at `$FFFA`–`$FFFF`, as mapped now.
     pub vectors: Vectors,
 }
@@ -454,6 +469,45 @@ mod tests {
             }
         );
         assert_eq!(state.cpu.registers, nes.cpu().regs);
+    }
+
+    /// Runs CPU cycles until the beam reaches `scanline`.
+    fn run_to_line(nes: &mut Nes, scanline: u16) {
+        while nes.board().ppu().beam().scanline != scanline {
+            read(nes, 0x0000);
+        }
+    }
+
+    #[test]
+    fn the_picture_patterns_are_the_banks_most_lines_were_drawn_with() {
+        // MMC3 with 128 KiB of character ROM, each kilobyte filled with its number.
+        let mut prg = vec![0xEA; 0x8000];
+        prg[0x7FFA..].copy_from_slice(&[0x00, 0xE0, 0x00, 0xE0, 0x00, 0xE0]);
+        let chr = (0..128u8).flat_map(|bank| [bank; 0x400]).collect();
+        let cartridge = Cartridge::new(prg, chr, 4, Mirroring::Vertical);
+        let mut nes = Nes::new(cartridge).expect("an MMC3 cartridge");
+        for _ in 0..2 {
+            nes.run_frame().expect("the program never jams");
+        }
+        // The playfield from banks 0 and 1, then a status bar from 8 and 9
+        // from line 180, left mapped as the frame ends.
+        write(&mut nes, 0x8000, 0);
+        write(&mut nes, 0x8001, 0);
+        write(&mut nes, 0x2001, 0b0001_1000);
+        run_to_line(&mut nes, 0);
+        run_to_line(&mut nes, 180);
+        write(&mut nes, 0x8001, 8);
+        run_to_line(&mut nes, 241);
+        let state = nes.inspect();
+        assert_eq!(state.patterns[0], 8, "mapped now: the status bar's");
+        assert_eq!(state.picture_patterns[0], 0, "the playfield's");
+        assert_eq!(state.picture_patterns[0x400], 1);
+        assert_eq!(state.picture_patterns.len(), 0x2000);
+
+        // As the next frame starts, before a line is drawn, they are as mapped now.
+        run_to_line(&mut nes, 261);
+        read(&mut nes, 0x0000);
+        assert_eq!(nes.inspect().picture_patterns[0], 8);
     }
 
     #[test]

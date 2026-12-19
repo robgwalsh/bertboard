@@ -92,6 +92,8 @@ export function idleChips(): ChipState {
     ram: new Uint8Array(0x800),
     nametables: new Uint8Array(0x1000),
     patterns: new Uint8Array(0x2000),
+    picturePatterns: new Uint8Array(0x2000),
+    spritePatterns: new Uint8Array(64 * 32),
     vectors: { nmi: 0x8000, reset: 0x8000, irq: 0x8000 },
   };
 }

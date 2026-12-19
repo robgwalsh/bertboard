@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { localSettings } from "../settings";
 
 /** Where the page remembers its layout, in `localStorage`. */
@@ -9,11 +9,12 @@ export const LAYOUT_KEYS = {
   projectPanes: "nes.panes.project",
   /** Whether the tip pointing out the Code and Hardware switches was put away for good. */
   panesTip: "nes.panesTipDismissed",
-  trace: "nes.showTrace",
   /** Whether the Hardware panel's board draws the controllers over it. */
   controllers: "nes.showControllers",
   /** Whether the Game Library puts the last played first, rather than going by name. */
   libraryRecentFirst: "nes.libraryRecentFirst",
+  /** Whether the parts' dock on the home page, at the window's right, is folded away. */
+  rightDockFolded: "nes.rightDockFolded",
   /** How much of the photograph Board Paint shows over the reading, as a percentage. */
   paintPhoto: "nes.paintPhoto",
 } as const;
@@ -29,21 +30,6 @@ export function useSwitch(key: string, initial = true): [boolean, () => void] {
     setOn(!on);
   }, [key, on]);
   return [on, toggle];
-}
-
-/** The narrowest window, in CSS pixels, with room beside the Hardware panel: as wide as the stylesheet puts panes side by side in. */
-const WIDE = 1100;
-
-function onResize(tell: () => void): () => void {
-  window.addEventListener("resize", tell);
-  return () => {
-    window.removeEventListener("resize", tell);
-  };
-}
-
-/** Whether the window is wide enough to keep a panel beside the Hardware panel. */
-export function useWideWindow(): boolean {
-  return useSyncExternalStore(onResize, () => window.innerWidth >= WIDE);
 }
 
 /** What is open: a ROM, or a project, which the workbench builds. */

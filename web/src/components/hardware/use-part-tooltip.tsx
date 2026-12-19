@@ -126,7 +126,7 @@ export interface PartTooltip {
   readonly slot: HTMLElement | null;
   /** Closes the tooltip; returns whether one was open. */
   readonly dismiss: () => boolean;
-  /** The tooltip, to render once anywhere: it is drawn over the page. */
+  /** The tooltip, to render once anywhere: it is drawn over the page, or by a dock at the window's right. */
   readonly tooltip: ReactNode;
 }
 
@@ -148,8 +148,8 @@ export interface Dock {
  * scroll that moves the part closes it (other panes scroll as the console
  * runs), and so does Escape.
  *
- * With a `dock` it is a panel at the window's right instead, always there,
- * explaining what is pointed at, or else what it rests on; a dock that
+ * With a `dock` it is a panel down the window's right instead, always
+ * there, explaining what is pointed at, or else what it rests on; a dock that
  * `lingers` goes on explaining the last part pointed at, until another is or
  * it is dismissed.
  */
@@ -241,6 +241,7 @@ export function usePartTooltip(dock?: Dock): PartTooltip {
       dock !== undefined ? (
         <PartDock
           id={id}
+          part={(shown?.info ?? dock.resting).part}
           tone={shown?.tone}
           onRelease={
             held &&

@@ -395,6 +395,8 @@ function takeChips(core: CoreChipState): ChipState {
       ram: state.ram,
       nametables: state.nametables,
       patterns: state.patterns,
+      picturePatterns: state.picture_patterns,
+      spritePatterns: state.sprite_patterns,
       vectors: { nmi, reset, irq },
     };
   });

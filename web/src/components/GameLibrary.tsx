@@ -139,13 +139,6 @@ export function GameLibrary({ onPlay, onOpenRom }: GameLibraryProps) {
           {message}
         </p>
       )}
-      {loaded && entries.every((entry) => entry.kind === "made") && (
-        <p className="game-library__empty">
-          Add your own ROMs, or folders of them. Each <code>.nes</code> keeps the <code>.dbg</code>{" "}
-          and sources beside it, and a folder of sources that builds is kept as a project. They are
-          copied into this browser, so they are here on your next visit.
-        </p>
-      )}
       <ul className="game-library__entries">
         <OpenRomRow onOpen={onOpenRom} />
         {shown.map((entry) => (

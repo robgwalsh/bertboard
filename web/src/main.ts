@@ -13,7 +13,7 @@ if (root === null) {
   throw new Error("index.html has no #root element");
 }
 
-if (isMobile((query) => matchMedia(query).matches)) {
+if (isMobile(navigator)) {
   showNoMobile(root);
 } else {
   void boot(

@@ -7,10 +7,9 @@ export type Lesson =
   /** The Board Library; `entry` is the id of the board it was opened at. */
   | { readonly page: "boards"; readonly entry?: string }
   /** The Instruction Library; `asked` is the name of the instruction it was opened at. */
-  | { readonly page: "instructions"; readonly asked?: string }
-  | { readonly page: "tricks" };
+  | { readonly page: "instructions"; readonly asked?: string };
 
-/** What there is to learn from, in the order it is offered. */
+/** The libraries, in the order they are offered. */
 const LESSONS: readonly {
   readonly page: Lesson["page"];
   readonly title: string;
@@ -26,25 +25,26 @@ const LESSONS: readonly {
     title: "Instruction Library",
     detail: "What lda, sta and every other instruction does, in plain words",
   },
-  {
-    page: "tricks",
-    title: "Tricks",
-    detail: "How games got past the console’s limits",
-  },
 ];
 
 interface LearnDialogProps {
   readonly onClose: () => void;
   /** Opens what was chosen, in place of this dialog. */
   readonly onChoose: (lesson: Lesson) => void;
+  /** Starts the signal tour on the Hardware panel's board, in place of this dialog. */
+  readonly onTour: () => void;
 }
 
 /**
  * What the bar's Learn button opens: the way to the libraries and the
- * tricks. Memoised, as the page draws again with every frame of a game
+ * signal tour. Memoised, as the page draws again with every frame of a game
  * running behind it.
  */
-export const LearnDialog = memo(function LearnDialog({ onClose, onChoose }: LearnDialogProps) {
+export const LearnDialog = memo(function LearnDialog({
+  onClose,
+  onChoose,
+  onTour,
+}: LearnDialogProps) {
   return (
     <PageDialog label="Learn" closeLabel="Close" size="card" onClose={onClose}>
       <div className="learn">
@@ -59,6 +59,11 @@ export const LearnDialog = memo(function LearnDialog({ onClose, onChoose }: Lear
             }}
           />
         ))}
+        <Choice
+          title="Signal tour"
+          detail="Follow the sound, the picture, the clock and a reset across the console’s mainboard"
+          onClick={onTour}
+        />
       </div>
     </PageDialog>
   );
